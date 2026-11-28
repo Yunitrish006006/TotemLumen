@@ -72,8 +72,22 @@ public final class TotemLumenVideoSettingsIntegration {
         }
 
         if (RendererSettings.preferredRenderProfile() == RendererSettings.RenderProfile.LUMIA) {
-            list.addBig(settingButton(TotemLumenVideoSettingsScreen::reflectionsEnabledLabel,
-                    RendererSettings::toggleReflectionsEnabled));
+            list.addSmall(settingButton(
+                            () -> Component.translatable("screen.totem-lumen.shadow_quality",
+                                    Component.translatable(RendererSettings.shadowQuality() == RendererSettings.Quality.LOW
+                                            ? "screen.totem-lumen.quality.low" : "screen.totem-lumen.lumia.standard")),
+                            () -> RendererSettings.setShadowQuality((RendererSettings.shadowQuality() == RendererSettings.Quality.LOW
+                                    ? RendererSettings.Quality.BALANCED : RendererSettings.Quality.LOW).ordinal())),
+                    settingButton(() -> Component.translatable("screen.totem-lumen.local_light_quality",
+                                    Component.translatable(RendererSettings.localLightQuality() == RendererSettings.LocalLightQuality.OFF
+                                            ? "options.off" : "options.on")),
+                            () -> RendererSettings.setLocalLightQuality(
+                                    RendererSettings.localLightQuality() == RendererSettings.LocalLightQuality.OFF
+                                            ? RendererSettings.LocalLightQuality.FULL : RendererSettings.LocalLightQuality.OFF)));
+            list.addSmall(settingButton(TotemLumenVideoSettingsScreen::reflectionsEnabledLabel,
+                            RendererSettings::toggleReflectionsEnabled),
+                    settingButton(TotemLumenVideoSettingsScreen::entityRayTracingLabel,
+                            RendererSettings::toggleEntityRayTracing));
             return;
         }
 

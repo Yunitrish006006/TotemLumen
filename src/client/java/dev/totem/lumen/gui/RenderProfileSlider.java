@@ -13,7 +13,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
-/** The thumb follows the effective renderer while the saved preference prepares. */
+/** The thumb identifies the profile whose settings are shown, including during preparation. */
 final class RenderProfileSlider extends RendererSettingSlider {
     static final List<RenderProfile> BETA_PROFILES = List.of(RenderProfile.TOTEM_LUMEN, RenderProfile.RASTER_RAY, RenderProfile.LUMIA);
 
@@ -23,10 +23,10 @@ final class RenderProfileSlider extends RendererSettingSlider {
 
     RenderProfileSlider(int x, int y, int width, Runnable profileChanged) {
         super(x, y, width, 20, RendererSettings.availableProfiles().size() - 1,
-                () -> RendererSettings.availableProfiles().indexOf(RendererSettings.renderProfile()),
+                () -> RendererSettings.availableProfiles().indexOf(RendererSettings.preferredRenderProfile()),
                 RendererSettings::setRenderProfile,
                 index -> TotemLumenVideoSettingsScreen.renderProfileLabel(RendererSettings.availableProfiles().get(index)));
-        this.initialProfile = RendererSettings.renderProfile();
+        this.initialProfile = RendererSettings.preferredRenderProfile();
         this.profileChanged = profileChanged;
     }
 
@@ -69,7 +69,7 @@ final class RenderProfileSlider extends RendererSettingSlider {
         if (canChangeValue && (event.isLeft() || event.isRight())) {
             var profiles = RendererSettings.availableProfiles();
             int step = event.isLeft() ? -1 : 1;
-            for (int index = profiles.indexOf(RendererSettings.renderProfile()) + step;
+            for (int index = profiles.indexOf(RendererSettings.preferredRenderProfile()) + step;
                  index >= 0 && index < profiles.size(); index += step) {
                 if (ProfilePreparation.ready(profiles.get(index))) {
                     setValue((double) index / (profiles.size() - 1));
@@ -89,6 +89,6 @@ final class RenderProfileSlider extends RendererSettingSlider {
     }
 
     private void refreshControlsIfChanged() {
-        if (RendererSettings.renderProfile() != initialProfile) profileChanged.run();
+        if (RendererSettings.preferredRenderProfile() != initialProfile) profileChanged.run();
     }
 }
