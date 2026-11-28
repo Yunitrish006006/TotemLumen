@@ -133,7 +133,7 @@ public final class RasterLightingScene {
         // visual +1 adjustment). This helper is stateless; it does not run RGB propagation.
         int packed = RasterLightingVolume.packRgbSource(solid, ClientRgbVisualLightSource.packedFor(state));
         if (!RendererSettings.lumiaEnabled()) return Integer.toUnsignedLong(packed);
-        int shape = LumiaVoxelShape.code(state);
+        int shape = RendererSettings.detailedBlockShapes() ? LumiaVoxelShape.code(state) : 0;
         if (shape == 0) return Integer.toUnsignedLong(LumiaGlassMaterials.voxel(state, packed));
         return ((long) shape << 32) | ((long) RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | (packed & 0xffffff);
     }

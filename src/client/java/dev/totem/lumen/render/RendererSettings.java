@@ -3,6 +3,7 @@ package dev.totem.lumen.render;
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.integration.LumiaPreparation;
 import dev.totem.lumen.integration.RasterLightingRenderer;
+import dev.totem.lumen.integration.RasterLightingScene;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -192,6 +193,7 @@ public final class RendererSettings {
     private static InternalResolution internalResolution = InternalResolution.BALANCED;
     private static boolean reflectionsEnabled = true;
     private static boolean waterReflections = true;
+    private static boolean detailedBlockShapes = true;
     private static boolean entityRayTracingEnabled = true;
     private static LocalLightQuality localLightQuality = LocalLightQuality.FULL;
     private static int reflectionBounces = 1;
@@ -233,6 +235,7 @@ public final class RendererSettings {
             boolean legacyEnabled = legacyBounces > 0;
             reflectionsEnabled = parseBoolean(properties, "reflectionsEnabled", legacyEnabled);
             waterReflections = parseBoolean(properties, "waterReflections", waterReflections);
+            detailedBlockShapes = parseBoolean(properties, "detailedBlockShapes", true);
             entityRayTracingEnabled = parseBoolean(
                     properties,
                     "entityRayTracingEnabled",
@@ -387,6 +390,19 @@ public final class RendererSettings {
 
     public static synchronized boolean waterReflections() {
         return waterReflections;
+    }
+
+    public static synchronized boolean detailedBlockShapes() {
+        return detailedBlockShapes;
+    }
+
+    public static synchronized boolean toggleDetailedBlockShapes() {
+        detailedBlockShapes = !detailedBlockShapes;
+        LumiaPreparation.invalidate();
+        // Discard the old voxel format even if a prepared shader variant is reused next frame.
+        if (preferredRenderProfile() == RenderProfile.LUMIA) RasterLightingScene.clear();
+        changed();
+        return detailedBlockShapes;
     }
 
     public static synchronized boolean entityRayTracingEnabled() {
@@ -629,6 +645,7 @@ public final class RendererSettings {
         properties.setProperty("internalResolution", internalResolution.name());
         properties.setProperty("reflectionsEnabled", Boolean.toString(reflectionsEnabled));
         properties.setProperty("waterReflections", Boolean.toString(waterReflections));
+        properties.setProperty("detailedBlockShapes", Boolean.toString(detailedBlockShapes));
         properties.setProperty("entityRayTracingEnabled", Boolean.toString(entityRayTracingEnabled));
         properties.setProperty("localLightQuality", localLightQuality.name());
         properties.setProperty("reflectionBounces", Integer.toString(reflectionBounces));

@@ -41,9 +41,11 @@ public final class LumiaPipelineVerifier {
         Set<String> shaderFamilies = new LinkedHashSet<>();
         var failed = new ArrayList<String>();
         int defaults = LumiaPipelines.qualityFlags(RendererSettings.Quality.BALANCED,
-                RendererSettings.LocalLightQuality.FULL, true);
+                RendererSettings.LocalLightQuality.FULL, true, true);
         int low = LumiaPipelines.qualityFlags(RendererSettings.Quality.LOW,
-                RendererSettings.LocalLightQuality.OFF, false);
+                RendererSettings.LocalLightQuality.OFF, false, true);
+        int simple = LumiaPipelines.qualityFlags(RendererSettings.Quality.BALANCED,
+                RendererSettings.LocalLightQuality.FULL, true, false);
         Set<String> lowDefines = Set.of("LUMIA_LOW_DAYLIGHT", "LUMIA_NO_LOCAL_LIGHTS", "LUMIA_NO_REFLECTIONS");
         int compiled = 0;
         try (var assets = new Assets(); var builder = new PipelineBuilder(frontendOnlyDevice())) {
@@ -60,8 +62,19 @@ public final class LumiaPipelineVerifier {
                 var variants = new LinkedHashSet<RenderPipeline>();
                 var standard = LumiaPipelines.drawVariant(nativePipeline, defaults);
                 var reduced = LumiaPipelines.drawVariant(nativePipeline, low);
+                var simpleShapes = LumiaPipelines.drawVariant(nativePipeline, simple);
                 var fallback = LumiaPipelines.nativeGlassFallback(nativePipeline);
                 if (standard != nativePipeline) {
+                    String shapeDefine = "LUMIA_SIMPLE_BLOCK_SHAPES";
+                    if (simpleShapes.getLocation().equals(standard.getLocation())
+                            || !simpleShapes.getShaderDefines().flags().contains(shapeDefine)
+                            || !java.util.Collections.disjoint(simpleShapes.getShaderDefines().flags(), lowDefines)
+                            || reduced.getShaderDefines().flags().contains(shapeDefine)
+                            || standard.getShaderDefines().flags().contains(shapeDefine)
+                            || fallback.getShaderDefines().flags().contains(shapeDefine)
+                            || simpleShapes != LumiaPipelines.drawVariant(nativePipeline, simple)) {
+                        throw new AssertionError("Incorrect Lumia block shape variant for " + nativePipeline.getLocation());
+                    }
                     if (standard.getLocation().equals(reduced.getLocation())
                             || !reduced.getShaderDefines().flags().containsAll(lowDefines)
                             || !java.util.Collections.disjoint(standard.getShaderDefines().flags(), lowDefines)
@@ -73,6 +86,7 @@ public final class LumiaPipelineVerifier {
                     throw new AssertionError("Quality flags leaked into native fallback " + fallback.getLocation());
                 variants.add(standard);
                 variants.add(reduced);
+                variants.add(simpleShapes);
                 variants.add(fallback);
                 variants.remove(nativePipeline);
                 for (var pipeline : variants) {

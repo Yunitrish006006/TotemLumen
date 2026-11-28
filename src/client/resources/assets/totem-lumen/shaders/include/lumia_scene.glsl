@@ -22,6 +22,14 @@ int lumiaTile(ivec3 section) {
     return int(round(texelFetch(LumiaLights, ivec2(128 + slot, 0), 0).r * 255.0)) - 1;
 }
 
+#ifdef LUMIA_SIMPLE_BLOCK_SHAPES
+vec4 lumiaVoxel(ivec3 p, int tile) {
+    if (tile < 0) return vec4(0);
+    ivec3 local = p & ivec3(15);
+    return texelFetch(LumiaVoxels, ivec2((tile % 16) * 16 + local.x,
+            (tile / 16) * 256 + local.y * 16 + local.z), 0);
+}
+#else
 ivec2 lumiaVoxelCoord(ivec3 p, int tile) {
     ivec3 local = p & ivec3(15);
     return ivec2((tile % 16) * 16 + local.x, (tile / 16) * 256 + local.y * 16 + local.z);
@@ -31,6 +39,7 @@ vec4 lumiaVoxel(ivec3 p, int tile) {
     if (tile < 0) return vec4(0);
     return texelFetch(LumiaVoxels, lumiaVoxelCoord(p, tile), 0);
 }
+#endif
 
 int lumiaContainingActors(vec3 point, float padding) {
     int mask = 0;
@@ -73,6 +82,11 @@ vec3 lumiaGlassFilter(vec4 voxel, int tag, vec3 localStart, vec3 ray, float exte
     return pow(clamp(optical.rgb * (1.0 - optical.a), vec3(0.001), vec3(1)), vec3(thickness));
 }
 
+// Simple shapes retain the original trace signature and DDA in the compiled shader.
+#ifdef LUMIA_SIMPLE_BLOCK_SHAPES
+#define LUMIA_TRACE_MODE(mode)
+#else
+#define LUMIA_TRACE_MODE(mode) mode,
 // All boxes use vanilla model coordinates (sixteenths). A fence needs at most
 // five boxes: the post and two rails on each horizontal axis. Opposite rails
 // can meet inside the solid post. Stairs need at most three half/quarter boxes.
@@ -209,10 +223,11 @@ bool lumiaOccludesShape(int shape, vec3 start, vec3 inv, vec2 span) {
     }
     return false;
 }
+#endif
 
 // Intersect ellipsoids inscribed in the current visible entities' bounds. Shorten the
 // voxel ray to the nearest proxy so a wall in front of the proxy still wins.
-vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool occlusionOnly, out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
+vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_TRACE_MODE(bool occlusionOnly) out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
     transmission = vec3(1);
     travel = limit;
     int nearest = -1;
@@ -226,7 +241,9 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool o
         if (discriminant < 0.0 || (b >= 0.0 && c >= 0.0)) continue;
         float distance = max(0.0, (-b - sqrt(discriminant)) / max(a, 1e-8));
         if (distance < limit) {
+#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
             if (occlusionOnly) return vec4(0, 0, 0, 1);
+#endif
             nearest = i;
             limit = distance;
         }
@@ -234,9 +251,14 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool o
     actorHit = -1;
     ivec3 cell = ivec3(floor(origin));
     ivec3 stride = ivec3(sign(direction));
+#ifdef LUMIA_SIMPLE_BLOCK_SHAPES
+    vec3 delta = 1.0 / max(abs(direction), vec3(0.00001));
+    vec3 next = abs(vec3(cell) + step(vec3(0), direction) - origin) * delta;
+#else
     vec3 delta = 1.0 / max(abs(direction), vec3(1e-30));
     vec3 next = abs(vec3(cell) + step(vec3(0), direction) - origin) * delta;
     next = mix(next, vec3(1e30), equal(direction, vec3(0)));
+#endif
     face = -direction;
     float entered = 0.0;
     ivec3 section = cell >> 4;
@@ -255,6 +277,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool o
         }
         float t = min(next.x, min(next.y, next.z));
         int tag = int(round(v.a * 255.0));
+#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
         if (tag == 163) {
             vec2 descriptor = texelFetch(LumiaVoxels, lumiaVoxelCoord(cell, tile) + ivec2(256, 0), 0).rg;
             int shape = int(round(descriptor.r * 255.0));
@@ -266,7 +289,9 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool o
                 travel = hit;
                 return vec4(v.rgb, (192.0 + round(descriptor.g * 255.0)) / 255.0);
             }
-        } else if ((tag >= 80 && tag <= 96) || (tag >= 129 && tag <= 162)) {
+        } else
+#endif
+        if ((tag >= 80 && tag <= 96) || (tag >= 129 && tag <= 162)) {
             transmission *= lumiaGlassFilter(v, tag, origin + entered * direction - vec3(cell),
                     direction, max(0.0, min(t, limit) - entered));
         }
@@ -290,7 +315,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool o
 
 vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out vec3 face, out int actorHit, out vec3 transmission) {
     float travel;
-    return lumiaTrace(origin, direction, limit, skipActors, false, face, actorHit, transmission, travel);
+    return lumiaTrace(origin, direction, limit, skipActors, LUMIA_TRACE_MODE(false) face, actorHit, transmission, travel);
 }
 
 vec3 lumiaSkyRay(vec3 direction) {
@@ -318,11 +343,15 @@ vec3 lumiaReflectedScene(vec3 origin, vec3 ray, int skipActors) {
 }
 
 // Use fixed world-space directions so a stationary shadow has the same samples every frame.
-vec3 lumiaVisibleLight(vec3 origin, vec3 direction, float limit, int skipActors) {
+vec3 lumiaVisibleLight(vec3 origin, vec3 direction, int skipActors) {
     vec3 face, transmission;
     int actorHit;
+#ifdef LUMIA_SIMPLE_BLOCK_SHAPES
+    float blocker = lumiaTrace(origin, direction, 32.0, skipActors, face, actorHit, transmission).a;
+#else
     float travel;
-    float blocker = lumiaTrace(origin, direction, limit, skipActors, true, face, actorHit, transmission, travel).a;
+    float blocker = lumiaTrace(origin, direction, 32.0, skipActors, true, face, actorHit, transmission, travel).a;
+#endif
     return blocker >= .75 ? vec3(0.0) : transmission;
 }
 
@@ -337,7 +366,7 @@ vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
         vec3 ray = normalize(sun + angularRadius * (disc[i].x * vec3(sun.y, -sun.x, 0.0)
                 + disc[i].y * vec3(0.0, 0.0, 1.0)));
         float cosine = max(dot(normal, ray), 0.0);
-        if (cosine > 0.0 && ray.y > 0.0) light += cosine * lumiaVisibleLight(origin, ray, 32.0, skipActors);
+        if (cosine > 0.0 && ray.y > 0.0) light += cosine * lumiaVisibleLight(origin, ray, skipActors);
     }
     return light * (LumiaSky.a / 3.0);
 }
@@ -352,7 +381,7 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
     for (int i = 0; i < 5; ++i) {
         float weight = max(dot(normal, skyRays[i]), 0.0);
         if (weight > 0.0) {
-            access += weight * lumiaVisibleLight(origin, skyRays[i], 32.0, skipActors);
+            access += weight * lumiaVisibleLight(origin, skyRays[i], skipActors);
             total += weight;
         }
     }
@@ -387,7 +416,7 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
             vec3 face, transmission;
             int actor;
             float travel;
-            lumiaTrace(origin, offset / distance, distance, -1, false, face, actor, transmission, travel);
+            lumiaTrace(origin, offset / distance, distance, -1, LUMIA_TRACE_MODE(false) face, actor, transmission, travel);
             if (travel < distance) offset *= max(travel - .001, 0.0) / distance;
         }
         vec3 probe = origin + offset;
@@ -407,6 +436,9 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     vec3 pos = cameraRelative + LumiaCameraInVolume;
     vec3 origin = pos + n * 0.03;
     vec3 sun = LumiaDirections[0].xyz;
+    vec3 hitNormal;
+    int actorHit;
+    vec3 transmission;
     int skipActors = 0;
     #if defined(LUMIA_ENTITY) || defined(LUMIA_ITEM)
     // A hand or limb can protrude from the simplified body. Skip nearby own proxies.
@@ -418,8 +450,8 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     float cosine = max(dot(n, sun), 0.0);
     vec3 directSun = vec3(0.0);
     if (cosine * LumiaSky.a > 0.0)
-        directSun = lumiaVisibleLight(origin, sun, 32.0, skipActors) * (cosine * LumiaSky.a);
-    vec3 skyAccess = lumiaVisibleLight(origin, vec3(0,1,0), 32.0, skipActors);
+        directSun = lumiaVisibleLight(origin, sun, skipActors) * (cosine * LumiaSky.a);
+    vec3 skyAccess = lumiaVisibleLight(origin, vec3(0,1,0), skipActors);
 #else
     vec3 directSun = vec3(0.0);
     if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
@@ -461,7 +493,12 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
         float inside = (held ? 0.0 : .5) / max(abs(l.x), max(abs(l.y), abs(l.z)));
         int ignore = skipActors;
         if (held) ignore |= lumiaContainingActors(lightPos, .3);
-        vec3 transmission = lumiaVisibleLight(origin, l, max(0.0, d - inside - .002), ignore);
+#ifdef LUMIA_SIMPLE_BLOCK_SHAPES
+        if (lumiaTrace(origin, l, max(0.0, d - inside - .002), ignore, hitNormal, actorHit, transmission).a >= .75) continue;
+#else
+        float travel;
+        if (lumiaTrace(origin, l, max(0.0, d - inside - .002), ignore, true, hitNormal, actorHit, transmission, travel).a >= .75) continue;
+#endif
         float attenuation = 1.0 - d / radius;
         diffuse += transmission * emission * (2.2 * attenuation * attenuation * cosine);
     }
@@ -494,4 +531,5 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
 vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity) {
     return lumiaShade(base, cameraRelative, normal, lightUv01, reflectivity, 0.0);
 }
+#undef LUMIA_TRACE_MODE
 #endif

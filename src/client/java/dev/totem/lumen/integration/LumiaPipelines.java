@@ -31,16 +31,19 @@ public final class LumiaPipelines extends RenderPipeline {
     private static final int NO_LOCAL_LIGHTS = 2;
     private static final int NO_REFLECTIONS = 4;
 
+    private static final int SIMPLE_BLOCK_SHAPES = 8;
+
     static int qualityFlags(RendererSettings.Quality shadows, RendererSettings.LocalLightQuality localLights,
-                            boolean reflections) {
+                            boolean reflections, boolean detailedBlockShapes) {
         return (shadows == RendererSettings.Quality.LOW ? LOW_DAYLIGHT : 0)
                 | (localLights == RendererSettings.LocalLightQuality.OFF ? NO_LOCAL_LIGHTS : 0)
-                | (reflections ? 0 : NO_REFLECTIONS);
+                | (reflections ? 0 : NO_REFLECTIONS)
+                | (detailedBlockShapes ? 0 : SIMPLE_BLOCK_SHAPES);
     }
 
     static int currentQualityFlags() {
         return qualityFlags(RendererSettings.shadowQuality(), RendererSettings.localLightQuality(),
-                RendererSettings.reflectionsEnabled());
+                RendererSettings.reflectionsEnabled(), RendererSettings.detailedBlockShapes());
     }
 
     private record Key(RenderPipeline source, Identifier shaders, boolean translucent, int quality) {}
@@ -116,6 +119,7 @@ public final class LumiaPipelines extends RenderPipeline {
         if ((quality & LOW_DAYLIGHT) != 0) flags.define("LUMIA_LOW_DAYLIGHT");
         if ((quality & NO_LOCAL_LIGHTS) != 0) flags.define("LUMIA_NO_LOCAL_LIGHTS");
         if ((quality & NO_REFLECTIONS) != 0) flags.define("LUMIA_NO_REFLECTIONS");
+        if ((quality & SIMPLE_BLOCK_SHAPES) != 0) flags.define("LUMIA_SIMPLE_BLOCK_SHAPES");
         return defines.withOverrides(flags.build());
     }
 
