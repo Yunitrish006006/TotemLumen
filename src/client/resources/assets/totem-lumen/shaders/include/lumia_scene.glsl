@@ -377,44 +377,62 @@ float lumiaFloorShade(vec3 directSun, vec3 normal, vec3 sun) {
     return 1.0 - smoothstep(.4, .98, dot(directSun, vec3(.2126,.7152,.0722)) / exposed);
 }
 
-vec3 lumiaGroundBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec2 sampleSide, float floorShade) {
-    if (LumiaSky.a <= 0.0 || sun.y <= 0.0) return vec3(0);
-    bool floorReceiver = n.y > .7;
-    if (floorReceiver && floorShade <= 0.0) return vec3(0);
-    // A shaded floor first looks up to a real wall or soffit. Other receivers
-    // can see a sunlit floor directly and only need one material intersection.
-    vec3 direction = vec3(n.x + .55 * sampleSide.x, -.70, n.z + .55 * sampleSide.y);
-    if (floorReceiver) {
-        float towardWall = smoothstep(.12, .55, abs(sun.x));
-        direction = vec3(mix(.45 * sampleSide.x, -sign(sun.x), towardWall),
-                         mix(1.0, .45, towardWall), .45 * sampleSide.y);
+// Return the material and transport along one short, unobstructed segment.
+vec3 lumiaBounceSegment(vec3 origin, vec3 ray, int skipActors, out vec3 source, out vec3 face) {
+    vec3 transmission;
+    int actor;
+    float travel;
+    vec4 hit = lumiaTrace(origin, ray, 8.0, skipActors, LUMIA_TRACE_MODE(false) face, actor, transmission, travel);
+    if (hit.a < .75 || actor >= 0 || travel <= .04) return vec3(0);
+    source = origin + travel * ray + .003 * face;
+    int material = clamp(int(round(hit.a * 255.0)) - 192, 0, 63);
+    vec3 albedo = texelFetch(LumiaLights, ivec2(64 + material, 0), 0).rgb;
+    float range = smoothstep(.04, .65, travel) * (1.0 - smoothstep(2.0, 8.0, travel));
+    return range * albedo * transmission;
+}
+
+vec3 lumiaSunlitDonor(vec3 origin, vec3 n, vec3 ray, vec3 sun, int skipActors) {
+    float cosine = dot(n, ray);
+    if (cosine <= 0.0) return vec3(0);
+    vec3 donor, face;
+    vec3 transport = lumiaBounceSegment(origin, ray, skipActors, donor, face);
+    if (!any(greaterThan(transport, vec3(0)))) return vec3(0);
+    float incidence = dot(face, sun);
+    if (incidence <= 0.0) return vec3(0);
+    return transport * cosine * incidence * LumiaSky.a * vec3(1.0, .93, .80)
+            * lumiaVisibleLight(donor, sun, skipActors);
+}
+
+vec3 lumiaGroundBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec2 sampleSide) {
+    if (n.y > .7 || LumiaSky.a <= 0.0 || sun.y <= 0.0) return vec3(0);
+    vec3 ray = normalize(vec3(n.x + .55 * sampleSide.x, -.70, n.z + .55 * sampleSide.y));
+    return .52 * lumiaSunlitDonor(origin, n, ray, sun, skipActors);
+}
+
+vec3 lumiaFloorBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec3 directSun) {
+    if (n.y <= .7 || LumiaSky.a <= 0.0 || sun.y <= 0.0) return vec3(0);
+    float shade = lumiaFloorShade(directSun, n, sun);
+    if (shade <= 0.0) return vec3(0);
+    // Start at the actual receiver, so the ambient grid cannot shift our ray
+    // over a canopy edge. At low sun angles look toward a sun-facing wall.
+    float towardWall = smoothstep(.12, .65, abs(sun.x));
+    vec3 ray = normalize(vec3(-sign(sun.x) * towardWall, 1.0 - .55 * towardWall, 0));
+    vec3 source, face;
+    vec3 transport = lumiaBounceSegment(origin, ray, skipActors, source, face);
+    if (!any(greaterThan(transport, vec3(0)))) return vec3(0);
+    vec3 incoming = vec3(0);
+    float incidence = dot(face, sun);
+    if (incidence > 0.0)
+        incoming = incidence * LumiaSky.a * vec3(1.0, .93, .80) * lumiaVisibleLight(source, sun, skipActors);
+    if (!any(greaterThan(incoming, vec3(.001)))) {
+        // Four equal azimuth sectors collect light from exposed ground on any
+        // side of the underside. The first hit and both visibility legs matter.
+        const vec3 rays[4] = vec3[4](vec3(.8,-.6,0), vec3(-.8,-.6,0),
+                                      vec3(0,-.6,.8), vec3(0,-.6,-.8));
+        for (int i = 0; i < 4; i++)
+            incoming += .25 * .72 * lumiaSunlitDonor(source, face, rays[i], sun, skipActors);
     }
-    vec3 throughput = vec3(floorReceiver ? floorShade : 1.0);
-    for (int segment = 0; segment < (floorReceiver ? 2 : 1); ++segment) {
-        vec3 ray = normalize(direction);
-        float receiverCos = dot(n, ray);
-        if (receiverCos <= 0.0) break;
-        vec3 face, transmission;
-        int actor;
-        float travel;
-        vec4 hit = lumiaTrace(origin, ray, 8.0, skipActors, LUMIA_TRACE_MODE(false) face, actor, transmission, travel);
-        if (hit.a < .75 || actor >= 0 || travel <= .04) break;
-        int material = clamp(int(round(hit.a * 255.0)) - 192, 0, 63);
-        vec3 albedo = texelFetch(LumiaLights, ivec2(64 + material, 0), 0).rgb;
-        float range = smoothstep(.04, .65, travel) * (1.0 - smoothstep(2.0, 8.0, travel));
-        throughput *= .52 * receiverCos * range * albedo * transmission;
-        origin += travel * ray + .003 * face;
-        float incidence = max(dot(face, sun), 0.0);
-        if (incidence > .001) {
-            vec3 sunlight = lumiaVisibleLight(origin, sun, skipActors);
-            if (any(greaterThan(sunlight, vec3(.001))))
-                return throughput * incidence * LumiaSky.a * vec3(1.0, .93, .80) * sunlight;
-        }
-        // Continue away from a wall or outward past the edge of a soffit.
-        direction = vec3(face.x + .75 * sampleSide.x, -.65, face.z + .75 * sampleSide.y);
-        n = face;
-    }
-    return vec3(0);
+    return .72 * shade * max(dot(n, ray), 0.0) * transport * incoming;
 }
 
 vec3 lumiaAmbientSky(vec3 access, vec3 normal) {
@@ -457,7 +475,7 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
 // Reconstruct irradiance alone on a world-anchored surface grid. Neighbouring
 // fragments share probe positions; this removes the individual ray silhouettes
 // without filtering atlas texels, reflections or local RGB lighting.
-vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool direct, float floorShade) {
+vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool direct) {
     float spacing = direct ? .25 : 4.0;
     vec3 axis = abs(n);
     vec3 planeAxis = axis.y >= max(axis.x, axis.z) ? vec3(0,1,0)
@@ -492,7 +510,7 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
         vec2 sampleSide = mod(floor(grid) + corner, 2.0) * 2.0 - 1.0;
         value += w.x * w.y * (direct ? lumiaSunlight(probe, n, sun, skipActors)
                                      : lumiaAmbientSky(lumiaSkyAccess(probe, n, skipActors), n)
-                                       + lumiaGroundBounce(probe, n, sun, skipActors, sampleSide, floorShade));
+                                       + lumiaGroundBounce(probe, n, sun, skipActors, sampleSide));
     }
     return value;
 }
@@ -520,13 +538,14 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     if (cosine * LumiaSky.a > 0.0)
         directSun = lumiaVisibleLight(origin, sun, skipActors) * (cosine * LumiaSky.a);
     vec3 ambient = lumiaAmbientSky(lumiaVisibleLight(origin, vec3(0,1,0), skipActors), n)
-            + lumiaGroundBounce(origin, n, sun, skipActors, vec2(1,-1), lumiaFloorShade(directSun, n, sun));
+            + lumiaGroundBounce(origin, n, sun, skipActors, vec2(1,-1));
 #else
     vec3 directSun = vec3(0.0);
     if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
-        directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, 0.0);
-    vec3 ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, lumiaFloorShade(directSun, n, sun));
+        directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true);
+    vec3 ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false);
 #endif
+    ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
     vec3 diffuse = vec3(.055) + ambient + vec3(1.0, .93, .80) * directSun;
 
 #ifndef LUMIA_NO_LOCAL_LIGHTS
