@@ -1,0 +1,45 @@
+package dev.totem.lumen.render;
+
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+
+/** Compact outline descriptor shared with the Lumia voxel ray tracer. */
+public final class LumiaVoxelShape {
+    private LumiaVoxelShape() {}
+
+    public static int code(BlockState state) {
+        if (state.getBlock() instanceof FenceBlock) {
+            int arms = (state.getValue(FenceBlock.NORTH) ? 1 : 0) | (state.getValue(FenceBlock.EAST) ? 2 : 0)
+                    | (state.getValue(FenceBlock.SOUTH) ? 4 : 0) | (state.getValue(FenceBlock.WEST) ? 8 : 0);
+            return 1 + arms;
+        }
+        if (state.getBlock() instanceof StairBlock) {
+            int facing = switch (state.getValue(StairBlock.FACING)) {
+                case NORTH -> 0;
+                case EAST -> 1;
+                case SOUTH -> 2;
+                case WEST -> 3;
+                default -> throw new IllegalStateException("Stair facing must be horizontal");
+            };
+            int shape = switch (state.getValue(StairBlock.SHAPE)) {
+                case STRAIGHT -> 0;
+                case INNER_LEFT -> 1;
+                case INNER_RIGHT -> 2;
+                case OUTER_LEFT -> 3;
+                case OUTER_RIGHT -> 4;
+            };
+            return 17 + facing + (state.getValue(StairBlock.HALF) == Half.TOP ? 4 : 0) + 8 * shape;
+        }
+        if (state.getBlock() instanceof SlabBlock) {
+            return switch (state.getValue(SlabBlock.TYPE)) {
+                case BOTTOM -> 57;
+                case TOP -> 58;
+                case DOUBLE -> 0;
+            };
+        }
+        return 0;
+    }
+}

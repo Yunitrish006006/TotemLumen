@@ -22,11 +22,14 @@ int lumiaTile(ivec3 section) {
     return int(round(texelFetch(LumiaLights, ivec2(128 + slot, 0), 0).r * 255.0)) - 1;
 }
 
+ivec2 lumiaVoxelCoord(ivec3 p, int tile) {
+    ivec3 local = p & ivec3(15);
+    return ivec2((tile % 16) * 16 + local.x, (tile / 16) * 256 + local.y * 16 + local.z);
+}
+
 vec4 lumiaVoxel(ivec3 p, int tile) {
     if (tile < 0) return vec4(0);
-    ivec3 local = p & ivec3(15);
-    return texelFetch(LumiaVoxels, ivec2((tile % 16) * 16 + local.x,
-            (tile / 16) * 256 + local.y * 16 + local.z), 0);
+    return texelFetch(LumiaVoxels, lumiaVoxelCoord(p, tile), 0);
 }
 
 int lumiaContainingActors(vec3 point, float padding) {
@@ -70,6 +73,78 @@ vec3 lumiaGlassFilter(vec4 voxel, int tag, vec3 localStart, vec3 ray, float exte
     return pow(clamp(optical.rgb * (1.0 - optical.a), vec3(0.001), vec3(1)), vec3(thickness));
 }
 
+// All boxes use vanilla model coordinates (sixteenths). A fence needs at most
+// five boxes: the post and two rails on each horizontal axis. Opposite rails
+// can meet inside the solid post. Stairs need at most three half/quarter boxes.
+bool lumiaShapeHit(int shape, vec3 start, vec3 direction, vec3 invDir,
+        float entered, float end, inout vec3 face, out float hit) {
+    hit = end;
+    int mask = shape - 1;
+    int stair = shape - 17;
+    int variant = stair >> 3;
+    bool fence = shape >= 1 && shape <= 16;
+    bool stairs = shape >= 17 && shape <= 56;
+    if (!fence && !stairs && shape != 57 && shape != 58) return false;
+
+    const vec2 facings[4] = vec2[4](vec2(0,-1), vec2(1,0), vec2(0,1), vec2(-1,0));
+    int count = fence ? 5 : (stairs ? (variant == 1 || variant == 2 ? 3 : 2) : 1);
+    for (int part = 0; part < count; ++part) {
+        vec3 lo = vec3(0), hi = vec3(16);
+        if (fence) {
+            if (part == 0) {
+                lo.xz = vec2(6);
+                hi.xz = vec2(10);
+            } else {
+                bool alongX = part <= 2;
+                if ((mask & (alongX ? 10 : 5)) == 0) continue;
+                lo = vec3(7, (part & 1) == 1 ? 6 : 12, 7);
+                hi = vec3(9, lo.y + 3, 9);
+                if (alongX) {
+                    lo.x = (mask & 8) != 0 ? 0 : 8;
+                    hi.x = (mask & 2) != 0 ? 16 : 8;
+                } else {
+                    lo.z = (mask & 1) != 0 ? 0 : 8;
+                    hi.z = (mask & 4) != 0 ? 16 : 8;
+                }
+            }
+        } else {
+            bool top = stairs ? (stair & 4) != 0 : shape == 58;
+            if (top == (part == 0)) lo.y = 8;
+            else hi.y = 8;
+            if (part > 0) {
+                vec2 forward = facings[stair & 3];
+                vec2 left = vec2(forward.y, -forward.x);
+                vec2 side = (variant == 1 || variant == 3) ? left : -left;
+                // Inner corners add a second half, outer corners keep one quarter.
+                vec2 halfSpace = part == 2 ? side : forward;
+                if (variant >= 3) halfSpace += side;
+                lo.xz += 8.0 * max(halfSpace, vec2(0));
+                hi.xz += 8.0 * min(halfSpace, vec2(0));
+            }
+        }
+
+        lo *= 1.0 / 16.0;
+        hi *= 1.0 / 16.0;
+        bvec3 parallel = equal(direction, vec3(0));
+        if (any(bvec3(parallel.x && (start.x < lo.x || start.x > hi.x),
+                      parallel.y && (start.y < lo.y || start.y > hi.y),
+                      parallel.z && (start.z < lo.z || start.z > hi.z)))) continue;
+        vec3 a = (lo - start) * invDir, b = (hi - start) * invDir;
+        vec3 near = mix(min(a, b), vec3(-1e30), parallel);
+        vec3 far = mix(max(a, b), vec3(1e30), parallel);
+        float entry = max(near.x, max(near.y, near.z));
+        float clipped = max(entered, entry);
+        if (clipped >= hit || min(far.x, min(far.y, far.z)) <= clipped) continue;
+        hit = clipped;
+        // A ray starting inside is immediately occluded, like an opaque cell.
+        if (entry < 0.0) face = -direction;
+        else if (entry == near.x) face = vec3(-sign(direction.x), 0, 0);
+        else if (entry == near.y) face = vec3(0, -sign(direction.y), 0);
+        else face = vec3(0, 0, -sign(direction.z));
+    }
+    return hit < end;
+}
+
 // Intersect ellipsoids inscribed in the current visible entities' bounds. Shorten the
 // voxel ray to the nearest proxy so a wall in front of the proxy still wins.
 vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
@@ -93,8 +168,9 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out ve
     actorHit = -1;
     ivec3 cell = ivec3(floor(origin));
     ivec3 stride = ivec3(sign(direction));
-    vec3 delta = 1.0 / max(abs(direction), vec3(0.00001));
+    vec3 delta = 1.0 / max(abs(direction), vec3(1e-30));
     vec3 next = abs(vec3(cell) + step(vec3(0), direction) - origin) * delta;
+    next = mix(next, vec3(1e30), equal(direction, vec3(0)));
     face = -direction;
     float entered = 0.0;
     ivec3 section = cell >> 4;
@@ -113,7 +189,15 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out ve
         }
         float t = min(next.x, min(next.y, next.z));
         int tag = int(round(v.a * 255.0));
-        if ((tag >= 80 && tag <= 96) || (tag >= 129 && tag <= 162)) {
+        if (tag == 163) {
+            vec2 descriptor = texelFetch(LumiaVoxels, lumiaVoxelCoord(cell, tile) + ivec2(256, 0), 0).rg;
+            float hit;
+            if (lumiaShapeHit(int(round(descriptor.r * 255.0)), origin - vec3(cell), direction,
+                    delta * vec3(stride), entered, min(t, limit), face, hit)) {
+                travel = hit;
+                return vec4(v.rgb, (192.0 + round(descriptor.g * 255.0)) / 255.0);
+            }
+        } else if ((tag >= 80 && tag <= 96) || (tag >= 129 && tag <= 162)) {
             transmission *= lumiaGlassFilter(v, tag, origin + entered * direction - vec3(cell),
                     direction, max(0.0, min(t, limit) - entered));
         }

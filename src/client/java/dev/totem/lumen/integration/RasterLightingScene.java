@@ -2,6 +2,7 @@ package dev.totem.lumen.integration;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.material.MaterialFlags;
+import dev.totem.lumen.render.LumiaVoxelShape;
 import dev.totem.lumen.render.RasterLightingVolume;
 import dev.totem.lumen.render.RasterLightingWindow;
 import dev.totem.lumen.render.RendererSettings;
@@ -74,6 +75,7 @@ public final class RasterLightingScene {
         for (int n = 0; n < RasterLightingWindow.SECTIONS_PER_TICK; n++) {
             int slot = window.next();
             int[] pixels = new int[4096];
+            short[] shapes = null;
             var chunk = level.getChunkSource().getChunk(window.sectionX(slot), window.sectionZ(slot), ChunkStatus.FULL, false);
             if (chunk != null) {
                 int sectionIndex = chunk.getSectionIndexFromSectionY(window.sectionY(slot));
@@ -83,23 +85,35 @@ public final class RasterLightingScene {
                     var section = chunk.getSections()[sectionIndex];
                     boolean lumia = RendererSettings.lumiaEnabled();
                     var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-                    HashMap<BlockState, Integer> resolved = new HashMap<>();
+                    HashMap<BlockState, Long> resolved = new HashMap<>();
                     for (int ly = 0; ly < 16; ly++) for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
                         BlockState state = section.getBlockState(lx, ly, lz);
-                        int packed = resolved.computeIfAbsent(state, RasterLightingScene::pack);
-                        if (lumia && (packed >>> 24) == 255) {
+                        long cell = resolved.computeIfAbsent(state, RasterLightingScene::pack);
+                        int packed = (int) cell;
+                        int shape = (int) (cell >>> 32);
+                        int index = RasterLightingVolume.index(lx, ly, lz);
+                        if (lumia && ((packed >>> 24) == 255 || shape != 0)) {
                             pos.set(window.sectionX(slot) * 16 + lx, window.sectionY(slot) * 16 + ly, window.sectionZ(slot) * 16 + lz);
-                            // Lumia stores map-colour ID in solid alpha for secondary reflection hits.
-                            packed = (packed & 0xffffff) | ((192 + state.getMapColor(level, pos).id) << 24);
+                            int mapColor = state.getMapColor(level, pos).id;
+                            if (shape != 0) {
+                                if (shapes == null) shapes = new short[4096];
+                                shapes[index] = (short) ((mapColor << 8) | shape);
+                            } else {
+                                packed = (packed & 0xffffff) | ((192 + mapColor) << 24);
+                            }
                         }
-                        pixels[RasterLightingVolume.index(lx, ly, lz)] = packed;
+                        pixels[index] = packed;
                     }
                 }
             }
             RasterLightingVolume.Section old = window.section(slot);
-            boolean changed = old == null;
-            if (!changed) for (int i = 0; i < 4096; i++) if (old.voxel(i) != pixels[i]) { changed = true; break; }
-            window.put(slot, changed ? new RasterLightingVolume.Section(pixels, RendererSettings.lumiaEnabled() || RasterMaterialCapture.lightingPreviewRequested()) : old);
+            boolean changed = old == null || !old.matches(pixels, shapes);
+            if (changed) {
+                boolean collectEmitters = RendererSettings.lumiaEnabled() || RasterMaterialCapture.lightingPreviewRequested();
+                window.put(slot, new RasterLightingVolume.Section(pixels, collectEmitters, shapes));
+            } else {
+                window.put(slot, old);
+            }
             extracted++;
             if (System.nanoTime() - started >= 2_000_000L) break;
         }
@@ -110,13 +124,17 @@ public final class RasterLightingScene {
         }
     }
 
-    private static int pack(BlockState state) {
-        if (state.isAir()) return RasterLightingVolume.AIR;
+    /** Low word is the primary ABGR texel, high word is the optional shape code. */
+    private static long pack(BlockState state) {
+        if (state.isAir()) return Integer.toUnsignedLong(RasterLightingVolume.AIR);
         var material = MinecraftMaterialResolver.resolve(state);
         boolean solid = state.canOcclude() && !MaterialFlags.has(material.flags(), MaterialFlags.TRANSLUCENT);
         // Reuse the RGB profile's source rules (including gameplay-strength override and
         // visual +1 adjustment). This helper is stateless; it does not run RGB propagation.
         int packed = RasterLightingVolume.packRgbSource(solid, ClientRgbVisualLightSource.packedFor(state));
-        return RendererSettings.lumiaEnabled() ? LumiaGlassMaterials.voxel(state, packed) : packed;
+        if (!RendererSettings.lumiaEnabled()) return Integer.toUnsignedLong(packed);
+        int shape = LumiaVoxelShape.code(state);
+        if (shape == 0) return Integer.toUnsignedLong(LumiaGlassMaterials.voxel(state, packed));
+        return ((long) shape << 32) | ((long) RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | (packed & 0xffffff);
     }
 }

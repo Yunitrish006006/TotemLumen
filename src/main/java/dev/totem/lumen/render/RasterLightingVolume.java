@@ -12,6 +12,8 @@ public final class RasterLightingVolume {
     public static final int RAY_DISTANCE = 24;
     public static final int AIR = 0x80000000;
 
+    public static final int LUMIA_SHAPED_TAG = 163;
+
     /** Same source chroma/intensity as Minecraft RGB, without starting its propagation engine. */
     public static int packRgbSource(boolean solid, int source) {
         return packEmission(solid, PackedRgbLight.hueRed(source) / 15f,
@@ -33,8 +35,14 @@ public final class RasterLightingVolume {
     public static final class Section {
         private final int[] abgr;
         private final int[] emitters;
+        private final short[] shapes;
         public Section(int[] abgr) { this(abgr, false); }
         public Section(int[] abgr, boolean collectEmitters) {
+            this(abgr, collectEmitters, null);
+        }
+        public Section(int[] abgr, boolean collectEmitters, short[] shapes) {
+            if (shapes != null && shapes.length != 4096) throw new IllegalArgumentException("Expected 16 cubed shapes");
+            this.shapes = shapes == null ? null : shapes.clone();
             if (abgr.length != 4096) throw new IllegalArgumentException("Expected 16 cubed voxels");
             this.abgr = abgr.clone();
             emitters = new int[collectEmitters ? 8 : 0];
@@ -52,6 +60,11 @@ public final class RasterLightingVolume {
             }
         }
         public int voxel(int index) { return abgr[index]; }
+        public boolean hasShapes() { return shapes != null; }
+        public int shapeTexel(int index) { return Short.toUnsignedInt(shapes[index]); }
+        public boolean matches(int[] pixels, short[] shapeData) {
+            return java.util.Arrays.equals(abgr, pixels) && java.util.Arrays.equals(shapes, shapeData);
+        }
         public int emitterCount() { return emitters.length; }
         public int emitter(int octant) { return emitters[octant]; }
         private static int energy(int v) { return Math.max(v & 255, Math.max((v >>> 8) & 255, (v >>> 16) & 255)); }
