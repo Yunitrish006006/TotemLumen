@@ -486,7 +486,10 @@ public final class RendererSettings {
     }
 
     public static synchronized LocalLightQuality cycleLocalLightQuality() {
-        LocalLightQuality next = localLightQuality.next();
+        return setLocalLightQuality(localLightQuality.next());
+    }
+
+    public static synchronized LocalLightQuality setLocalLightQuality(LocalLightQuality next) {
         if ((next == LocalLightQuality.OFF) != (localLightQuality == LocalLightQuality.OFF)) LumiaPreparation.invalidate();
         localLightQuality = next;
         changed();
