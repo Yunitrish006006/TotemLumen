@@ -1,5 +1,6 @@
 package dev.totem.lumen.render;
 
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -9,6 +10,11 @@ import net.minecraft.world.level.block.state.properties.Half;
 /** Compact outline descriptor shared with the Lumia voxel ray tracer. */
 public final class LumiaVoxelShape {
     private LumiaVoxelShape() {}
+
+    /** These vanilla models share the 16 by 15 by 16 indented cube. */
+    public static boolean hasLoweredTop(BlockState state) {
+        return state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT_PATH);
+    }
 
     public static int code(BlockState state) {
         if (state.getBlock() instanceof FenceBlock) {

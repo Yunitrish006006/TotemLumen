@@ -34,6 +34,11 @@ class LumiaVoxelShapeTest {
                 }
             }
         }
+        for (var state : Blocks.FARMLAND.getStateDefinition().getPossibleStates()) {
+            assertTrue(LumiaVoxelShape.hasLoweredTop(state));
+        }
+        assertTrue(LumiaVoxelShape.hasLoweredTop(Blocks.DIRT_PATH.defaultBlockState()));
+        assertFalse(LumiaVoxelShape.hasLoweredTop(Blocks.DIRT.defaultBlockState()));
         var slab = Blocks.OAK_SLAB.defaultBlockState();
         assertEquals(57, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.BOTTOM)));
         assertEquals(58, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.TOP)));
@@ -46,6 +51,7 @@ class LumiaVoxelShapeTest {
         int[] cells = new int[4096];
         short[] shapes = new short[4096];
         cells[0] = (RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | 0x129bca;
+        cells[8] = ((RasterLightingVolume.LUMIA_LOWERED_TAG_BASE + 63) << 24) | 0xffffff;
         cells[1] = RasterLightingVolume.LUMIA_SHAPED_TAG << 24;
         shapes[0] = (42 << 8) | 1;
         shapes[1] = (12 << 8) | 58;
@@ -53,6 +59,8 @@ class LumiaVoxelShapeTest {
         assertTrue(section.hasShapes());
         assertTrue(section.matches(cells, shapes));
         assertEquals(0, section.emitter(0));
+        assertEquals(8, section.emitter(1));
+        assertEquals(0x40ffffff, section.voxel(8));
         assertEquals(0xa3129bca, section.voxel(0));
         shapes[0]++;
         assertEquals(0x2a01, section.shapeTexel(0));
