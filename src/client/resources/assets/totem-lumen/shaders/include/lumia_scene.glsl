@@ -145,9 +145,74 @@ bool lumiaShapeHit(int shape, vec3 start, vec3 direction, vec3 invDir,
     return hit < end;
 }
 
+// Occlusion rays already have a DDA interval inside the cell. Intersect only
+// the internal planes, and return as soon as any solid part overlaps that interval.
+vec2 lumiaShapeSpan(float start, float inv, float lo, float hi) {
+    if (inv == 0.0) return (start >= lo && start <= hi) ? vec2(-1e30, 1e30) : vec2(1e30, -1e30);
+    vec2 t = (vec2(lo, hi) - start) * inv;
+    return inv > 0.0 ? t : t.yx;
+}
+
+vec2 lumiaOverlap(vec2 a, vec2 b) {
+    return vec2(max(a.x, b.x), min(a.y, b.y));
+}
+
+bool lumiaOverlaps(vec2 a, vec2 b) {
+    return max(a.x, b.x) < min(a.y, b.y);
+}
+
+bool lumiaOccludesShape(int shape, vec3 start, vec3 inv, vec2 span) {
+    if (shape >= 17 && shape <= 58) {
+        int stair = shape - 17;
+        bool top = shape >= 57 ? shape == 58 : (stair & 4) != 0;
+        if (lumiaOverlaps(span, lumiaShapeSpan(start.y, inv.y, top ? .5 : 0.0, top ? 1.0 : .5))) return true;
+        if (shape >= 57) return false;
+
+        // The base occupies its entire half, so the remaining sweep can
+        // test the horizontal footprint of the step independently of height.
+        int facing = stair & 3, variant = stair >> 3;
+        bool alongX = (facing & 1) != 0;
+        bool positive = facing == 1 || facing == 2;
+        vec2 forward = lumiaShapeSpan(alongX ? start.x : start.z, alongX ? inv.x : inv.z,
+                positive ? .5 : 0.0, positive ? 1.0 : .5);
+        bool frontHit = lumiaOverlaps(span, forward);
+        if (variant == 0) return frontHit;
+        bool inner = variant <= 2;
+        if (frontHit == inner) return inner;
+        bool leftPositive = facing >= 2;
+        bool sidePositive = (variant == 1 || variant == 3) == leftPositive;
+        vec2 side = lumiaShapeSpan(alongX ? start.z : start.x, alongX ? inv.z : inv.x,
+                sidePositive ? .5 : 0.0, sidePositive ? 1.0 : .5);
+        return lumiaOverlaps(inner ? span : lumiaOverlap(span, forward), side);
+    }
+
+    if (shape < 1 || shape > 16) return false;
+    vec2 postX = lumiaShapeSpan(start.x, inv.x, .375, .625);
+    vec2 postZ = lumiaShapeSpan(start.z, inv.z, .375, .625);
+    if (lumiaOverlaps(span, lumiaOverlap(postX, postZ))) return true;
+    int mask = shape - 1;
+    if (mask == 0) return false;
+    vec2 lowRail = lumiaOverlap(span, lumiaShapeSpan(start.y, inv.y, .375, .5625));
+    vec2 highRail = lumiaOverlap(span, lumiaShapeSpan(start.y, inv.y, .75, .9375));
+    if (lowRail.x >= lowRail.y && highRail.x >= highRail.y) return false;
+    if ((mask & 10) != 0) {
+        vec2 shaft = lumiaShapeSpan(start.z, inv.z, .4375, .5625);
+        if ((mask & 10) != 10) shaft = lumiaOverlap(shaft, lumiaShapeSpan(start.x, inv.x,
+                (mask & 8) != 0 ? 0.0 : .5, (mask & 2) != 0 ? 1.0 : .5));
+        if (lumiaOverlaps(lowRail, shaft) || lumiaOverlaps(highRail, shaft)) return true;
+    }
+    if ((mask & 5) != 0) {
+        vec2 shaft = lumiaShapeSpan(start.x, inv.x, .4375, .5625);
+        if ((mask & 5) != 5) shaft = lumiaOverlap(shaft, lumiaShapeSpan(start.z, inv.z,
+                (mask & 1) != 0 ? 0.0 : .5, (mask & 4) != 0 ? 1.0 : .5));
+        if (lumiaOverlaps(lowRail, shaft) || lumiaOverlaps(highRail, shaft)) return true;
+    }
+    return false;
+}
+
 // Intersect ellipsoids inscribed in the current visible entities' bounds. Shorten the
 // voxel ray to the nearest proxy so a wall in front of the proxy still wins.
-vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
+vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, bool occlusionOnly, out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
     transmission = vec3(1);
     travel = limit;
     int nearest = -1;
@@ -161,6 +226,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out ve
         if (discriminant < 0.0 || (b >= 0.0 && c >= 0.0)) continue;
         float distance = max(0.0, (-b - sqrt(discriminant)) / max(a, 1e-8));
         if (distance < limit) {
+            if (occlusionOnly) return vec4(0, 0, 0, 1);
             nearest = i;
             limit = distance;
         }
@@ -191,9 +257,12 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out ve
         int tag = int(round(v.a * 255.0));
         if (tag == 163) {
             vec2 descriptor = texelFetch(LumiaVoxels, lumiaVoxelCoord(cell, tile) + ivec2(256, 0), 0).rg;
-            float hit;
-            if (lumiaShapeHit(int(round(descriptor.r * 255.0)), origin - vec3(cell), direction,
-                    delta * vec3(stride), entered, min(t, limit), face, hit)) {
+            int shape = int(round(descriptor.r * 255.0));
+            vec3 start = origin - vec3(cell), inv = delta * vec3(stride);
+            float end = min(t, limit), hit;
+            if (occlusionOnly) {
+                if (lumiaOccludesShape(shape, start, inv, vec2(entered, end))) return vec4(0, 0, 0, 1);
+            } else if (lumiaShapeHit(shape, start, direction, inv, entered, end, face, hit)) {
                 travel = hit;
                 return vec4(v.rgb, (192.0 + round(descriptor.g * 255.0)) / 255.0);
             }
@@ -221,7 +290,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out ve
 
 vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, out vec3 face, out int actorHit, out vec3 transmission) {
     float travel;
-    return lumiaTrace(origin, direction, limit, skipActors, face, actorHit, transmission, travel);
+    return lumiaTrace(origin, direction, limit, skipActors, false, face, actorHit, transmission, travel);
 }
 
 vec3 lumiaSkyRay(vec3 direction) {
@@ -249,10 +318,11 @@ vec3 lumiaReflectedScene(vec3 origin, vec3 ray, int skipActors) {
 }
 
 // Use fixed world-space directions so a stationary shadow has the same samples every frame.
-vec3 lumiaVisibleLight(vec3 origin, vec3 direction, int skipActors) {
+vec3 lumiaVisibleLight(vec3 origin, vec3 direction, float limit, int skipActors) {
     vec3 face, transmission;
     int actorHit;
-    float blocker = lumiaTrace(origin, direction, 32.0, skipActors, face, actorHit, transmission).a;
+    float travel;
+    float blocker = lumiaTrace(origin, direction, limit, skipActors, true, face, actorHit, transmission, travel).a;
     return blocker >= .75 ? vec3(0.0) : transmission;
 }
 
@@ -267,7 +337,7 @@ vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
         vec3 ray = normalize(sun + angularRadius * (disc[i].x * vec3(sun.y, -sun.x, 0.0)
                 + disc[i].y * vec3(0.0, 0.0, 1.0)));
         float cosine = max(dot(normal, ray), 0.0);
-        if (cosine > 0.0 && ray.y > 0.0) light += cosine * lumiaVisibleLight(origin, ray, skipActors);
+        if (cosine > 0.0 && ray.y > 0.0) light += cosine * lumiaVisibleLight(origin, ray, 32.0, skipActors);
     }
     return light * (LumiaSky.a / 3.0);
 }
@@ -282,7 +352,7 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
     for (int i = 0; i < 5; ++i) {
         float weight = max(dot(normal, skyRays[i]), 0.0);
         if (weight > 0.0) {
-            access += weight * lumiaVisibleLight(origin, skyRays[i], skipActors);
+            access += weight * lumiaVisibleLight(origin, skyRays[i], 32.0, skipActors);
             total += weight;
         }
     }
@@ -317,7 +387,7 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
             vec3 face, transmission;
             int actor;
             float travel;
-            lumiaTrace(origin, offset / distance, distance, -1, face, actor, transmission, travel);
+            lumiaTrace(origin, offset / distance, distance, -1, false, face, actor, transmission, travel);
             if (travel < distance) offset *= max(travel - .001, 0.0) / distance;
         }
         vec3 probe = origin + offset;
@@ -337,9 +407,6 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     vec3 pos = cameraRelative + LumiaCameraInVolume;
     vec3 origin = pos + n * 0.03;
     vec3 sun = LumiaDirections[0].xyz;
-    vec3 hitNormal;
-    int actorHit;
-    vec3 transmission;
     int skipActors = 0;
     #if defined(LUMIA_ENTITY) || defined(LUMIA_ITEM)
     // A hand or limb can protrude from the simplified body. Skip nearby own proxies.
@@ -351,8 +418,8 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     float cosine = max(dot(n, sun), 0.0);
     vec3 directSun = vec3(0.0);
     if (cosine * LumiaSky.a > 0.0)
-        directSun = lumiaVisibleLight(origin, sun, skipActors) * (cosine * LumiaSky.a);
-    vec3 skyAccess = lumiaVisibleLight(origin, vec3(0,1,0), skipActors);
+        directSun = lumiaVisibleLight(origin, sun, 32.0, skipActors) * (cosine * LumiaSky.a);
+    vec3 skyAccess = lumiaVisibleLight(origin, vec3(0,1,0), 32.0, skipActors);
 #else
     vec3 directSun = vec3(0.0);
     if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
@@ -394,7 +461,7 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
         float inside = (held ? 0.0 : .5) / max(abs(l.x), max(abs(l.y), abs(l.z)));
         int ignore = skipActors;
         if (held) ignore |= lumiaContainingActors(lightPos, .3);
-        if (lumiaTrace(origin, l, max(0.0, d - inside - .002), ignore, hitNormal, actorHit, transmission).a >= .75) continue;
+        vec3 transmission = lumiaVisibleLight(origin, l, max(0.0, d - inside - .002), ignore);
         float attenuation = 1.0 - d / radius;
         diffuse += transmission * emission * (2.2 * attenuation * attenuation * cosine);
     }
