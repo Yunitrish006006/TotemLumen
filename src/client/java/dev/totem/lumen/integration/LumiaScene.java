@@ -82,7 +82,13 @@ public final class LumiaScene {
             var encoder = gpu.createCommandEncoder();
             boolean mappingChanged = atlas.update(volume, (slot, section) -> {
                 for (int i = 0; i < 4096; i++) tile.setPixelABGR(i & 15, i >>> 4, section.voxel(i));
-                encoder.writeToTexture(voxels, tile, 0, 0, RasterLightingVolume.tileX(slot), RasterLightingVolume.tileY(slot));
+                int x = RasterLightingVolume.tileX(slot), y = RasterLightingVolume.tileY(slot);
+                encoder.writeToTexture(voxels, tile, 0, 0, x, y);
+                // Ordinary cells never sample the companion plane, including after tile reuse.
+                if (section.hasShapes()) {
+                    for (int i = 0; i < 4096; i++) tile.setPixelABGR(i & 15, i >>> 4, section.shapeTexel(i));
+                    encoder.writeToTexture(voxels, tile, 0, 0, x + RasterLightingVolume.ATLAS_WIDTH, y);
+                }
             });
             boolean metadataChanged = mappingChanged || lastVolume == null;
             if (metadataChanged) {
@@ -190,7 +196,7 @@ public final class LumiaScene {
         device = gpu;
         int flags = GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST;
         voxels = gpu.createTexture("Lumia occlusion and emission", flags,
-                GpuFormat.RGBA8_UNORM, RasterLightingVolume.ATLAS_WIDTH, RasterLightingVolume.ATLAS_HEIGHT, 1, 1);
+                GpuFormat.RGBA8_UNORM, 2 * RasterLightingVolume.ATLAS_WIDTH, RasterLightingVolume.ATLAS_HEIGHT, 1, 1);
         voxelView = gpu.createTextureView(voxels);
         tile = new NativeImage(16, 256, false);
         lights = gpu.createTexture("Lumia emitters and reflection colours", flags,
