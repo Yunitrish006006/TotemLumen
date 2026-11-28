@@ -12,6 +12,8 @@ public final class RasterLightingVolume {
     public static final int RAY_DISTANCE = 24;
     public static final int AIR = 0x80000000;
 
+    // Primary alpha tags 1..64 preserve the map colour of 15/16-high opaque cells.
+    public static final int LUMIA_LOWERED_TAG_BASE = 1;
     public static final int LUMIA_SHAPED_TAG = 163;
 
     /** Same source chroma/intensity as Minecraft RGB, without starting its propagation engine. */

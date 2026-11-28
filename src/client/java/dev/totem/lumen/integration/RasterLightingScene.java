@@ -92,14 +92,16 @@ public final class RasterLightingScene {
                         int packed = (int) cell;
                         int shape = (int) (cell >>> 32);
                         int index = RasterLightingVolume.index(lx, ly, lz);
-                        if (lumia && ((packed >>> 24) == 255 || shape != 0)) {
+                        int tag = packed >>> 24;
+                        if (lumia && (tag == 255 || tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE || shape != 0)) {
                             pos.set(window.sectionX(slot) * 16 + lx, window.sectionY(slot) * 16 + ly, window.sectionZ(slot) * 16 + lz);
                             int mapColor = state.getMapColor(level, pos).id;
                             if (shape != 0) {
                                 if (shapes == null) shapes = new short[4096];
                                 shapes[index] = (short) ((mapColor << 8) | shape);
                             } else {
-                                packed = (packed & 0xffffff) | ((192 + mapColor) << 24);
+                                int base = tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE ? tag : 192;
+                                packed = (packed & 0xffffff) | ((base + mapColor) << 24);
                             }
                         }
                         pixels[index] = packed;
@@ -133,6 +135,9 @@ public final class RasterLightingScene {
         // visual +1 adjustment). This helper is stateless; it does not run RGB propagation.
         int packed = RasterLightingVolume.packRgbSource(solid, ClientRgbVisualLightSource.packedFor(state));
         if (!RendererSettings.lumiaEnabled()) return Integer.toUnsignedLong(packed);
+        if (LumiaVoxelShape.hasLoweredTop(state)) {
+            return ((long) RasterLightingVolume.LUMIA_LOWERED_TAG_BASE << 24) | (packed & 0xffffff);
+        }
         int shape = RendererSettings.detailedBlockShapes() ? LumiaVoxelShape.code(state) : 0;
         if (shape == 0) return Integer.toUnsignedLong(LumiaGlassMaterials.voxel(state, packed));
         return ((long) shape << 32) | ((long) RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | (packed & 0xffffff);
