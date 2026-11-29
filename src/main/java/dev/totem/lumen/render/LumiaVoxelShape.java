@@ -4,8 +4,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.WallSide;
 
 /** Compact outline descriptor shared with the Lumia voxel ray tracer. */
 public final class LumiaVoxelShape {
@@ -46,6 +48,20 @@ public final class LumiaVoxelShape {
                 case DOUBLE -> 0;
             };
         }
+        if (state.getBlock() instanceof WallBlock) {
+            // IDs 59..220 fit the descriptor byte. N/E/S/W are base-three digits.
+            return 59 + wallDigit(state.getValue(WallBlock.NORTH)) + 3 * wallDigit(state.getValue(WallBlock.EAST))
+                    + 9 * wallDigit(state.getValue(WallBlock.SOUTH)) + 27 * wallDigit(state.getValue(WallBlock.WEST))
+                    + (state.getValue(WallBlock.UP) ? 81 : 0);
+        }
         return 0;
+    }
+
+    private static int wallDigit(WallSide side) {
+        return switch (side) {
+            case NONE -> 0;
+            case LOW -> 1;
+            case TALL -> 2;
+        };
     }
 }

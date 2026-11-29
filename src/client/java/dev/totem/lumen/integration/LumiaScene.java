@@ -29,6 +29,7 @@ import java.util.List;
 public final class LumiaScene {
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("LumiaEnvironment", UniformType.UNIFORM_BUFFER)
+            .withUniform("LumiaSolarDisc", UniformType.UNIFORM_BUFFER)
             .withUniform("LumiaMovingActors", UniformType.UNIFORM_BUFFER)
             .withUniform("LumiaVoxels", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("LumiaLights", UniformType.COMBINED_IMAGE_SAMPLER).build();
@@ -49,7 +50,12 @@ public final class LumiaScene {
     private static GpuTexture voxels, lights;
     private static GpuTextureView voxelView, lightView;
     private static NativeImage tile, lightPixels, skyPixels, maskPixels;
-    private static GpuBufferSlice environment, actors;
+    private static GpuBufferSlice environment, actors, solarDisc;
+    private static final Matrix4f orbit = new Matrix4f(), identity = new Matrix4f();
+    private static final Vector4f zero4 = new Vector4f();
+    private static final Vector3f zero3 = new Vector3f();
+    private static float lastSunAngle = Float.NaN;
+    private static boolean lastSoftLighting;
     private static RasterLightingVolume lastVolume;
     private static List<RasterDirectLights.Light> lastLights;
     private static int lastX, lastY, lastZ;
@@ -65,6 +71,7 @@ public final class LumiaScene {
         var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         pass.setUniform("LumiaEnvironment", environment);
         pass.setUniform("LumiaMovingActors", actors);
+        pass.setUniform("LumiaSolarDisc", solarDisc);
         pass.setUniform("LumiaVoxels", voxelView, sampler);
         pass.setUniform("LumiaLights", lightView, sampler);
     }
@@ -102,13 +109,20 @@ public final class LumiaScene {
             actors = actorBounds(RendererSettings.entityRayTracingEnabled() ? frame.entityRenderStates : List.of(), volume);
             var directions = new Matrix4f().zero();
             boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
-            boolean sceneChanged = changed || actorGeometryChanged;
+            boolean softLighting = RendererSettings.lumiaSoftLighting();
+            boolean sceneChanged = changed || actorGeometryChanged || softLighting != lastSoftLighting;
             boolean refreshSun = useProbes ? probes.preparePlanes(volume, offset, camera.viewRotationMatrix, directions,
                     !RendererSettings.detailedBlockShapes(), sceneChanged) : sceneChanged;
             float sunAngle = sunClock.sample(skyState.sunAngle, RendererSettings.lumiaSunUpdateHz(),
                     System.nanoTime(), refreshSun);
             // The sky renderer rotates +Y by sunAngle about X, then -90 degrees about Y.
-            float elevation = (float) Math.cos(sunAngle);
+            if (sunAngle != lastSunAngle || softLighting != lastSoftLighting) {
+                LumiaSolarOrbit.sample(sunAngle, softLighting, orbit);
+                lastSunAngle = sunAngle;
+                lastSoftLighting = softLighting;
+            }
+            solarDisc = RenderSystem.getDynamicUniforms().writeTransform(orbit, zero4, zero3, identity);
+            float elevation = orbit.m31();
             boolean overworldSky = skyState.skybox == DimensionType.Skybox.OVERWORLD;
             float daylight = overworldSky ? Math.clamp(elevation * 3f, 0, 1)
                     * (.35f + .65f * skyState.rainBrightness) : 0;
@@ -116,7 +130,7 @@ public final class LumiaScene {
                     .13f + .62f * daylight, daylight)
                     : skyState.skybox == DimensionType.Skybox.END ? new Vector4f(.10f,.075f,.16f,0)
                     : new Vector4f(.20f,.065f,.035f,0);
-            var sun = new Vector4f(-(float) Math.sin(sunAngle), elevation, 0, 0);
+            var sun = new Vector4f(orbit.m30(), elevation, 0, 0);
             var held = new Matrix4f().zero();
             var hands = ClientHeldLightState.captured();
             int handCount = Math.min(2, hands.size());
@@ -276,7 +290,8 @@ public final class LumiaScene {
         probes.close();
         sunClock.reset();
         glassRevision = -1;
-        environment = actors = null;
+        environment = actors = solarDisc = null;
+        lastSunAngle = Float.NaN;
         if (voxelView != null) voxelView.close();
         if (lightView != null) lightView.close();
         if (voxels != null) voxels.close();

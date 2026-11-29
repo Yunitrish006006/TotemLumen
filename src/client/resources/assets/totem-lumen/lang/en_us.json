@@ -78,6 +78,7 @@
   "screen.totem-lumen.stage.ready_short": "Ready",
   "screen.totem-lumen.stage.pending_short": "Pending",
   "screen.totem-lumen.gi_quality": "GI quality: %s",
+  "screen.totem-lumen.lumia.soft_lighting": "Soft lighting: %s",
   "screen.totem-lumen.lumia.sun_update_rate": "Sun update rate: %s",
   "screen.totem-lumen.lumia.sun_update_rate.every_frame": "Every frame",
   "screen.totem-lumen.lumia.sun_update_rate.hz": "%s Hz",

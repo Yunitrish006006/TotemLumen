@@ -6,6 +6,11 @@ layout(std140) uniform LumiaEnvironment {
     vec4 LumiaSky;
     vec3 LumiaCameraInVolume;
 };
+layout(std140) uniform LumiaSolarDisc {
+    mat4 LumiaOrbit;
+};
+bool lumiaSoftLighting() { return LumiaOrbit[3].z > .5; }
+float lumiaAngularRadius() { return LumiaOrbit[3].w; }
 layout(std140) uniform LumiaMovingActors {
     mat4 LumiaCenters; // Camera-window space, RGB24 tint in w.
     mat4 LumiaInvRadii;
@@ -90,6 +95,25 @@ vec3 lumiaGlassFilter(vec4 voxel, int tag, vec3 localStart, vec3 ray, float exte
 #define LUMIA_TRACE_MODE(mode)
 #else
 #define LUMIA_TRACE_MODE(mode) mode,
+// Vanilla multipart wall model in sixteenths. Consume one N/E/S/W digit per arm.
+bool lumiaWallBox(int part, bool post, inout int sides, out vec3 lo, out vec3 hi) {
+    if (part == 0) {
+        lo = vec3(4, 0, 4);
+        hi = vec3(12, 16, 12);
+        return post;
+    }
+    int side = sides % 3;
+    sides /= 3;
+    if (side == 0) return false;
+    lo = vec3(5, 0, 5);
+    hi = vec3(11, side == 1 ? 14 : 16, 11);
+    if (part == 1) { lo.z = 0; hi.z = 8; }
+    else if (part == 2) { lo.x = 8; hi.x = 16; }
+    else if (part == 3) { lo.z = 8; hi.z = 16; }
+    else { lo.x = 0; hi.x = 8; }
+    return true;
+}
+
 // All boxes use vanilla model coordinates (sixteenths). A fence needs at most
 // five boxes: the post and two rails on each horizontal axis. Opposite rails
 // can meet inside the solid post. Stairs need at most three half/quarter boxes.
@@ -101,13 +125,17 @@ bool lumiaShapeHit(int shape, vec3 start, vec3 direction, vec3 invDir,
     int variant = stair >> 3;
     bool fence = shape >= 1 && shape <= 16;
     bool stairs = shape >= 17 && shape <= 56;
-    if (!fence && !stairs && shape != 57 && shape != 58) return false;
+    bool wall = shape >= 59 && shape <= 220;
+    if (!fence && !stairs && !wall && shape != 57 && shape != 58) return false;
+    int sides = shape - (shape >= 140 ? 140 : 59);
 
     const vec2 facings[4] = vec2[4](vec2(0,-1), vec2(1,0), vec2(0,1), vec2(-1,0));
-    int count = fence ? 5 : (stairs ? (variant == 1 || variant == 2 ? 3 : 2) : 1);
+    int count = fence || wall ? 5 : (stairs ? (variant == 1 || variant == 2 ? 3 : 2) : 1);
     for (int part = 0; part < count; ++part) {
         vec3 lo = vec3(0), hi = vec3(16);
-        if (fence) {
+        if (wall) {
+            if (!lumiaWallBox(part, shape >= 140, sides, lo, hi)) continue;
+        } else if (fence) {
             if (part == 0) {
                 lo.xz = vec2(6);
                 hi.xz = vec2(10);
@@ -203,6 +231,20 @@ bool lumiaOccludesShape(int shape, vec3 start, vec3 inv, vec2 span) {
         return lumiaOverlaps(inner ? span : lumiaOverlap(span, forward), side);
     }
 
+    if (shape >= 59 && shape <= 220) {
+        bool post = shape >= 140;
+        int sides = shape - (post ? 140 : 59);
+        for (int part = 0; part < 5; ++part) {
+            vec3 lo, hi;
+            if (!lumiaWallBox(part, post, sides, lo, hi)) continue;
+            lo *= 1.0 / 16.0;
+            hi *= 1.0 / 16.0;
+            vec2 footprint = lumiaOverlap(lumiaShapeSpan(start.x, inv.x, lo.x, hi.x),
+                    lumiaShapeSpan(start.z, inv.z, lo.z, hi.z));
+            if (lumiaOverlaps(lumiaOverlap(span, footprint), lumiaShapeSpan(start.y, inv.y, lo.y, hi.y))) return true;
+        }
+        return false;
+    }
     if (shape < 1 || shape > 16) return false;
     vec2 postX = lumiaShapeSpan(start.x, inv.x, .375, .625);
     vec2 postZ = lumiaShapeSpan(start.z, inv.z, .375, .625);
@@ -442,6 +484,12 @@ float lumiaFloorShade(vec3 directSun, vec3 normal, vec3 sun) {
     return 1.0 - smoothstep(.4, .98, dot(directSun, vec3(.2126,.7152,.0722)) / exposed);
 }
 
+// Some daylight arrives from the whole sky hemisphere instead of the solar disc.
+// Use the same beam strength for direct illumination and its reflected bounces.
+vec3 lumiaSunIrradiance() {
+    return (lumiaSoftLighting() ? .86 : 1.0) * vec3(1.0, .93, .80);
+}
+
 // Return the material and transport along one short, unobstructed segment.
 vec3 lumiaBounceSegment(vec3 origin, vec3 ray, int skipActors, out vec3 source, out vec3 face) {
     vec3 transmission;
@@ -464,7 +512,7 @@ vec3 lumiaSunlitDonor(vec3 origin, vec3 n, vec3 ray, vec3 sun, int skipActors) {
     if (!any(greaterThan(transport, vec3(0)))) return vec3(0);
     float incidence = dot(face, sun);
     if (incidence <= 0.0) return vec3(0);
-    return transport * cosine * incidence * LumiaSky.a * vec3(1.0, .93, .80)
+    return transport * cosine * incidence * LumiaSky.a * lumiaSunIrradiance()
             * lumiaVisibleLight(donor, sun, skipActors);
 }
 
@@ -488,7 +536,7 @@ vec3 lumiaFloorBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec3 direct
     vec3 incoming = vec3(0);
     float incidence = dot(face, sun);
     if (incidence > 0.0)
-        incoming = incidence * LumiaSky.a * vec3(1.0, .93, .80) * lumiaVisibleLight(source, sun, skipActors);
+        incoming = incidence * LumiaSky.a * lumiaSunIrradiance() * lumiaVisibleLight(source, sun, skipActors);
     if (!any(greaterThan(incoming, vec3(.001)))) {
         // Four equal azimuth sectors collect light from exposed ground on any
         // side of the underside. The first hit and both visibility legs matter.
@@ -501,22 +549,17 @@ vec3 lumiaFloorBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec3 direct
 }
 
 vec3 lumiaAmbientSky(vec3 access, vec3 normal) {
-    return LumiaSky.rgb * (.07 + .35 * access) * (.72 + .28 * normal.y);
+    vec3 sky = LumiaSky.rgb * (.07 + .35 * access);
+    if (lumiaSoftLighting()) sky += LumiaSky.a * vec3(.12, .13, .14) * access;
+    return sky * (.72 + .28 * normal.y);
 }
 
 #ifndef LUMIA_LOW_DAYLIGHT
-const vec2 disc[3] = vec2[3](vec2(.79,.19), vec2(-.56,.59), vec2(-.23,-.78));
-const float angularRadius = .055;
-vec3 lumiaSolarRay(vec3 sun, int i) {
-    return normalize(sun + angularRadius * (disc[i].x * vec3(sun.y, -sun.x, 0.0)
-                + disc[i].y * vec3(0.0, 0.0, 1.0)));
-}
-
 vec3 lumiaOpenSun(vec3 normal, vec3 sun) {
-    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -angularRadius) return vec3(0);
+    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -lumiaAngularRadius()) return vec3(0);
     float light = 0.0;
     for (int i = 0; i < 3; ++i) {
-        vec3 ray = lumiaSolarRay(sun, i);
+        vec3 ray = LumiaOrbit[i].xyz;
         if (ray.y > 0.0) light += max(dot(normal, ray), 0.0);
     }
     return vec3(light * (LumiaSky.a / 3.0));
@@ -524,11 +567,11 @@ vec3 lumiaOpenSun(vec3 normal, vec3 sun) {
 
 vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
     // The sun follows the XY plane. Z and its perpendicular in the orbit plane span its disc.
-    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -angularRadius) return vec3(0.0);
+    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -lumiaAngularRadius()) return vec3(0.0);
     bool clearCone = lumiaClearSkyCone(origin, skipActors);
     vec3 light = vec3(0.0);
     for (int i = 0; i < 3; ++i) {
-        vec3 ray = lumiaSolarRay(sun, i);
+        vec3 ray = LumiaOrbit[i].xyz;
         float cosine = max(dot(normal, ray), 0.0);
         if (cosine > 0.0 && ray.y > 0.0) {
             vec3 visible = clearCone && lumiaInSkyCone(ray) ? vec3(1) : lumiaTraceLight(origin, ray, skipActors);
@@ -806,13 +849,13 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
         ivec3 originCell = ivec3(floor(origin));
         int originTag = int(round(255.0 * lumiaVoxel(originCell, lumiaTile(originCell >> 4)).a));
         directSun = vec3(0);
-        if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
+        if (LumiaSky.a > 0.0 && dot(n, sun) > -lumiaAngularRadius())
             directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag);
         ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag);
         ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
     }
 #endif
-    vec3 diffuse = vec3(.055) + ambient + vec3(1.0, .93, .80) * directSun;
+    vec3 diffuse = vec3(.055) + ambient + lumiaSunIrradiance() * directSun;
 
 #ifndef LUMIA_NO_LOCAL_LIGHTS
     int heldCount = int(LumiaDirections[0].w);
@@ -854,8 +897,10 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
         float travel;
         if (lumiaTrace(origin, l, max(0.0, d - inside - .002), ignore, true, hitNormal, actorHit, transmission, travel).a >= .75) continue;
 #endif
-        float attenuation = 1.0 - d / radius;
-        diffuse += transmission * emission * (2.2 * attenuation * attenuation * cosine);
+        float range = d / radius;
+        float edge = 1.0 - range;
+        float attenuation = lumiaSoftLighting() ? (2.0 * edge * edge * (1.0 + range)) : (2.2 * edge * edge);
+        diffuse += transmission * emission * (attenuation * cosine);
     }
 #endif
     ivec3 surfaceCell = ivec3(floor(pos - n * .03));
