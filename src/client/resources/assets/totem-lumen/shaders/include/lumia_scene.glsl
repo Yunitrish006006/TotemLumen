@@ -263,7 +263,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
     float entered = 0.0;
     ivec3 section = cell >> 4;
     int tile = lumiaTile(section);
-    for (int i = 0; i < 64; ++i) {
+    for (int i = 0; i < 64;) {
         ivec3 nextSection = cell >> 4;
         if (any(notEqual(nextSection, section))) {
             section = nextSection;
@@ -311,12 +311,25 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
             transmission *= lumiaGlassFilter(v, tag, origin + entered * direction - vec3(cell),
                     direction, max(0.0, min(t, limit) - entered));
         }
-        if (t >= limit) break;
-        entered = t;
-        vec3 axis = vec3(lessThanEqual(next, vec3(t + 0.00001)));
-        face = normalize(-axis * vec3(stride));
-        cell += ivec3(axis) * stride;
-        next += axis * delta;
+        // The atlas certifies each aligned cube stays transparent, including its
+        // interior diagonals. Advance the original DDA inside it without another
+        // dependent atlas fetch. Repeated additions preserve its edge/corner ties.
+        int shift = tag >= 164 && tag <= 167 ? tag - 163 : 0;
+        ivec3 cube = cell >> shift;
+        do {
+            if (t >= limit) {
+                i = 64;
+                break;
+            }
+            entered = t;
+            vec3 axis = vec3(lessThanEqual(next, vec3(t + 0.00001)));
+            face = normalize(-axis * vec3(stride));
+            cell += ivec3(axis) * stride;
+            next += axis * delta;
+            ++i;
+            if (i >= 64 || shift == 0 || any(notEqual(cell >> shift, cube))) break;
+            t = min(next.x, min(next.y, next.z));
+        } while (true);
     }
     if (nearest >= 0) {
         actorHit = nearest;
@@ -475,7 +488,7 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
 // Reconstruct irradiance alone on a world-anchored surface grid. Neighbouring
 // fragments share probe positions; this removes the individual ray silhouettes
 // without filtering atlas texels, reflections or local RGB lighting.
-vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool direct) {
+vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool direct, int originTag) {
     float spacing = direct ? .25 : 4.0;
     vec3 axis = abs(n);
     vec3 planeAxis = axis.y >= max(axis.x, axis.z) ? vec3(0,1,0)
@@ -487,6 +500,12 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
     vec2 grid = vec2(dot(origin, u), dot(origin, v)) / spacing;
     vec2 f = fract(grid);
     vec2 weights = f * f * (3.0 - 2.0 * f);
+    // The atlas marks a convex, aligned region of transparent cells. A segment
+    // with both ends inside that region cannot cross an occluder. The probe
+    // placement trace ignores actors, and an unknown starting cell ends it immediately.
+    int shift = originTag >= 164 && originTag <= 167 ? originTag - 163 : 0;
+    bool transparent = originTag == 128 || shift > 0;
+    ivec3 region = ivec3(floor(origin)) >> shift;
     vec3 value = vec3(0.0);
     for (int i = 0; i < 4; ++i) {
         vec2 corner = vec2(i & 1, i >> 1);
@@ -496,7 +515,8 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
         // Keep a probe on the receiver's side of walls, even when its lattice
         // corner is just outside a closed room. Horizontal probes ignore actors.
         float distance = length(offset);
-        if (distance > .001) {
+        bool sameRegion = transparent && all(equal(ivec3(floor(origin + offset)) >> shift, region));
+        if (distance > .001 && originTag != 0 && !sameRegion) {
             vec3 face, transmission;
             int actor;
             float travel;
@@ -540,10 +560,12 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     vec3 ambient = lumiaAmbientSky(lumiaVisibleLight(origin, vec3(0,1,0), skipActors), n)
             + lumiaGroundBounce(origin, n, sun, skipActors, vec2(1,-1));
 #else
+    ivec3 originCell = ivec3(floor(origin));
+    int originTag = int(round(255.0 * lumiaVoxel(originCell, lumiaTile(originCell >> 4)).a));
     vec3 directSun = vec3(0.0);
     if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
-        directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true);
-    vec3 ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false);
+        directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag);
+    vec3 ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag);
 #endif
     ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
     vec3 diffuse = vec3(.055) + ambient + vec3(1.0, .93, .80) * directSun;

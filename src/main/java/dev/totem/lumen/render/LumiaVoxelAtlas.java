@@ -16,6 +16,8 @@ public final class LumiaVoxelAtlas {
     /** Zero represents missing data; each positive entry is a physical tile plus one. */
     public int entry(int slot) { return mapping[slot]; }
 
+    public boolean isComplete(RasterLightingVolume volume) { return volume == complete; }
+
     public boolean update(RasterLightingVolume volume, Upload upload) {
         if (volume == complete) return false;
         int remaining = RasterLightingWindow.UPLOADS_PER_FRAME;

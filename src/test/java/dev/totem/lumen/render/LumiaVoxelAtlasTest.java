@@ -45,15 +45,18 @@ class LumiaVoxelAtlasTest {
     @Test void teleportAndDirtySectionsNeverExposeDisplacedTiles() {
         var start = new RasterLightingWindow(0, 0, 0, 1, null);
         populate(start);
+        assertTrue(atlas.isComplete(start.snapshot()));
         var moved = new RasterLightingWindow(96, 0, 0, 2, start);
         for (int i = 0; i < gpu.length; i++) moved.put(i, new RasterLightingVolume.Section(new int[4096]));
         frame(moved);
         assertEquals(RasterLightingWindow.UPLOADS_PER_FRAME, uploads);
+        assertFalse(atlas.isComplete(moved.snapshot()));
         for (int i = uploads; i < gpu.length; i++) assertEquals(0, atlas.entry(i));
         moved.invalidate(moved.sectionX(0), moved.sectionY(0), moved.sectionZ(0));
         frame(moved);
         assertEquals(0, atlas.entry(0));
         atlas.clear();
+        assertFalse(atlas.isComplete(start.snapshot()));
         Arrays.fill(gpu, null);
         frame(moved);
         assertEquals(RasterLightingWindow.UPLOADS_PER_FRAME, uploads);
