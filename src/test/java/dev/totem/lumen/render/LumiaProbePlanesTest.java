@@ -35,6 +35,20 @@ class LumiaProbePlanesTest {
         assertContains(planes, 16.9375f);
     }
 
+    @Test void movingBetweenEyeHeightsReusesOnlyMatchingColumnSurfaces() {
+        var planes = new LumiaProbePlanes();
+        var porch = view(true);
+        planes.update(porch, 38, 19, 43, 0, 1, 0);
+        assertEquals(-24f, planes.planes[0]);
+        planes.update(porch, 42, 25, 43, 0, -1, 0);
+        assertEquals(25f, planes.planes[0]);
+        planes.update(porch, 38, 19, 43, 0, 1, 0);
+        assertEquals(-24f, planes.planes[0]);
+        planes.update(null, 38, 19, 43, 0, 1, 0);
+        planes.update(view(false), 38, 19, 43, 0, 1, 0);
+        assertArrayEquals(new float[4], planes.planes);
+    }
+
     @Test void downwardAndUpwardViewsClampAtTheAtlasEdgesAndClearOnUnload() {
         var planes = new LumiaProbePlanes();
         var porch = view(true);
