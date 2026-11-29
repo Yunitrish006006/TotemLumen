@@ -245,7 +245,7 @@ public final class LumiaScene {
         previousCenters.set(centers);
         previousRadii.set(radii);
         return RenderSystem.getDynamicUniforms().writeTransform(centers,
-                new Vector4f(count, 0, 0, 0), new Vector3f(), radii);
+                new Vector4f(count, skyClearance.maximumY(), 0, 0), new Vector3f(), radii);
     }
 
     private static void allocate(GpuDevice gpu) {

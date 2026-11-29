@@ -9,7 +9,7 @@ layout(std140) uniform LumiaEnvironment {
 layout(std140) uniform LumiaMovingActors {
     mat4 LumiaCenters; // Camera-window space, RGB24 tint in w.
     mat4 LumiaInvRadii;
-    vec4 LumiaActorCount;
+    vec4 LumiaActorCount; // Proxy count in x, static scene top in y.
     vec3 LumiaActorPadding;
 };
 uniform sampler2D LumiaVoxels;
@@ -366,9 +366,12 @@ vec3 lumiaSkyRay(vec3 direction) {
 bool lumiaClearSkyCone(vec3 origin, int skipActors);
 
 vec3 lumiaReflectedScene(vec3 origin, vec3 ray, int skipActors) {
+    const float reach = 32.0;
+    // Above the tallest occupied cell the entire segment is static sky.
+    if ((LumiaActorCount.x == 0.0 || skipActors == -1)
+            && origin.y + reach * min(ray.y, 0.0) > LumiaActorCount.y + .001) return lumiaSkyRay(ray);
     // Over 32 blocks even a descending segment fits inside the upward cone
     // from a lower apex. Never treat an apex below the atlas as certified.
-    const float reach = 32.0;
     float drop = reach * max(.5 * max(abs(ray.x), abs(ray.z)) - ray.y, 0.0);
     vec3 apex = origin - vec3(0, drop, 0);
     if (apex.y >= 0.0 && lumiaClearSkyCone(apex, skipActors)) return lumiaSkyRay(ray);
@@ -728,6 +731,9 @@ uint lumiaEmitterMask(vec3 origin) {
 // Every sample on the four-block ambient grid starts in or on this square.
 // Reject an actor only when its entire ellipsoid is outside every certified sky ray.
 bool lumiaOpenFloorActors(vec3 origin, int skipActors) {
+    // At the positive atlas edge a biased corner can be outside. Such probes
+    // use the original ellipsoid intersection, even for nearly tangent rays.
+    if (LumiaActorCount.x > 0.0 && (max(origin.x, origin.z) >= 92.0 || origin.y >= 95.998)) return false;
     vec2 center = floor(origin.xz * .25) * 4.0 + vec2(2);
     for (int i = 0; i < int(LumiaActorCount.x); ++i) {
         if ((skipActors & (1 << i)) != 0) continue;
