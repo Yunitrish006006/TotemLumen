@@ -9,6 +9,9 @@ public final class LumiaProbePlanes {
     private static final int WIDTH = 32;
     private static final int HEIGHTS = SIDE * 16 + 1;
 
+    private static final int SURFACE_BITS = 11; // 0 = absent, 1..1537 = height in sixteenths + 1
+    private static final int SURFACE_MASK = (1 << SURFACE_BITS) - 1;
+
     /** Zero disables a slot. Other keys encode the signed normal, coordinate + 1, and axis offset (Y=0, X=128, Z=256). */
     public final float[] planes = new float[SLOTS];
     // The atlas axes follow the receiver: X/Z for floors, Y/Z or X/Y for walls.
@@ -16,6 +19,8 @@ public final class LumiaProbePlanes {
     public final int[] baseZ = new int[SLOTS];
 
     private final int[] votes = new int[2 * HEIGHTS];
+    // Footprints start on multiples of four, so each 2x2 square always samples the same column.
+    private final int[] columnSurfaces = new int[(SIDE / 2) * (SIDE / 2)];
     private final LumiaWallPlane wall = new LumiaWallPlane();
     private RasterLightingVolume previous;
     private int lastX, lastZ, lastEye, lastPitch, lastYaw, lastCameraX, lastCameraZ;
@@ -39,6 +44,7 @@ public final class LumiaProbePlanes {
         int yaw = (int)Math.round(Math.atan2(lookX, lookZ) * 8);
         int cameraX = (int)Math.floor(localX / 2), cameraZ = (int)Math.floor(localZ / 2);
         if (lastYaw == yaw && lastCameraX == cameraX && lastCameraZ == cameraZ && previous == volume && x == lastX && z == lastZ && eye == lastEye && pitch == lastPitch) return false;
+        if (previous != volume) Arrays.fill(columnSurfaces, 0);
         previous = volume;
         lastYaw = yaw;
         lastCameraX = cameraX;
@@ -48,12 +54,23 @@ public final class LumiaProbePlanes {
         lastEye = eye;
         lastPitch = pitch;
         Arrays.fill(votes, 0);
+        // The rounded eye ranges from -4 to 388. Reserve key zero for an unsampled column.
+        int eyeKey = eye + 5;
         // One sample per 2x2 square. Stagger both axes so alternating farm rows are represented.
         for (int dz = 0; dz < WIDTH; dz += 2) for (int dx = 0; dx < WIDTH; dx += 2) {
             int cx = x + dx + ((dz >> 1) & 1);
             int cz = z + dz + ((dx >> 1) & 1);
             int weight = 32 - Math.max(Math.abs(dx - WIDTH / 2), Math.abs(dz - WIDTH / 2));
-            voteColumn(volume, cx, cz, eye * 4, pitch, weight);
+            int index = (cz >> 1) * (SIDE / 2) + (cx >> 1);
+            int surfaces = columnSurfaces[index];
+            if ((surfaces >>> (2 * SURFACE_BITS)) != eyeKey) {
+                surfaces = (eyeKey << (2 * SURFACE_BITS)) | scanColumn(volume, cx, cz, eye * 4);
+                columnSurfaces[index] = surfaces;
+            }
+            int below = (surfaces & SURFACE_MASK) - 1;
+            int above = ((surfaces >>> SURFACE_BITS) & SURFACE_MASK) - 1;
+            if (below >= 0 && pitch < 4) votes[below] += weight * (4 - pitch);
+            if (above >= 0 && pitch > -4) votes[HEIGHTS + above] += weight * (4 + pitch);
         }
         int wallKey = wall.select(volume, localX, localY, localZ, lookX, lookY, lookZ);
         int verticalBase = footprintBase(localY + 12 * lookY);
@@ -85,7 +102,7 @@ public final class LumiaProbePlanes {
         return Math.clamp(snapped, 0, SIDE - WIDTH);
     }
 
-    private void voteColumn(RasterLightingVolume volume, int x, int z, int eye, int pitch, int weight) {
+    private static int scanColumn(RasterLightingVolume volume, int x, int z, int eye) {
         int above = -1, below = -1;
         int previousTop = -1;
         // Scan up one sampled column. Only its closest exposed ceiling above and floor below
@@ -115,7 +132,6 @@ public final class LumiaProbePlanes {
             }
         }
         if (previousTop >= 0 && previousTop <= eye) below = previousTop;
-        if (below >= 0 && pitch < 4) votes[below] += weight * (4 - pitch);
-        if (above >= 0 && pitch > -4) votes[HEIGHTS + above] += weight * (4 + pitch);
+        return ((above + 1) << SURFACE_BITS) | (below + 1);
     }
 }
