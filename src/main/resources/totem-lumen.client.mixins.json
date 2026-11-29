@@ -11,6 +11,7 @@
     "EntityRendererStateMixin",
     "EntityRgbStateMixin",
     "LumiaActorDrawMixin",
+    "LumiaShadowFeatureMixin",
     "LumiaWorldDrawMixin",
     "LumiaCloudDrawMixin",
     "LumiaWeatherDrawMixin",

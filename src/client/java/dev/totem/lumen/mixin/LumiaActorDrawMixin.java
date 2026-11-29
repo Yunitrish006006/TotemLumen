@@ -16,12 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PreparedRenderType.class)
 public abstract class LumiaActorDrawMixin {
-    @Inject(method = "draw", at = @At("HEAD"), cancellable = true)
-    private void totemLumen$skipVanillaBlob(StagedVertexBuffer.ExecuteInfo geometry, RenderPass pass,
-            RenderPipeline pipeline, CallbackInfo ci) {
-        if (LumiaActors.active() && LumiaActors.nativeShadow(pipeline)) ci.cancel();
-    }
-
     @ModifyArg(method = "draw", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;"), index = 0)
     private RenderPipeline totemLumen$worldMaterial(RenderPipeline original,

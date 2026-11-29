@@ -2,6 +2,7 @@ package dev.totem.lumen.integration;
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
+import dev.totem.lumen.render.RendererSettings;
 import java.util.Map;
 import net.minecraft.resources.Identifier;
 
@@ -16,7 +17,6 @@ public final class LumiaActors {
             vanilla("text"), lumia("text"),
             vanilla("clouds"), lumia("clouds"),
             vanilla("rendertype_leash"), lumia("leash"));
-    private static final Identifier SHADOW = vanilla("rendertype_entity_shadow");
     private static boolean worldDraw;
 
     private LumiaActors() {}
@@ -39,8 +39,8 @@ public final class LumiaActors {
         return worldDraw && LumiaScene.ready();
     }
 
-    public static boolean nativeShadow(RenderPipeline source) {
-        return SHADOW.equals(source.getShaders().get(ShaderType.FRAGMENT));
+    public static boolean suppressVanillaShadow() {
+        return worldDraw && RendererSettings.lumiaEnabled();
     }
 
     public static RenderPipeline variant(RenderPipeline source) {
