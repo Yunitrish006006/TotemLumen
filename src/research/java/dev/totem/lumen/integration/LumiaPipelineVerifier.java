@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 /** Runs the game's shaderc compiler, SPIR-V reflection and RenderPearl pipeline linker without a GPU. */
@@ -74,7 +75,16 @@ public final class LumiaPipelineVerifier {
                 }
                 var simpleShapes = LumiaPipelines.drawVariant(nativePipeline, simple);
                 var fallback = LumiaPipelines.nativeGlassFallback(nativePipeline);
-                if (standard != nativePipeline) {
+                if (nativePipeline == RenderPipelines.WIREFRAME || nativePipeline == RenderPipelines.WIREFRAME_MULTIDRAW) {
+                    if (fallback == nativePipeline || standard != fallback || reduced != fallback || precise != fallback
+                            || simpleShapes != fallback || !fallback.getShaderDefines().flags().contains("LUMIA_NATIVE_LIGHT")
+                            || fallback.getPolygonMode() != nativePipeline.getPolygonMode()
+                            || fallback.getPrimitiveTopology() != nativePipeline.getPrimitiveTopology()
+                            || !fallback.getShaders().get(ShaderType.FRAGMENT).equals(nativePipeline.getShaders().get(ShaderType.FRAGMENT))
+                            || !LumiaPipelines.preparationVariants(List.of(nativePipeline), defaults).equals(List.of(fallback))) {
+                        throw new AssertionError("Incorrect masked wireframe pipeline for " + nativePipeline.getLocation());
+                    }
+                } else if (standard != nativePipeline) {
                     String shapeDefine = "LUMIA_SIMPLE_BLOCK_SHAPES";
                     if (simpleShapes.getLocation().equals(standard.getLocation())
                             || !simpleShapes.getShaderDefines().flags().contains(shapeDefine)
@@ -123,7 +133,7 @@ public final class LumiaPipelineVerifier {
     // GPU allocation starts after the frontend has verified vertex formats, stage interfaces,
     // descriptors and fragment outputs. A null backend result lets finishCompile free all modules.
     private static GpuDeviceBackend frontendOnlyDevice() throws ReflectiveOperationException {
-        var features = new DeviceFeatures(false, true, false, false, false, false, false, false);
+        var features = new DeviceFeatures(true, true, false, false, false, false, false, false);
         var device = new DeviceInfo("Lumia verification", "", "", true, "Vulkan", 1, null,
                 features, Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.CPU);
         // GlslCompiler reads device workarounds from RenderSystem. The production initRenderer

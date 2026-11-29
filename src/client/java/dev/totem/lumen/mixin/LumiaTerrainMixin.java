@@ -1,6 +1,7 @@
 package dev.totem.lumen.mixin;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.integration.LumiaGlassBackground;
@@ -28,7 +29,7 @@ abstract class LumiaTerrainMixin {
         RenderPipeline multi = args.get(5);
         if (separate == null) separate = layer.pipeline(false);
         if (multi == null) multi = layer.pipeline(true);
-        if (!shadedReady) {
+        if (!shadedReady || separate.getPolygonMode() == PolygonMode.WIREFRAME) {
             args.set(4, LumiaPipelines.nativeGlassFallback(separate));
             args.set(5, LumiaPipelines.nativeGlassFallback(multi));
             return;
