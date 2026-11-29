@@ -26,6 +26,7 @@ final class LumiaProbeCache {
     private RasterLightingVolume previousVolume;
     private GpuTexture texture;
     private GpuTextureView view;
+    private CompiledRenderPipeline previousPipeline;
     private boolean dirty = true, simple;
 
     private static RenderPipeline pipeline(boolean simple) {
@@ -67,14 +68,16 @@ final class LumiaProbeCache {
                     GpuFormat.RGBA32_FLOAT, 260, 520, 1, 1);
             view = gpu.createTextureView(texture);
         }
-        if (!dirty) return;
+        var pipeline = RenderSystem.getCompiledPipeline(pipelineFor(simple));
+        if (!dirty && previousPipeline == pipeline) return;
         var encoder = gpu.createCommandEncoder();
         try (var pass = encoder.createRenderPass(() -> "Lumia daylight probes", view, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipelineFor(simple)));
+            pass.setPipeline(pipeline);
             LumiaScene.bind(pass);
             pass.draw(3, 1, 0, 0);
         }
         encoder.submit();
+        previousPipeline = pipeline;
         dirty = false;
     }
 
@@ -86,6 +89,7 @@ final class LumiaProbeCache {
         view = null;
         texture = null;
         previousVolume = null;
+        previousPipeline = null;
         planes.update(null, 0, 0, 0, 0, 0, 0);
         dirty = true;
     }
