@@ -63,6 +63,8 @@ public final class LumiaPipelines extends RenderPipeline {
             var variant = drawVariant(source, quality);
             if (variant == source) continue;
             variants.add(variant);
+            if (variant.getShaderDefines().flags().contains("LUMIA_PROBE_READ"))
+                variants.add(LumiaProbeCache.pipelineFor((quality & SIMPLE_BLOCK_SHAPES) != 0));
             if (variant.getShaderDefines().flags().contains("LUMIA_TRANSLUCENT")) {
                 var fallback = nativeGlassFallback(source);
                 if (fallback != source) variants.add(fallback);
@@ -114,8 +116,10 @@ public final class LumiaPipelines extends RenderPipeline {
         var nativeDefines = source.getShaderDefines();
         if (shaders.equals(NATIVE_LIGHT)) return nativeDefines.withOverrides(MASK_LIGHT);
         var defines = translucent ? nativeDefines.withOverrides(TRANSLUCENT) : nativeDefines;
-        if (quality == 0) return defines;
+        boolean probes = readsProbes(source, shaders, quality);
+        if (quality == 0 && !probes) return defines;
         var flags = ShaderDefines.builder();
+        if (probes) flags.define("LUMIA_PROBE_READ");
         if ((quality & LOW_DAYLIGHT) != 0) flags.define("LUMIA_LOW_DAYLIGHT");
         if ((quality & NO_LOCAL_LIGHTS) != 0) flags.define("LUMIA_NO_LOCAL_LIGHTS");
         if ((quality & NO_REFLECTIONS) != 0) flags.define("LUMIA_NO_REFLECTIONS");
@@ -130,16 +134,22 @@ public final class LumiaPipelines extends RenderPipeline {
                 shaders.equals(NATIVE_LIGHT) ? Map.of(ShaderType.VERTEX, LUMIA_TERRAIN, ShaderType.FRAGMENT, TERRAIN)
                         : Map.of(ShaderType.VERTEX, shaders, ShaderType.FRAGMENT, shaders),
                 defines(source, shaders, translucent, quality),
-                layouts(source, shaders, translucent), source.getColorTargetStates().toArray(ColorTargetState[]::new),
+                layouts(source, shaders, translucent, quality), source.getColorTargetStates().toArray(ColorTargetState[]::new),
                 source.getDepthStencilState(), source.getPolygonMode(), source.isCull(),
                 source.getVertexFormatBindings().toArray(VertexFormat[]::new),
                 source.getPrimitiveTopology(), source.pushConstantSize(), source.getSortKey());
     }
 
-    private static List<BindGroupLayout> layouts(RenderPipeline source, Identifier shaders, boolean translucent) {
+    private static boolean readsProbes(RenderPipeline source, Identifier shaders, int quality) {
+        return shaders.equals(LUMIA_TERRAIN) && (quality & LOW_DAYLIGHT) == 0
+                && !source.getShaderDefines().flags().contains("OIT_ALPHA_ONLY");
+    }
+
+    private static List<BindGroupLayout> layouts(RenderPipeline source, Identifier shaders, boolean translucent, int quality) {
         if (shaders.equals(NATIVE_LIGHT)) return source.getBindGroupLayouts();
         var layouts = new ArrayList<>(source.getBindGroupLayouts());
         layouts.add(LumiaScene.layout());
+        if (readsProbes(source, shaders, quality)) layouts.add(LumiaProbeCache.READ);
         if (translucent && shaders.equals(LUMIA_TERRAIN) && !source.getShaderDefines().flags().contains("OIT_ALPHA_ONLY")) {
             layouts.add(LumiaGlassBackground.layout());
         }

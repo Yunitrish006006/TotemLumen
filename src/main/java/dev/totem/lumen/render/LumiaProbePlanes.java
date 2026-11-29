@@ -1,0 +1,120 @@
+package dev.totem.lumen.render;
+
+import java.util.Arrays;
+
+/** Picks camera-facing receiver planes for a 32-block daylight cache. All coordinates are volume-local. */
+public final class LumiaProbePlanes {
+    public static final int SLOTS = 4;
+    private static final int SIDE = RasterLightingVolume.SIDE;
+    private static final int WIDTH = 32;
+    private static final int HEIGHTS = SIDE * 16 + 1;
+
+    /** Zero disables a slot. The sign encodes its normal and the magnitude is the geometric Y plus one. */
+    public final float[] planes = new float[SLOTS];
+    public final int[] baseX = new int[SLOTS];
+    public final int[] baseZ = new int[SLOTS];
+
+    private final int[] votes = new int[2 * HEIGHTS];
+    private final LumiaWallPlane wall = new LumiaWallPlane();
+    private RasterLightingVolume previous;
+    private int lastX, lastZ, lastEye, lastPitch, lastYaw, lastCameraX, lastCameraZ;
+
+    /** Returns true only when the published descriptors change. Callers can upload the arrays directly. */
+    public boolean update(RasterLightingVolume volume, double localX, double localY, double localZ,
+                          double lookX, double lookY, double lookZ) {
+        if (volume == null || !Double.isFinite(localX + localY + localZ + lookX + lookY + lookZ)
+                || localX < -WIDTH || localX > SIDE + WIDTH || localZ < -WIDTH || localZ > SIDE + WIDTH) {
+            previous = null;
+            boolean changed = planes[0] != 0;
+            Arrays.fill(planes, 0);
+            Arrays.fill(baseX, 0);
+            Arrays.fill(baseZ, 0);
+            return changed;
+        }
+        int x = footprintBase(localX + lookX * 12);
+        int z = footprintBase(localZ + lookZ * 12);
+        int eye = (int) Math.round(Math.clamp(localY, -1, SIDE + 1) * 4);
+        int pitch = (int) Math.round(Math.clamp(lookY, -1, 1) * 4);
+        int yaw = (int)Math.round(Math.atan2(lookX, lookZ) * 8);
+        int cameraX = (int)Math.floor(localX / 2), cameraZ = (int)Math.floor(localZ / 2);
+        if (lastYaw == yaw && lastCameraX == cameraX && lastCameraZ == cameraZ && previous == volume && x == lastX && z == lastZ && eye == lastEye && pitch == lastPitch) return false;
+        previous = volume;
+        lastYaw = yaw;
+        lastCameraX = cameraX;
+        lastCameraZ = cameraZ;
+        lastX = x;
+        lastZ = z;
+        lastEye = eye;
+        lastPitch = pitch;
+        Arrays.fill(votes, 0);
+        // One sample per 2x2 square. Stagger both axes so alternating farm rows are represented.
+        for (int dz = 0; dz < WIDTH; dz += 2) for (int dx = 0; dx < WIDTH; dx += 2) {
+            int cx = x + dx + ((dz >> 1) & 1);
+            int cz = z + dz + ((dx >> 1) & 1);
+            int weight = 32 - Math.max(Math.abs(dx - WIDTH / 2), Math.abs(dz - WIDTH / 2));
+            voteColumn(volume, cx, cz, eye * 4, pitch, weight);
+        }
+        int wallKey = wall.select(volume, localX, localY, localZ, lookX, lookY, lookZ);
+        int verticalBase = footprintBase(localY + 12 * lookY);
+        boolean changed = false;
+        for (int slot = 0; slot < SLOTS; slot++) {
+            int best = 0;
+            for (int i = 1; i < votes.length; i++) if (votes[i] > votes[best]) best = i;
+            boolean present = votes[best] != 0;
+            float plane = present ? (1 + (best % HEIGHTS) / 16f) * (best < HEIGHTS ? 1 : -1) : 0;
+            int bx = present ? x : 0, bz = present ? z : 0;
+            if (wallKey != 0 && (slot == SLOTS - 1 || !present)) {
+                plane = wallKey;
+                boolean alongX = Math.abs(wallKey) < 256;
+                bx = alongX ? verticalBase : x;
+                bz = alongX ? z : verticalBase;
+                wallKey = 0;
+            }
+            changed |= plane != planes[slot] || bx != baseX[slot] || bz != baseZ[slot];
+            planes[slot] = plane;
+            baseX[slot] = bx;
+            baseZ[slot] = bz;
+            votes[best] = 0;
+        }
+        return changed;
+    }
+
+    private static int footprintBase(double focus) {
+        int snapped = 4 * (int) Math.round((focus - WIDTH / 2) / 4);
+        return Math.clamp(snapped, 0, SIDE - WIDTH);
+    }
+
+    private void voteColumn(RasterLightingVolume volume, int x, int z, int eye, int pitch, int weight) {
+        int above = -1, below = -1;
+        int previousTop = -1;
+        // Scan up one sampled column. Only its closest exposed ceiling above and floor below
+        // the camera can win votes. Heights in sixteenths retain lowered blocks and slabs exactly.
+        for (int sy = 0; sy < RasterLightingVolume.SECTIONS; sy++) {
+            var section = volume.section(RasterLightingVolume.slot(x >> 4, sy, z >> 4));
+            for (int ly = 0; ly < 16; ly++) {
+                int y = (sy * 16 + ly) * 16;
+                int floor = -1, top = -1;
+                if (section != null) {
+                    int i = RasterLightingVolume.index(x & 15, ly, z & 15);
+                    int alpha = section.voxel(i) >>> 24;
+                    if (alpha >= 192 || (alpha >= 1 && alpha <= 64)) {
+                        floor = y;
+                        top = y + (alpha >= 192 ? 16 : 15);
+                    } else if (alpha == RasterLightingVolume.LUMIA_SHAPED_TAG && section.hasShapes()) {
+                        int shape = section.shapeTexel(i) & 255;
+                        if (shape == 57 || shape == 58) {
+                            floor = y + (shape == 58 ? 8 : 0);
+                            top = floor + 8;
+                        }
+                    }
+                }
+                if (previousTop >= 0 && previousTop <= eye && previousTop != floor) below = previousTop;
+                if (above < 0 && floor >= 0 && floor >= eye && floor != previousTop) above = floor;
+                previousTop = top;
+            }
+        }
+        if (previousTop >= 0 && previousTop <= eye) below = previousTop;
+        if (below >= 0 && pitch < 4) votes[below] += weight * (4 - pitch);
+        if (above >= 0 && pitch > -4) votes[HEIGHTS + above] += weight * (4 + pitch);
+    }
+}

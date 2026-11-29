@@ -40,6 +40,9 @@ public final class LumiaScene {
     private static final LumiaVoxelAtlas atlas = new LumiaVoxelAtlas();
     private static final LumiaEmptyCubes emptyCubes = new LumiaEmptyCubes();
     private static final LumiaSkyClearance skyClearance = new LumiaSkyClearance();
+    private static final LumiaProbeCache probes = new LumiaProbeCache();
+    private static final Matrix4f previousCenters = new Matrix4f(), previousRadii = new Matrix4f();
+    private static boolean actorGeometryChanged;
     private static GpuDevice device;
     private static GpuTexture voxels, lights;
     private static GpuTextureView voxelView, lightView;
@@ -64,6 +67,10 @@ public final class LumiaScene {
         pass.setUniform("LumiaLights", lightView, sampler);
     }
 
+    public static void bindProbes(RenderPass pass) {
+        pass.setUniform("LumiaProbes", probes.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+    }
+
     public static void beginFrame(CameraRenderState camera) {
         environment = null;
         if (!RendererSettings.lumiaEnabled() || failed || camera == null || !camera.initialized) return;
@@ -84,7 +91,9 @@ public final class LumiaScene {
             Vector3f offset = new Vector3f((float)(camera.pos.x - volume.x), (float)(camera.pos.y - volume.y),
                     (float)(camera.pos.z - volume.z));
             BlockMaterialRuleRegistry.ensureLoaded(client.getResourceManager());
-            updateTextures(volume, offset, BlockMaterialRuleRegistry.revision());
+            long revision = BlockMaterialRuleRegistry.revision();
+            boolean changed = !atlas.isComplete(volume) || glassRevision != revision;
+            updateTextures(volume, offset, revision);
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
             var skyState = frame.skyRenderState;
@@ -109,8 +118,15 @@ public final class LumiaScene {
             }
             sun.w = handCount;
             actors = actorBounds(RendererSettings.entityRayTracingEnabled() ? frame.entityRenderStates : List.of(), volume);
-            environment = RenderSystem.getDynamicUniforms().writeTransform(held,
-                    sky, offset, new Matrix4f().zero().setColumn(0, sun));
+            var directions = new Matrix4f().zero().setColumn(0, sun);
+            boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
+            if (useProbes) {
+                probes.prepare(volume, offset, camera.viewRotationMatrix, directions, sky, sun,
+                        !RendererSettings.detailedBlockShapes(), changed || actorGeometryChanged);
+            }
+            environment = RenderSystem.getDynamicUniforms().writeTransform(held, sky, offset, directions);
+            if (useProbes) probes.draw(gpu);
+            else probes.invalidate();
             if (!logged) {
                 TotemLumenClient.LOGGER.info("Lumia Vulkan scene bindings ready");
                 logged = true;
@@ -149,9 +165,18 @@ public final class LumiaScene {
         }
         if (lastVolume != volume) {
             skyClearance.update(volume);
-            for (int sz = 0; sz < RasterLightingVolume.SIDE; sz++) {
-                for (int sx = 0; sx < RasterLightingVolume.SIDE; sx++) {
-                    skyPixels.setPixelABGR(sx, sz, 0xff000000 | skyClearance.minimumY(sx, sz));
+            // Green bounds every probe in this four-block sky grid square, including its far edge.
+            for (int z0 = 0; z0 < RasterLightingVolume.SIDE; z0 += 4) {
+                for (int x0 = 0; x0 < RasterLightingVolume.SIDE; x0 += 4) {
+                    int top = 0;
+                    for (int sz = z0; sz <= Math.min(z0 + 4, RasterLightingVolume.SIDE - 1); sz++) {
+                        for (int sx = x0; sx <= Math.min(x0 + 4, RasterLightingVolume.SIDE - 1); sx++) {
+                            top = Math.max(top, skyClearance.minimumY(sx, sz));
+                        }
+                    }
+                    for (int sz = z0; sz < z0 + 4; sz++) for (int sx = x0; sx < x0 + 4; sx++) {
+                        skyPixels.setPixelABGR(sx, sz, 0xff000000 | (top << 8) | skyClearance.minimumY(sx, sz));
+                    }
                 }
             }
             encoder.writeToTexture(lights, skyPixels, 0, 0, 0, 1);
@@ -208,6 +233,9 @@ public final class LumiaScene {
                     (float) (e.z - volume.z), tint & 0xffffff));
             radii.setColumn(i, new Vector4f(1 / width, 1 / height, 1 / width, 0));
         }
+        actorGeometryChanged = !previousCenters.equals(centers) || !previousRadii.equals(radii);
+        previousCenters.set(centers);
+        previousRadii.set(radii);
         return RenderSystem.getDynamicUniforms().writeTransform(centers,
                 new Vector4f(count, 0, 0, 0), new Vector3f(), radii);
     }
@@ -232,6 +260,7 @@ public final class LumiaScene {
 
     public static void close() {
         LumiaGlassBackground.close();
+        probes.close();
         glassRevision = -1;
         environment = actors = null;
         if (voxelView != null) voxelView.close();

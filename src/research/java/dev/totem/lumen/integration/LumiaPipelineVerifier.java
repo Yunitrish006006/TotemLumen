@@ -49,6 +49,12 @@ public final class LumiaPipelineVerifier {
         Set<String> lowDefines = Set.of("LUMIA_LOW_DAYLIGHT", "LUMIA_NO_LOCAL_LIGHTS", "LUMIA_NO_REFLECTIONS");
         int compiled = 0;
         try (var assets = new Assets(); var builder = new PipelineBuilder(frontendOnlyDevice())) {
+            for (var pipeline : java.util.List.of(LumiaProbeCache.pipelineFor(false), LumiaProbeCache.pipelineFor(true))) {
+                var pending = builder.compilePipeline(pipeline, assets, Runnable::run).join();
+                if (pending == CompiledRenderPipeline.Pending.NULL)
+                    throw new AssertionError("Unable to link " + pipeline.getLocation());
+                pending.finishCompile();
+            }
             var rasterVariants = RasterLightingRenderer.preparationVariants();
             if (rasterVariants.size() <= 2) throw new AssertionError("Missing Raster material variants");
             for (var pipeline : rasterVariants) {

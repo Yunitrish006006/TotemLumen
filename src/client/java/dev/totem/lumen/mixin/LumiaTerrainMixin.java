@@ -38,6 +38,7 @@ abstract class LumiaTerrainMixin {
         args.set(5, LumiaPipelines.terrainVariant(multi, layer.translucent()));
         RenderPass pass = args.get(1);
         LumiaScene.bind(pass);
+        if (shaded.getShaderDefines().flags().contains("LUMIA_PROBE_READ")) LumiaScene.bindProbes(pass);
         if (layer.translucent() && !shaded.getShaderDefines().flags().contains("OIT_ALPHA_ONLY")) {
             LumiaGlassBackground.bind(pass);
         }
