@@ -304,12 +304,9 @@ bool lumiaActorTriangle(vec3 origin, vec3 ray, vec3 a, vec3 b, vec3 c, inout flo
     return true;
 }
 
-// Shorten the voxel trace to the nearest rendered face so intervening walls and glass still apply.
-vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_TRACE_MODE(bool occlusionOnly) out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
-    transmission = vec3(1);
-    travel = limit;
+int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipActors, bool anyHit, out vec3 nearestNormal) {
     int nearest = -1;
-    vec3 nearestNormal = vec3(0);
+    nearestNormal = vec3(0);
     for (int i = 0; i < int(LumiaActorCount.x); ++i) {
         if ((skipActors & (1 << i)) != 0 || !lumiaActorBounds(i, origin, direction, limit, vec3(0))) continue;
         int first = i == 0 ? 0 : int(LumiaInvRadii[i - 1].w);
@@ -322,13 +319,25 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
             vec3 d = texelFetch(LumiaActorQuads, texel + ivec2(3,0), 0).xyz;
             bool hit = lumiaActorTriangle(origin, direction, a, b, c, limit, nearestNormal);
             if (lumiaActorTriangle(origin, direction, a, c, d, limit, nearestNormal) || hit) {
-#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
-                if (occlusionOnly) return vec4(0, 0, 0, 1);
-#endif
+                if (anyHit) return i;
                 nearest = i;
             }
         }
     }
+    return nearest;
+}
+
+// Shorten the voxel trace to the nearest rendered face so intervening walls and glass still apply.
+vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_TRACE_MODE(bool occlusionOnly) out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
+    transmission = vec3(1);
+    travel = limit;
+    vec3 nearestNormal;
+#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
+    int nearest = lumiaTraceActors(origin, direction, limit, skipActors, occlusionOnly, nearestNormal);
+    if (occlusionOnly && nearest >= 0) return vec4(0, 0, 0, 1);
+#else
+    int nearest = lumiaTraceActors(origin, direction, limit, skipActors, false, nearestNormal);
+#endif
     actorHit = -1;
     ivec3 cell = ivec3(floor(origin));
     ivec3 stride = ivec3(sign(direction));
@@ -599,28 +608,29 @@ vec3 lumiaOpenSun(vec3 normal, vec3 sun) {
     return vec3(light * (LumiaSky.a / 3.0));
 }
 
-bool lumiaActorInSunDisc(vec3 origin, vec3 n, int skipActors) {
-    if (LumiaSky.a <= 0.0) return false;
-    for (int actor = 0; actor < int(LumiaActorCount.x); ++actor) {
-        if ((skipActors & (1 << actor)) != 0) continue;
-        for (int sampleIndex = 0; sampleIndex < 3; ++sampleIndex) {
-            vec3 ray = LumiaOrbit[sampleIndex].xyz;
-            if (ray.y > 0.0 && dot(n, ray) > 0.0 && lumiaActorBounds(actor, origin, ray, 32.0, vec3(0))) return true;
-        }
+int lumiaActorSunMask(vec3 origin, vec3 n, int skipActors) {
+    if (LumiaSky.a <= 0.0 || LumiaActorCount.x == 0.0) return 0;
+    int mask = 0;
+    for (int i = 0; i < 3; ++i) {
+        vec3 ray = LumiaOrbit[i].xyz;
+        float reach = 32.0;
+        vec3 face;
+        if (ray.y > 0.0 && dot(n, ray) > 0.0 && lumiaTraceActors(origin, ray, reach, skipActors, true, face) >= 0)
+            mask |= 1 << i;
     }
-    return false;
+    return mask;
 }
 
-vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
+vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int blockedRays) {
     // The sun follows the XY plane. Z and its perpendicular in the orbit plane span its disc.
-    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -lumiaAngularRadius()) return vec3(0.0);
-    bool clearCone = lumiaClearSkyCone(origin, skipActors);
+    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -lumiaAngularRadius() || blockedRays == 7) return vec3(0.0);
+    bool clearCone = lumiaClearSkyCone(origin, -1);
     vec3 light = vec3(0.0);
     for (int i = 0; i < 3; ++i) {
         vec3 ray = LumiaOrbit[i].xyz;
         float cosine = max(dot(normal, ray), 0.0);
-        if (cosine > 0.0 && ray.y > 0.0) {
-            vec3 visible = clearCone && lumiaInSkyCone(ray) ? vec3(1) : lumiaTraceLight(origin, ray, skipActors);
+        if (cosine > 0.0 && ray.y > 0.0 && (blockedRays & (1 << i)) == 0) {
+            vec3 visible = clearCone && lumiaInSkyCone(ray) ? vec3(1) : lumiaTraceLight(origin, ray, -1);
             light += cosine * visible;
         }
     }
@@ -630,23 +640,38 @@ vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
 const vec3 skyRays[5] = vec3[5](vec3(0,1,0), vec3(.739104,.6,.306147), vec3(-.739104,.6,-.306147),
             vec3(-.306147,.6,.739104), vec3(.306147,.6,-.739104));
 
-// Enclose all four projected ambient probe origins. A donor can be another eight
-// blocks along its first bounce leg before it traces toward the sun.
-bool lumiaDynamicAmbient(vec3 origin, vec3 n, vec3 sun, int skipActors) {
+// Only the indirect donor is interpolated with an actor present. Enclose four
+// projected probe starts plus the eight-block leg to a potentially sunlit donor.
+bool lumiaDynamicGroundBounce(vec3 origin, vec3 n, vec3 sun, int skipActors) {
+    if (n.y > .7 || LumiaSky.a <= 0.0 || sun.y <= 0.0) return false;
     vec3 an = abs(n);
-    vec3 margin = vec3(4.002);
+    vec3 margin = vec3(12.006);
     if (an.y >= max(an.x, an.z)) margin.y += 4.0;
     else if (an.x >= an.z) margin.x += 4.0;
     else margin.z += 4.0;
     for (int actor = 0; actor < int(LumiaActorCount.x); ++actor) {
-        if ((skipActors & (1 << actor)) != 0) continue;
-        for (int i = 0; i < 5; ++i) {
-            if (dot(n, skyRays[i]) > 0.0 && lumiaActorBounds(actor, origin, skyRays[i], 32.0, margin)) return true;
-        }
-        if (n.y <= .7 && LumiaSky.a > 0.0 && sun.y > 0.0
-                && lumiaActorBounds(actor, origin, sun, 32.0, margin + vec3(8.004))) return true;
+        if ((skipActors & (1 << actor)) == 0 && lumiaActorBounds(actor, origin, sun, 32.0, margin)) return true;
     }
     return false;
+}
+
+// Apply only the sky flux intercepted at this receiver. Keeping the static
+// irradiance on its coarse grid prevents moving limbs from darkening a four-block square.
+vec3 lumiaActorSkyLoss(vec3 origin, vec3 n, int skipActors) {
+    if (LumiaActorCount.x == 0.0) return vec3(0);
+    float total = 0.0;
+    vec3 blocked = vec3(0);
+    for (int i = 0; i < 5; ++i) {
+        vec3 ray = skyRays[i];
+        float weight = max(dot(n, ray), 0.0);
+        if (weight <= 0.0) continue;
+        total += weight;
+        float reach = 32.0;
+        vec3 face;
+        if (lumiaTraceActors(origin, ray, reach, skipActors, true, face) >= 0)
+            blocked += weight * lumiaVisibleLight(origin, ray, -1);
+    }
+    return lumiaAmbientSky(blocked / max(total, .0001), n) - lumiaAmbientSky(vec3(0), n);
 }
 
 vec3 lumiaOpenSky(vec3 normal) {
@@ -675,8 +700,8 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
 
 vec3 lumiaDaylightProbe(vec3 probe, vec3 n, vec3 sun, int skipActors, bool direct, vec2 sampleSide) {
     // Direct probes contain static visibility. Resolve moving silhouettes at the receiver.
-    return direct ? lumiaSunlight(probe, n, sun, -1)
-                  : lumiaAmbientSky(lumiaSkyAccess(probe, n, skipActors), n)
+    return direct ? lumiaSunlight(probe, n, sun, 0)
+                  : lumiaAmbientSky(lumiaSkyAccess(probe, n, -1), n)
                     + lumiaGroundBounce(probe, n, sun, skipActors, sampleSide);
 }
 
@@ -740,7 +765,7 @@ bool lumiaCachedDaylight(vec3 origin, vec3 n, int skipActors, out vec3 directSun
 // Reconstruct irradiance alone on a world-anchored surface grid. Neighbouring
 // fragments share probe positions; this removes the individual ray silhouettes
 // without filtering atlas texels, reflections or local RGB lighting.
-vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool direct, int originTag, bool dynamicAmbient) {
+vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool direct, int originTag, bool dynamicGround) {
     float spacing = direct ? .25 : 4.0;
     vec3 axis = abs(n);
     vec3 planeAxis = axis.y >= max(axis.x, axis.z) ? vec3(0,1,0)
@@ -759,7 +784,7 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
     bool transparent = originTag == 128 || shift > 0;
     ivec3 region = ivec3(floor(origin)) >> shift;
 #if defined(LUMIA_PROBE_READ) && !defined(LUMIA_PROBE_WRITE)
-    int layer = dynamicAmbient ? -1 : lumiaProbePlane(origin, n, planeAxis, u, v, skipActors);
+    int layer = dynamicGround ? -1 : lumiaProbePlane(origin, n, planeAxis, u, v, skipActors);
     ivec2 localGrid = ivec2(0);
     if (layer >= 0) {
         vec2 base = vec2(LumiaDirections[2][layer], LumiaDirections[3][layer]);
@@ -909,21 +934,22 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
         directSun = lumiaOpenSun(n, sun);
         ambient = lumiaAmbientSky(lumiaOpenSky(n), n);
     } else {
-        bool liveSun = lumiaActorInSunDisc(origin, n, skipActors);
-        bool liveAmbient = lumiaDynamicAmbient(origin, n, sun, skipActors);
+        int blockedSun = lumiaActorSunMask(origin, n, skipActors);
+        bool liveGround = lumiaDynamicGroundBounce(origin, n, sun, skipActors);
         bool cached = false;
 #if defined(LUMIA_PROBE_READ) && !defined(LUMIA_PROBE_WRITE)
         cached = lumiaCachedDaylight(origin, n, skipActors, directSun, ambient);
         if (!cached) directSun = vec3(0);
 #endif
-        if (!cached || liveAmbient) {
+        if (!cached || liveGround) {
             ivec3 originCell = ivec3(floor(origin));
             int originTag = int(round(255.0 * lumiaVoxel(originCell, lumiaTile(originCell >> 4)).a));
-            if (!cached && !liveSun && LumiaSky.a > 0.0 && dot(n, sun) > -lumiaAngularRadius())
+            if (!cached && blockedSun == 0 && LumiaSky.a > 0.0 && dot(n, sun) > -lumiaAngularRadius())
                 directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag, false);
-            ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag, liveAmbient);
+            ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag, liveGround);
         }
-        if (liveSun) directSun = lumiaSunlight(origin, n, sun, skipActors);
+        ambient -= min(max(vec3(0), ambient - lumiaAmbientSky(vec3(0), n)), lumiaActorSkyLoss(origin, n, skipActors));
+        if (blockedSun != 0) directSun = lumiaSunlight(origin, n, sun, blockedSun);
         ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
     }
 #endif
