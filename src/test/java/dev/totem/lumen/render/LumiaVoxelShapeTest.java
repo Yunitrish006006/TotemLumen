@@ -7,9 +7,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
+import net.minecraft.world.level.block.state.properties.WallSide;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -45,6 +47,32 @@ class LumiaVoxelShapeTest {
         assertEquals(0, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE)));
         assertEquals(0, LumiaVoxelShape.code(Blocks.GLASS_PANE.defaultBlockState()));
         assertEquals(0, LumiaVoxelShape.code(Blocks.OAK_FENCE_GATE.defaultBlockState()));
+    }
+
+    @Test void wallMultipartStatesFitTheShapeByteWithMapColorIntact() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var wall = Blocks.COBBLESTONE_WALL.defaultBlockState();
+        WallSide[] sides = {WallSide.NONE, WallSide.LOW, WallSide.TALL};
+        int[] cells = new int[4096];
+        short[] shapes = new short[4096];
+        int expected = 59;
+        for (boolean post : new boolean[]{false, true}) {
+            for (WallSide west : sides) for (WallSide south : sides)
+                for (WallSide east : sides) for (WallSide north : sides) {
+                    var state = wall.setValue(WallBlock.UP, post).setValue(WallBlock.WEST, west)
+                            .setValue(WallBlock.SOUTH, south).setValue(WallBlock.EAST, east)
+                            .setValue(WallBlock.NORTH, north);
+                    int code = LumiaVoxelShape.code(state);
+                    assertEquals(expected, code);
+                    assertEquals(code, LumiaVoxelShape.code(state.setValue(WallBlock.WATERLOGGED, true)));
+                    cells[expected] = RasterLightingVolume.LUMIA_SHAPED_TAG << 24;
+                    shapes[expected++] = (short) ((63 << 8) | code);
+                }
+        }
+        assertEquals(221, expected);
+        var section = new RasterLightingVolume.Section(cells, false, shapes);
+        for (int code = 59; code <= 220; code++) assertEquals((63 << 8) | code, section.shapeTexel(code));
     }
 
     @Test void shapeChangesRepublishWithoutChangingEmission() {

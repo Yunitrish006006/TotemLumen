@@ -36,6 +36,10 @@ Keep layers separate:
 
 Do not let later Vulkan code directly depend on mutable `ClientLevel`/`BlockState` collections during command recording.
 
+## Effect settings
+
+- Expose each new visual effect type in the settings of every render profile that supports it. Provide a persistent user control and localized labels.
+
 ## Development style
 
 - Implement one roadmap phase at a time and keep each phase independently verifiable.

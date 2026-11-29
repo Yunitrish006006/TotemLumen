@@ -78,6 +78,7 @@
   "screen.totem-lumen.stage.ready_short": "就緒",
   "screen.totem-lumen.stage.pending_short": "等待",
   "screen.totem-lumen.gi_quality": "GI 品質：%s",
+  "screen.totem-lumen.lumia.soft_lighting": "柔和光照：%s",
   "screen.totem-lumen.lumia.sun_update_rate": "太陽更新頻率：%s",
   "screen.totem-lumen.lumia.sun_update_rate.every_frame": "每幀",
   "screen.totem-lumen.lumia.sun_update_rate.hz": "%s Hz",
