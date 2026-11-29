@@ -41,6 +41,7 @@ public final class LumiaScene {
     private static final LumiaEmptyCubes emptyCubes = new LumiaEmptyCubes();
     private static final LumiaEmitterMasks emitterMasks = new LumiaEmitterMasks();
     private static final LumiaSkyClearance skyClearance = new LumiaSkyClearance();
+    private static final LumiaSunClock sunClock = new LumiaSunClock();
     private static final LumiaProbeCache probes = new LumiaProbeCache();
     private static final Matrix4f previousCenters = new Matrix4f(), previousRadii = new Matrix4f();
     private static boolean actorGeometryChanged;
@@ -98,8 +99,16 @@ public final class LumiaScene {
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
             var skyState = frame.skyRenderState;
+            actors = actorBounds(RendererSettings.entityRayTracingEnabled() ? frame.entityRenderStates : List.of(), volume);
+            var directions = new Matrix4f().zero();
+            boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
+            boolean sceneChanged = changed || actorGeometryChanged;
+            boolean refreshSun = useProbes ? probes.preparePlanes(volume, offset, camera.viewRotationMatrix, directions,
+                    !RendererSettings.detailedBlockShapes(), sceneChanged) : sceneChanged;
+            float sunAngle = sunClock.sample(skyState.sunAngle, RendererSettings.lumiaSunUpdateHz(),
+                    System.nanoTime(), refreshSun);
             // The sky renderer rotates +Y by sunAngle about X, then -90 degrees about Y.
-            float elevation = (float) Math.cos(skyState.sunAngle);
+            float elevation = (float) Math.cos(sunAngle);
             boolean overworldSky = skyState.skybox == DimensionType.Skybox.OVERWORLD;
             float daylight = overworldSky ? Math.clamp(elevation * 3f, 0, 1)
                     * (.35f + .65f * skyState.rainBrightness) : 0;
@@ -107,7 +116,7 @@ public final class LumiaScene {
                     .13f + .62f * daylight, daylight)
                     : skyState.skybox == DimensionType.Skybox.END ? new Vector4f(.10f,.075f,.16f,0)
                     : new Vector4f(.20f,.065f,.035f,0);
-            var sun = new Vector4f(-(float) Math.sin(skyState.sunAngle), elevation, 0, 0);
+            var sun = new Vector4f(-(float) Math.sin(sunAngle), elevation, 0, 0);
             var held = new Matrix4f().zero();
             var hands = ClientHeldLightState.captured();
             int handCount = Math.min(2, hands.size());
@@ -118,13 +127,8 @@ public final class LumiaScene {
                 held.setColumn(i * 2 + 1, new Vector4f(light.red(), light.green(), light.blue(), 0));
             }
             sun.w = handCount;
-            actors = actorBounds(RendererSettings.entityRayTracingEnabled() ? frame.entityRenderStates : List.of(), volume);
-            var directions = new Matrix4f().zero().setColumn(0, sun);
-            boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
-            if (useProbes) {
-                probes.prepare(volume, offset, camera.viewRotationMatrix, directions, sky, sun,
-                        !RendererSettings.detailedBlockShapes(), changed || actorGeometryChanged);
-            }
+            directions.setColumn(0, sun);
+            if (useProbes) probes.updateLighting(sky, sun);
             environment = RenderSystem.getDynamicUniforms().writeTransform(held, sky, offset, directions);
             if (useProbes) probes.draw(gpu);
             else probes.invalidate();
@@ -270,6 +274,7 @@ public final class LumiaScene {
     public static void close() {
         LumiaGlassBackground.close();
         probes.close();
+        sunClock.reset();
         glassRevision = -1;
         environment = actors = null;
         if (voxelView != null) voxelView.close();
