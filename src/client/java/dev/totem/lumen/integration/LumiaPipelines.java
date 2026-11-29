@@ -2,6 +2,7 @@ package dev.totem.lumen.integration;
 
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
@@ -17,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Retains the native draw ABI, including blend targets, OIT defines, depth and instancing. */
 public final class LumiaPipelines extends RenderPipeline {
@@ -24,6 +26,7 @@ public final class LumiaPipelines extends RenderPipeline {
     private static final Identifier TERRAIN = Identifier.withDefaultNamespace("core/terrain");
     private static final Identifier LUMIA_TERRAIN = Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_terrain");
 
+    private static final Identifier DEPTH = Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_solid_depth");
     private static final Identifier NATIVE_LIGHT = Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_native_light");
     private static final ShaderDefines MASK_LIGHT = ShaderDefines.builder().define("LUMIA_NATIVE_LIGHT").build();
 
@@ -69,6 +72,7 @@ public final class LumiaPipelines extends RenderPipeline {
                 var fallback = nativeGlassFallback(source);
                 if (fallback != source) variants.add(fallback);
             }
+            if (supportsDepthPrepass(source)) variants.add(depthPrepass(source));
         }
         return List.copyOf(variants);
     }
@@ -87,6 +91,18 @@ public final class LumiaPipelines extends RenderPipeline {
             return source;
         }
         return LumiaActors.variant(source, quality);
+    }
+
+    public static boolean supportsDepthPrepass(RenderPipeline source) {
+        if (source != ChunkSectionLayer.SOLID.pipeline(false) && source != ChunkSectionLayer.SOLID.pipeline(true)) return false;
+        var depth = source.getDepthStencilState();
+        return depth != null && depth.writeDepth()
+                && (depth.depthTest() == CompareOp.LESS_THAN_OR_EQUAL
+                || depth.depthTest() == CompareOp.GREATER_THAN_OR_EQUAL);
+    }
+
+    public static RenderPipeline depthPrepass(RenderPipeline source) {
+        return variant(source, DEPTH, false, 0);
     }
 
     public static RenderPipeline nativeGlassFallback(RenderPipeline source) {
@@ -115,7 +131,7 @@ public final class LumiaPipelines extends RenderPipeline {
 
     private static ShaderDefines defines(RenderPipeline source, Identifier shaders, boolean translucent, int quality) {
         var nativeDefines = source.getShaderDefines();
-        if (shaders.equals(NATIVE_LIGHT)) return nativeDefines.withOverrides(MASK_LIGHT);
+        if (shaders.equals(NATIVE_LIGHT) || shaders.equals(DEPTH)) return nativeDefines.withOverrides(MASK_LIGHT);
         var defines = translucent ? nativeDefines.withOverrides(TRANSLUCENT) : nativeDefines;
         boolean probes = readsProbes(source, shaders, quality);
         if (quality == 0 && !probes) return defines;
@@ -133,9 +149,12 @@ public final class LumiaPipelines extends RenderPipeline {
                         + source.getLocation().getNamespace() + "/" + source.getLocation().getPath()
                         + (translucent ? "/translucent" : "/solid") + (quality == 0 ? "" : "/q" + quality)),
                 shaders.equals(NATIVE_LIGHT) ? Map.of(ShaderType.VERTEX, LUMIA_TERRAIN, ShaderType.FRAGMENT, TERRAIN)
-                        : Map.of(ShaderType.VERTEX, shaders, ShaderType.FRAGMENT, shaders),
+                        : Map.of(ShaderType.VERTEX, shaders.equals(DEPTH) ? LUMIA_TERRAIN : shaders, ShaderType.FRAGMENT, shaders),
                 defines(source, shaders, translucent, quality),
-                layouts(source, shaders, translucent, quality), source.getColorTargetStates().toArray(ColorTargetState[]::new),
+                layouts(source, shaders, translucent, quality), shaders.equals(DEPTH)
+                        ? source.getColorTargetStates().stream().map(target -> new ColorTargetState(Optional.empty(),
+                                target.format(), ColorTargetState.WRITE_NONE)).toArray(ColorTargetState[]::new)
+                        : source.getColorTargetStates().toArray(ColorTargetState[]::new),
                 source.getDepthStencilState(), source.getPolygonMode(), source.isCull(),
                 source.getVertexFormatBindings().toArray(VertexFormat[]::new),
                 source.getPrimitiveTopology(), source.pushConstantSize(), source.getSortKey());
@@ -147,7 +166,7 @@ public final class LumiaPipelines extends RenderPipeline {
     }
 
     private static List<BindGroupLayout> layouts(RenderPipeline source, Identifier shaders, boolean translucent, int quality) {
-        if (shaders.equals(NATIVE_LIGHT)) return source.getBindGroupLayouts();
+        if (shaders.equals(NATIVE_LIGHT) || shaders.equals(DEPTH)) return source.getBindGroupLayouts();
         var layouts = new ArrayList<>(source.getBindGroupLayouts());
         layouts.add(LumiaScene.layout());
         if (readsProbes(source, shaders, quality)) layouts.add(LumiaProbeCache.READ);

@@ -94,6 +94,12 @@ public final class LumiaPipelineVerifier {
                 }
                 if (!java.util.Collections.disjoint(fallback.getShaderDefines().flags(), lowDefines))
                     throw new AssertionError("Quality flags leaked into native fallback " + fallback.getLocation());
+                if (LumiaPipelines.supportsDepthPrepass(nativePipeline)) {
+                    var depth = LumiaPipelines.depthPrepass(nativePipeline);
+                    if (depth.getColorTargetStates().stream().anyMatch(target -> target.writeMask() != 0))
+                        throw new AssertionError("Depth pass wrote colour");
+                    variants.add(depth);
+                }
                 variants.add(standard);
                 variants.add(reduced);
                 variants.add(simpleShapes);
