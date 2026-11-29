@@ -508,6 +508,9 @@ vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
     return light * (LumiaSky.a / 3.0);
 }
 
+#endif
+
+#if !defined(LUMIA_LOW_DAYLIGHT) || defined(LUMIA_VERTEX_DAYLIGHT)
 vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
     // Sample both the zenith and side openings. Normalize the cosine weights so an
     // unobstructed surface keeps the existing sky intensity at its orientation.
@@ -525,6 +528,23 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
         }
     }
     return access / max(total, .0001);
+}
+
+#endif
+
+#ifndef LUMIA_LOW_DAYLIGHT
+vec3 lumiaDaylightProbe(vec3 origin, vec3 offset, int originTag, bool transparent, ivec3 region, int shift) {
+    float distance = length(offset);
+    bool sameRegion = transparent && all(equal(ivec3(floor(origin + offset)) >> shift, region));
+    if (distance > .001 && originTag != 0 && !sameRegion) {
+        vec3 face, transmission;
+        int actor;
+        float travel;
+        lumiaTrace(origin, offset / distance, distance, -1, LUMIA_TRACE_MODE(false) face, actor, transmission, travel);
+        if (travel < distance) offset *= max(travel - .001, 0.0) / distance;
+    }
+    // A tiny fixed offset gives lattice points on voxel seams a consistent side.
+    return origin + offset + vec3(.0007, .0009, .0011);
 }
 
 // Reconstruct irradiance alone on a world-anchored surface grid. Neighbouring
@@ -556,18 +576,7 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
         offset -= planeAxis * (dot(n, offset) / normalComponent);
         // Keep a probe on the receiver's side of walls, even when its lattice
         // corner is just outside a closed room. Horizontal probes ignore actors.
-        float distance = length(offset);
-        bool sameRegion = transparent && all(equal(ivec3(floor(origin + offset)) >> shift, region));
-        if (distance > .001 && originTag != 0 && !sameRegion) {
-            vec3 face, transmission;
-            int actor;
-            float travel;
-            lumiaTrace(origin, offset / distance, distance, -1, LUMIA_TRACE_MODE(false) face, actor, transmission, travel);
-            if (travel < distance) offset *= max(travel - .001, 0.0) / distance;
-        }
-        vec3 probe = origin + offset;
-        // A tiny fixed offset gives lattice points on voxel seams a consistent side.
-        probe += vec3(.0007, .0009, .0011);
+        vec3 probe = lumiaDaylightProbe(origin, offset, originTag, transparent, region, shift);
         vec2 w = mix(1.0 - weights, weights, corner);
         vec2 sampleSide = mod(floor(grid) + corner, 2.0) * 2.0 - 1.0;
         value += w.x * w.y * (direct ? lumiaSunlight(probe, n, sun, skipActors)
@@ -585,6 +594,37 @@ vec3 lumiaCenterSun(vec3 origin, vec3 n, vec3 sun, int skipActors) {
     if (intensity <= 0.0 || sun.y <= 0.0) return vec3(0);
     return intensity * lumiaVisibleLight(origin, sun, skipActors);
 }
+
+#ifndef LUMIA_LOW_DAYLIGHT
+// Reconstruct direct sunlight on the same quarter-block lattice as High. The
+// diagonal splits each cell into two continuous triangles of three shared probes.
+vec3 lumiaSoftCenterSun(vec3 origin, vec3 n, vec3 sun, int skipActors) {
+    float intensity = max(dot(n, sun), 0.0) * LumiaSky.a;
+    if (intensity <= 0.0 || sun.y <= 0.0) return vec3(0);
+    // Only planar cardinal quads carrying vertex ambient enter this path.
+    vec3 u = abs(n.x) > .5 ? vec3(0,1,0) : vec3(1,0,0);
+    vec3 v = abs(n.z) > .5 ? vec3(0,1,0) : vec3(0,0,1);
+    vec2 f = fract(vec2(dot(origin,u), dot(origin,v)) * 4.0);
+    vec2 w = f * f * (3.0 - 2.0 * f);
+    vec2 middle = w.x >= w.y ? vec2(1,0) : vec2(0,1);
+    vec3 weights = vec3(1.0 - max(w.x,w.y), abs(w.x-w.y), min(w.x,w.y));
+    ivec3 cell = ivec3(floor(origin));
+    int tag = int(round(255.0 * lumiaVoxel(cell, lumiaTile(cell >> 4)).a));
+    int shift = tag >= 164 && tag <= 167 ? tag - 163 : 0;
+    bool transparent = tag == 128 || shift > 0;
+    vec3 visible = vec3(0);
+    for (int i = 0; i < 3; i++) {
+        if (weights[i] <= 0.0) continue;
+        vec2 corner = i == 0 ? vec2(0) : i == 1 ? middle : vec2(1);
+        vec2 delta = .25 * (corner - f);
+        vec3 probe = lumiaDaylightProbe(origin, u * delta.x + v * delta.y,
+                tag, transparent, cell >> shift, shift);
+        visible += weights[i] * lumiaVisibleLight(probe, sun, skipActors);
+    }
+    return intensity * visible;
+}
+
+#endif
 
 vec3 lumiaVertexAmbient(vec3 cameraRelative, vec3 orientedNormal) {
     vec3 n = orientedNormal;
@@ -644,7 +684,11 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
 #ifdef LUMIA_VERTEX_DAYLIGHT
     if (vertexAmbient.x >= 0.0) {
         ambient = vertexAmbient;
+#ifdef LUMIA_LOW_DAYLIGHT
         directSun = lumiaCenterSun(origin, n, sun, skipActors);
+#else
+        directSun = lumiaSoftCenterSun(origin, n, sun, skipActors);
+#endif
     } else
 #endif
     {

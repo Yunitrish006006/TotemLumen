@@ -68,6 +68,7 @@ public final class LumiaPipelineVerifier {
                 boolean terrainDaylight = Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_terrain").equals(standard.getShaders().get(ShaderType.FRAGMENT))
                         && !standard.getShaderDefines().flags().contains("OIT_ALPHA_ONLY");
                 if (standard.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT") != terrainDaylight
+                        || reduced.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT") != terrainDaylight
                         || precise.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT")) {
                     throw new AssertionError("Incorrect Lumia daylight variant for " + nativePipeline.getLocation());
                 }

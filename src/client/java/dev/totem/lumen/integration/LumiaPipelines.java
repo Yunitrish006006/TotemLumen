@@ -40,7 +40,7 @@ public final class LumiaPipelines extends RenderPipeline {
                 | (localLights == RendererSettings.LocalLightQuality.OFF ? NO_LOCAL_LIGHTS : 0)
                 | (reflections ? 0 : NO_REFLECTIONS)
                 | (detailedBlockShapes ? 0 : SIMPLE_BLOCK_SHAPES)
-                | (shadows == RendererSettings.Quality.BALANCED ? VERTEX_DAYLIGHT : 0);
+                | (shadows != RendererSettings.Quality.HIGH ? VERTEX_DAYLIGHT : 0);
     }
 
     static int currentQualityFlags() {
