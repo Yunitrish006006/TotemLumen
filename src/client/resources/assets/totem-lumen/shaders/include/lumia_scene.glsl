@@ -612,7 +612,8 @@ int lumiaActorSunMask(vec3 origin, vec3 n, int skipActors) {
     if (LumiaSky.a <= 0.0 || LumiaActorCount.x == 0.0) return 0;
     int mask = 0;
     for (int i = 0; i < 3; ++i) {
-        vec3 ray = LumiaOrbit[i].xyz;
+        // Keep the finite solar disc narrow on a detailed mesh so limbs have a single penumbra.
+        vec3 ray = normalize(mix(LumiaDirections[0].xyz, LumiaOrbit[i].xyz, .08));
         float reach = 32.0;
         vec3 face;
         if (ray.y > 0.0 && dot(n, ray) > 0.0 && lumiaTraceActors(origin, ray, reach, skipActors, true, face) >= 0)
@@ -653,25 +654,6 @@ bool lumiaDynamicGroundBounce(vec3 origin, vec3 n, vec3 sun, int skipActors) {
         if ((skipActors & (1 << actor)) == 0 && lumiaActorBounds(actor, origin, sun, 32.0, margin)) return true;
     }
     return false;
-}
-
-// Apply only the sky flux intercepted at this receiver. Keeping the static
-// irradiance on its coarse grid prevents moving limbs from darkening a four-block square.
-vec3 lumiaActorSkyLoss(vec3 origin, vec3 n, int skipActors) {
-    if (LumiaActorCount.x == 0.0) return vec3(0);
-    float total = 0.0;
-    vec3 blocked = vec3(0);
-    for (int i = 0; i < 5; ++i) {
-        vec3 ray = skyRays[i];
-        float weight = max(dot(n, ray), 0.0);
-        if (weight <= 0.0) continue;
-        total += weight;
-        float reach = 32.0;
-        vec3 face;
-        if (lumiaTraceActors(origin, ray, reach, skipActors, true, face) >= 0)
-            blocked += weight * lumiaVisibleLight(origin, ray, -1);
-    }
-    return lumiaAmbientSky(blocked / max(total, .0001), n) - lumiaAmbientSky(vec3(0), n);
 }
 
 vec3 lumiaOpenSky(vec3 normal) {
@@ -910,7 +892,8 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     vec3 directSun = vec3(0.0);
     if (cosine * LumiaSky.a > 0.0)
         directSun = lumiaVisibleLight(origin, sun, skipActors) * (cosine * LumiaSky.a);
-    vec3 ambient = lumiaAmbientSky(lumiaVisibleLight(origin, vec3(0,1,0), skipActors), n)
+    // Diffuse skylight has no single caster direction. Only directional sources project actors.
+    vec3 ambient = lumiaAmbientSky(lumiaVisibleLight(origin, vec3(0,1,0), -1), n)
             + lumiaGroundBounce(origin, n, sun, skipActors, vec2(1,-1));
     ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
 #else
@@ -948,7 +931,6 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
                 directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag, false);
             ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag, liveGround);
         }
-        ambient -= min(max(vec3(0), ambient - lumiaAmbientSky(vec3(0), n)), lumiaActorSkyLoss(origin, n, skipActors));
         if (blockedSun != 0) directSun = lumiaSunlight(origin, n, sun, blockedSun);
         ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
     }
