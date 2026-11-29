@@ -93,7 +93,8 @@ public final class LumiaScene {
                     (float)(camera.pos.z - volume.z));
             BlockMaterialRuleRegistry.ensureLoaded(client.getResourceManager());
             long revision = BlockMaterialRuleRegistry.revision();
-            boolean changed = !atlas.isComplete(volume) || glassRevision != revision;
+            boolean atlasChanged = !atlas.isComplete(volume);
+            boolean changed = atlasChanged || glassRevision != revision;
             updateTextures(volume, offset, revision);
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
@@ -123,10 +124,10 @@ public final class LumiaScene {
             boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
             if (useProbes) {
                 probes.prepare(volume, offset, camera.viewRotationMatrix, directions, sky, sun,
-                        !RendererSettings.detailedBlockShapes(), changed || actorGeometryChanged);
+                        !RendererSettings.detailedBlockShapes(), changed || actorGeometryChanged, atlasChanged, atlas);
             }
             environment = RenderSystem.getDynamicUniforms().writeTransform(held, sky, offset, directions);
-            if (useProbes) probes.draw(gpu);
+            if (useProbes) probes.draw(gpu, lights);
             else probes.invalidate();
             if (!logged) {
                 TotemLumenClient.LOGGER.info("Lumia Vulkan scene bindings ready");

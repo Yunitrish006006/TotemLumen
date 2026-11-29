@@ -761,6 +761,9 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     vec3 pos = cameraRelative + LumiaCameraInVolume;
     vec3 origin = pos + n * 0.03;
     vec3 sun = LumiaDirections[0].xyz;
+    // Emitters occupy voxel centers in [0.5, 95.5] and have at most 12.5
+    // blocks of reach. Held lights have independent world positions.
+    bool beyondEmitters = any(greaterThan(abs(origin - vec3(48)), vec3(60)));
     vec3 hitNormal;
     int actorHit;
     vec3 transmission;
@@ -816,7 +819,7 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
 
 #ifndef LUMIA_NO_LOCAL_LIGHTS
     int heldCount = int(LumiaDirections[0].w);
-    uint remaining = lumiaEmitterMask(origin);
+    uint remaining = beyondEmitters ? 0u : lumiaEmitterMask(origin);
     for (int i = 0; i < heldCount || remaining != 0u; ++i) {
         vec3 lightPos, emission;
         float radius;
@@ -859,7 +862,7 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     }
 #endif
     ivec3 surfaceCell = ivec3(floor(pos - n * .03));
-    vec4 surfaceVoxel = lumiaVoxel(surfaceCell, lumiaTile(surfaceCell >> 4));
+    vec4 surfaceVoxel = beyondEmitters ? vec4(0) : lumiaVoxel(surfaceCell, lumiaTile(surfaceCell >> 4));
     int surfaceTag = int(round(surfaceVoxel.a * 255.0));
     vec3 selfEmission = surfaceTag >= 80 && surfaceTag <= 96 ? vec3(0) : surfaceVoxel.rgb;
     vec3 color = base * (diffuse + selfEmission);
@@ -867,7 +870,9 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     if (reflectivity > 0.0 || metal > 0.0) {
         vec3 incident = cameraRelative * inversesqrt(max(dot(cameraRelative, cameraRelative), 1e-8));
         vec3 ray = reflect(incident, n);
-        vec3 reflected = lumiaReflectedScene(origin, ray, skipActors);
+        // An exterior starting cell ends static traversal immediately.
+        vec3 reflected = beyondEmitters && (LumiaActorCount.x == 0.0 || skipActors == -1)
+                ? lumiaSkyRay(ray) : lumiaReflectedScene(origin, ray, skipActors);
         float fresnel = .06 + .94 * pow(1.0 - clamp(dot(-incident, n), 0.0, 1.0), 5.0);
         float weight = reflectivity * fresnel;
         if (metal > 0.0) {
