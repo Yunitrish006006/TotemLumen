@@ -1,7 +1,9 @@
 package dev.totem.lumen.mixin;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.integration.LumiaGlassBackground;
 import dev.totem.lumen.integration.LumiaPipelines;
 import dev.totem.lumen.integration.LumiaScene;
@@ -18,16 +20,16 @@ abstract class LumiaTerrainMixin {
     @ModifyArgs(method = "renderLayers", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;render(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/pipeline/IndexType;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"))
     private void totemLumen$shadeTerrain(Args args) {
-        if (!RendererSettings.lumiaEnabled()) return;
+        boolean active = RendererSettings.lumiaEnabled();
+        if (!active && !TotemLumenClient.hasLumiaTerrainMeshes()) return;
         ChunkSectionLayer layer = args.get(0);
-        boolean shadedReady = LumiaScene.ready()
+        boolean shadedReady = active && LumiaScene.ready()
                 && (!layer.translucent() || LumiaGlassBackground.ready());
-        if (!shadedReady && !layer.translucent()) return;
         RenderPipeline separate = args.get(4);
         RenderPipeline multi = args.get(5);
         if (separate == null) separate = layer.pipeline(false);
         if (multi == null) multi = layer.pipeline(true);
-        if (!shadedReady) {
+        if (!shadedReady || separate.getPolygonMode() == PolygonMode.WIREFRAME) {
             args.set(4, LumiaPipelines.nativeGlassFallback(separate));
             args.set(5, LumiaPipelines.nativeGlassFallback(multi));
             return;

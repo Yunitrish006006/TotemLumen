@@ -16,6 +16,9 @@
 #ifdef LUMIA_TRANSLUCENT
 #include <totem-lumen:lumia_glass.glsl>
 #endif
+#ifdef LUMIA_VERTEX_DAYLIGHT
+layout(location = 8) in vec3 vertexAmbient;
+#endif
 layout(location = 7) flat in int terrainMaterial;
 uniform sampler2D Sampler0;
 layout(location = 5) in vec3 surfacePosition;
@@ -81,7 +84,11 @@ void main() {
     #endif
     if (!glassFace) {
         float metal = float((terrainMaterial >> 1) & 63) / 63.0;
-        color.rgb = lumiaShade(color.rgb, surfacePosition, normal, surfaceLight, reflectivity, metal);
+        color.rgb = lumiaShade(color.rgb, surfacePosition, normal, surfaceLight, reflectivity, metal
+#ifdef LUMIA_VERTEX_DAYLIGHT
+                , vertexAmbient
+#endif
+        );
     }
     color = mix(FogColor * vec4(1, 1, 1, color.a), color, chunkVisibility);
     fragColor = calculateFinalColor(color, !glassFace);

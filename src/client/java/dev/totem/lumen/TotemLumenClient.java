@@ -58,7 +58,12 @@ public final class TotemLumenClient implements ClientModInitializer {
     private static KeyMapping cycleDebugMode;
     private static KeyMapping cyclePerformanceProbe;
     private static boolean rendererRuntimeFailed;
-    private static RendererSettings.RenderProfile lastRenderProfile;
+    private static volatile RendererSettings.RenderProfile lastRenderProfile;
+
+    /** Section meshes still carry Lumia metadata until the tick that replaces the view area. */
+    public static boolean hasLumiaTerrainMeshes() {
+        return lastRenderProfile == RendererSettings.RenderProfile.LUMIA;
+    }
 
     public static boolean scrollRenderProfile(int steps) {
         if (steps == 0 || cycleRenderProfile == null || !cycleRenderProfile.isDown()) {

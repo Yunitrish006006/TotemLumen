@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 /** Runs the game's shaderc compiler, SPIR-V reflection and RenderPearl pipeline linker without a GPU. */
@@ -44,6 +45,8 @@ public final class LumiaPipelineVerifier {
                 RendererSettings.LocalLightQuality.FULL, true, true);
         int low = LumiaPipelines.qualityFlags(RendererSettings.Quality.LOW,
                 RendererSettings.LocalLightQuality.OFF, false, true);
+        int high = LumiaPipelines.qualityFlags(RendererSettings.Quality.HIGH,
+                RendererSettings.LocalLightQuality.FULL, true, true);
         int simple = LumiaPipelines.qualityFlags(RendererSettings.Quality.BALANCED,
                 RendererSettings.LocalLightQuality.FULL, true, false);
         Set<String> lowDefines = Set.of("LUMIA_LOW_DAYLIGHT", "LUMIA_NO_LOCAL_LIGHTS", "LUMIA_NO_REFLECTIONS");
@@ -62,9 +65,26 @@ public final class LumiaPipelineVerifier {
                 var variants = new LinkedHashSet<RenderPipeline>();
                 var standard = LumiaPipelines.drawVariant(nativePipeline, defaults);
                 var reduced = LumiaPipelines.drawVariant(nativePipeline, low);
+                var precise = LumiaPipelines.drawVariant(nativePipeline, high);
+                boolean terrainDaylight = Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_terrain").equals(standard.getShaders().get(ShaderType.FRAGMENT))
+                        && !standard.getShaderDefines().flags().contains("OIT_ALPHA_ONLY");
+                if (standard.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT") != terrainDaylight
+                        || reduced.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT") != terrainDaylight
+                        || precise.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT")) {
+                    throw new AssertionError("Incorrect Lumia daylight variant for " + nativePipeline.getLocation());
+                }
                 var simpleShapes = LumiaPipelines.drawVariant(nativePipeline, simple);
                 var fallback = LumiaPipelines.nativeGlassFallback(nativePipeline);
-                if (standard != nativePipeline) {
+                if (nativePipeline == RenderPipelines.WIREFRAME || nativePipeline == RenderPipelines.WIREFRAME_MULTIDRAW) {
+                    if (fallback == nativePipeline || standard != fallback || reduced != fallback || precise != fallback
+                            || simpleShapes != fallback || !fallback.getShaderDefines().flags().contains("LUMIA_NATIVE_LIGHT")
+                            || fallback.getPolygonMode() != nativePipeline.getPolygonMode()
+                            || fallback.getPrimitiveTopology() != nativePipeline.getPrimitiveTopology()
+                            || !fallback.getShaders().get(ShaderType.FRAGMENT).equals(nativePipeline.getShaders().get(ShaderType.FRAGMENT))
+                            || !LumiaPipelines.preparationVariants(List.of(nativePipeline), defaults).equals(List.of(fallback))) {
+                        throw new AssertionError("Incorrect masked wireframe pipeline for " + nativePipeline.getLocation());
+                    }
+                } else if (standard != nativePipeline) {
                     String shapeDefine = "LUMIA_SIMPLE_BLOCK_SHAPES";
                     if (simpleShapes.getLocation().equals(standard.getLocation())
                             || !simpleShapes.getShaderDefines().flags().contains(shapeDefine)
@@ -86,6 +106,7 @@ public final class LumiaPipelineVerifier {
                     throw new AssertionError("Quality flags leaked into native fallback " + fallback.getLocation());
                 variants.add(standard);
                 variants.add(reduced);
+                if (terrainDaylight) variants.add(precise);
                 variants.add(simpleShapes);
                 variants.add(fallback);
                 variants.remove(nativePipeline);
@@ -112,7 +133,7 @@ public final class LumiaPipelineVerifier {
     // GPU allocation starts after the frontend has verified vertex formats, stage interfaces,
     // descriptors and fragment outputs. A null backend result lets finishCompile free all modules.
     private static GpuDeviceBackend frontendOnlyDevice() throws ReflectiveOperationException {
-        var features = new DeviceFeatures(false, true, false, false, false, false, false, false);
+        var features = new DeviceFeatures(true, true, false, false, false, false, false, false);
         var device = new DeviceInfo("Lumia verification", "", "", true, "Vulkan", 1, null,
                 features, Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.CPU);
         // GlslCompiler reads device workarounds from RenderSystem. The production initRenderer

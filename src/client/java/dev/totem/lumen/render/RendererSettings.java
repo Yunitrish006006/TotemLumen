@@ -447,7 +447,7 @@ public final class RendererSettings {
 
     public static synchronized Quality setShadowQuality(int index) {
         Quality next = Quality.values()[Math.clamp(index, 0, Quality.values().length - 1)];
-        if ((next == Quality.LOW) != (shadowQuality == Quality.LOW)) LumiaPreparation.invalidate();
+        if (next != shadowQuality) LumiaPreparation.invalidate();
         shadowQuality = next;
         changed();
         return shadowQuality;
