@@ -194,7 +194,6 @@ public final class RendererSettings {
     private static boolean reflectionsEnabled = true;
     private static boolean waterReflections = true;
     private static boolean detailedBlockShapes = true;
-    private static volatile boolean lumiaSoftLighting = true;
     private static volatile int lumiaSunUpdateHz; // Zero samples the sun every rendered frame.
     private static boolean entityRayTracingEnabled = true;
     private static LocalLightQuality localLightQuality = LocalLightQuality.FULL;
@@ -237,7 +236,6 @@ public final class RendererSettings {
             boolean legacyEnabled = legacyBounces > 0;
             reflectionsEnabled = parseBoolean(properties, "reflectionsEnabled", legacyEnabled);
             waterReflections = parseBoolean(properties, "waterReflections", waterReflections);
-            lumiaSoftLighting = parseBoolean(properties, "lumiaSoftLighting", true);
             lumiaSunUpdateHz = switch (parseInt(properties, "lumiaSunUpdateHz", 0)) {
                 case 60 -> 60;
                 case 30 -> 30;
@@ -398,15 +396,6 @@ public final class RendererSettings {
 
     public static synchronized boolean waterReflections() {
         return waterReflections;
-    }
-
-    public static boolean lumiaSoftLighting() {
-        return lumiaSoftLighting;
-    }
-
-    public static synchronized void toggleLumiaSoftLighting() {
-        lumiaSoftLighting = !lumiaSoftLighting;
-        save();
     }
 
     public static int lumiaSunUpdateHz() {
@@ -676,7 +665,6 @@ public final class RendererSettings {
         properties.setProperty("internalResolution", internalResolution.name());
         properties.setProperty("reflectionsEnabled", Boolean.toString(reflectionsEnabled));
         properties.setProperty("waterReflections", Boolean.toString(waterReflections));
-        properties.setProperty("lumiaSoftLighting", Boolean.toString(lumiaSoftLighting));
         properties.setProperty("lumiaSunUpdateHz", Integer.toString(lumiaSunUpdateHz));
         properties.setProperty("detailedBlockShapes", Boolean.toString(detailedBlockShapes));
         properties.setProperty("entityRayTracingEnabled", Boolean.toString(entityRayTracingEnabled));

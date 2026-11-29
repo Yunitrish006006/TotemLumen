@@ -1,6 +1,7 @@
 package dev.totem.lumen.mixin;
 
 import dev.totem.lumen.gui.TotemLumenVideoSettingsIntegration;
+import dev.totem.lumen.render.HybridTerrainPolicy;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -14,10 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Arrays;
 import java.util.Set;
 
-/**
- * Removes vanilla world-render-only options from Video Settings while the Totem render profile is
- * active. Shared display/interface and scene-availability options remain untouched.
- */
+/** Shows the vanilla controls used by the profile selected in Video Settings. */
 @Mixin(VideoSettingsScreen.class)
 public abstract class VideoSettingsRenderProfileMixin {
     @Inject(
@@ -58,7 +56,7 @@ public abstract class VideoSettingsRenderProfileMixin {
             Options options,
             CallbackInfoReturnable<OptionInstance<?>[]> cir
     ) {
-        OptionInstance<?>[] filtered = filterForActiveProfile(options, cir.getReturnValue());
+        OptionInstance<?>[] filtered = filterForSelectedProfile(options, cir.getReturnValue());
         if (Arrays.stream(filtered).noneMatch(option -> option == options.gamma())) {
             filtered = Arrays.copyOf(filtered, filtered.length + 1);
             filtered[filtered.length - 1] = options.gamma();
@@ -72,43 +70,31 @@ public abstract class VideoSettingsRenderProfileMixin {
             CallbackInfoReturnable<OptionInstance<?>[]> cir
     ) {
         cir.setReturnValue(
-                Arrays.stream(filterForActiveProfile(options, cir.getReturnValue()))
+                Arrays.stream(cir.getReturnValue())
                         .filter(option -> option != options.gamma())
                         .toArray(OptionInstance<?>[]::new)
         );
     }
 
-    @Inject(method = "preferenceOptions", at = @At("RETURN"), cancellable = true)
-    private static void totemLumen$filterPreferenceOptions(
-            Options options,
-            CallbackInfoReturnable<OptionInstance<?>[]> cir
-    ) {
-        cir.setReturnValue(filterForActiveProfile(options, cir.getReturnValue()));
-    }
-
-    private static OptionInstance<?>[] filterForActiveProfile(
+    private static OptionInstance<?>[] filterForSelectedProfile(
             Options options,
             OptionInstance<?>[] original
     ) {
-        if (!RendererSettings.rendererEnabled()) {
-            return original;
-        }
-
-        Set<OptionInstance<?>> replacedByTotem = Set.of(
-                options.graphicsPreset(),
-                options.ambientOcclusion(),
-                options.entityShadows(),
-                options.cloudStatus(),
-                options.cloudRange(),
-                options.weatherRadius(),
-                options.cutoutLeaves(),
-                options.improvedTransparency(),
-                options.chunkSectionFadeInTime(),
-                options.textureFiltering()
-        );
-
+        Set<OptionInstance<?>> hidden = switch (RendererSettings.preferredRenderProfile()) {
+            case MINECRAFT_PURE, MINECRAFT_RGB, RASTER_RAY -> Set.of();
+            // Lumia replaces vanilla entity shadow draws while keeping the vanilla world geometry.
+            case LUMIA -> Set.of(options.entityShadows());
+            // The hybrid compositor still draws the native world underneath its near terrain.
+            case TOTEM_LUMEN -> HybridTerrainPolicy.ENABLED ? Set.of() : Set.of(
+                    options.ambientOcclusion(),
+                    options.cloudStatus(),
+                    options.entityShadows(),
+                    options.cutoutLeaves(),
+                    options.prioritizeChunkUpdates());
+        };
+        if (hidden.isEmpty()) return original;
         return Arrays.stream(original)
-                .filter(option -> !replacedByTotem.contains(option))
+                .filter(option -> !hidden.contains(option))
                 .toArray(OptionInstance<?>[]::new);
     }
 }
