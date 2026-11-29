@@ -39,6 +39,7 @@ public final class LumiaScene {
     private static long glassRevision = -1;
     private static final LumiaVoxelAtlas atlas = new LumiaVoxelAtlas();
     private static final LumiaEmptyCubes emptyCubes = new LumiaEmptyCubes();
+    private static final LumiaEmitterMasks emitterMasks = new LumiaEmitterMasks();
     private static final LumiaSkyClearance skyClearance = new LumiaSkyClearance();
     private static final LumiaProbeCache probes = new LumiaProbeCache();
     private static final Matrix4f previousCenters = new Matrix4f(), previousRadii = new Matrix4f();
@@ -46,7 +47,7 @@ public final class LumiaScene {
     private static GpuDevice device;
     private static GpuTexture voxels, lights;
     private static GpuTextureView voxelView, lightView;
-    private static NativeImage tile, lightPixels, skyPixels;
+    private static NativeImage tile, lightPixels, skyPixels, maskPixels;
     private static GpuBufferSlice environment, actors;
     private static RasterLightingVolume lastVolume;
     private static List<RasterDirectLights.Light> lastLights;
@@ -193,6 +194,13 @@ public final class LumiaScene {
                     lightPixels.setPixelABGR(i * 2, 0, i < selected.size() ? selected.get(i).positionTexel() : 0);
                     lightPixels.setPixelABGR(i * 2 + 1, 0, i < selected.size() ? selected.get(i).abgr() : 0);
                 }
+                emitterMasks.rebuild(selected);
+                for (int row = 0; row < LumiaEmitterMasks.HEIGHT; row++) {
+                    for (int col = 0; col < LumiaEmitterMasks.WIDTH; col++) {
+                        maskPixels.setPixelABGR(col, row, emitterMasks.texel(col, row));
+                    }
+                }
+                encoder.writeToTexture(lights, maskPixels, 0, 0, RasterLightingVolume.SIDE, 1);
                 metadataChanged = true;
             }
             lastLights = selected;
@@ -251,6 +259,7 @@ public final class LumiaScene {
                 GpuFormat.RGBA8_UNORM, METADATA_WIDTH, 1 + RasterLightingVolume.SIDE, 1, 1);
         lightView = gpu.createTextureView(lights);
         skyPixels = new NativeImage(RasterLightingVolume.SIDE, RasterLightingVolume.SIDE, false);
+        maskPixels = new NativeImage(LumiaEmitterMasks.WIDTH, LumiaEmitterMasks.HEIGHT, false);
         lightPixels = new NativeImage(METADATA_WIDTH, 1, false);
         for (int i = 0; i < 64; i++) {
             var color = MapColor.byId(i);
@@ -270,9 +279,10 @@ public final class LumiaScene {
         if (tile != null) tile.close();
         if (lightPixels != null) lightPixels.close();
         if (skyPixels != null) skyPixels.close();
+        if (maskPixels != null) maskPixels.close();
         voxelView = lightView = null;
         voxels = lights = null;
-        tile = lightPixels = skyPixels = null;
+        tile = lightPixels = skyPixels = maskPixels = null;
         device = null;
         lastVolume = null;
         lastLights = null;
