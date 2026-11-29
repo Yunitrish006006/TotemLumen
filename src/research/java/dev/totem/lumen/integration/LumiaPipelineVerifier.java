@@ -70,7 +70,11 @@ public final class LumiaPipelineVerifier {
                 var reduced = LumiaPipelines.drawVariant(nativePipeline, low);
                 var simpleShapes = LumiaPipelines.drawVariant(nativePipeline, simple);
                 var fallback = LumiaPipelines.nativeGlassFallback(nativePipeline);
-                if (standard != nativePipeline) {
+                if (nativePipeline == RenderPipelines.WIREFRAME || nativePipeline == RenderPipelines.WIREFRAME_MULTIDRAW) {
+                    if (standard != fallback || reduced != fallback ||
+                            standard.getPolygonMode() != com.mojang.renderpearl.api.pipeline.PolygonMode.WIREFRAME)
+                        throw new AssertionError("Missing masked wireframe " + nativePipeline.getLocation());
+                } else if (standard != nativePipeline) {
                     String shapeDefine = "LUMIA_SIMPLE_BLOCK_SHAPES";
                     if (simpleShapes.getLocation().equals(standard.getLocation())
                             || !simpleShapes.getShaderDefines().flags().contains(shapeDefine)
@@ -118,7 +122,7 @@ public final class LumiaPipelineVerifier {
     // GPU allocation starts after the frontend has verified vertex formats, stage interfaces,
     // descriptors and fragment outputs. A null backend result lets finishCompile free all modules.
     private static GpuDeviceBackend frontendOnlyDevice() throws ReflectiveOperationException {
-        var features = new DeviceFeatures(false, true, false, false, false, false, false, false);
+        var features = new DeviceFeatures(true, true, false, false, false, false, false, false);
         var device = new DeviceInfo("Lumia verification", "", "", true, "Vulkan", 1, null,
                 features, Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.CPU);
         // GlslCompiler reads device workarounds from RenderSystem. The production initRenderer

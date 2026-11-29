@@ -51,7 +51,7 @@ public final class LumiaPipelines extends RenderPipeline {
     private static final ShaderDefines TRANSLUCENT = ShaderDefines.builder().define("LUMIA_TRANSLUCENT").build();
 
     private static boolean nativeTerrain(RenderPipeline source) {
-        return source.getPolygonMode() != PolygonMode.WIREFRAME && TERRAIN.equals(source.getShaders().get(ShaderType.VERTEX))
+        return TERRAIN.equals(source.getShaders().get(ShaderType.VERTEX))
                 && TERRAIN.equals(source.getShaders().get(ShaderType.FRAGMENT));
     }
 
@@ -65,7 +65,7 @@ public final class LumiaPipelines extends RenderPipeline {
             variants.add(variant);
             if (variant.getShaderDefines().flags().contains("LUMIA_PROBE_READ"))
                 variants.add(LumiaProbeCache.pipelineFor((quality & SIMPLE_BLOCK_SHAPES) != 0));
-            if (variant.getShaderDefines().flags().contains("LUMIA_TRANSLUCENT")) {
+            if (nativeTerrain(source)) {
                 var fallback = nativeGlassFallback(source);
                 if (fallback != source) variants.add(fallback);
             }
@@ -75,6 +75,7 @@ public final class LumiaPipelines extends RenderPipeline {
 
     static RenderPipeline drawVariant(RenderPipeline source, int quality) {
         if (nativeTerrain(source)) {
+            if (source.getPolygonMode() == PolygonMode.WIREFRAME) return nativeGlassFallback(source);
             for (var layer : ChunkSectionLayer.values()) {
                 if (source == layer.pipeline(false) || source == layer.pipeline(true))
                     return terrainVariant(source, layer.translucent(), quality);

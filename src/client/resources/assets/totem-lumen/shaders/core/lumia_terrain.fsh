@@ -47,6 +47,9 @@ void main() {
     vec3 area = cross(dFdx(surfacePosition), dFdy(surfacePosition));
     vec3 normal = area * inversesqrt(max(dot(area, area), 1e-20));
     if (dot(normal, surfacePosition) > 0.0) normal = -normal;
+#ifdef LUMIA_PROBE_READ
+    lumiaMeshPlane = (terrainMaterial & 128) != 0;
+#endif
     bool glassFace = false;
     #ifdef LUMIA_TRANSLUCENT
     glassFace = (terrainMaterial & 1) != 0;

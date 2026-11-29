@@ -532,18 +532,20 @@ vec3 lumiaDaylightProbe(vec3 probe, vec3 n, vec3 sun, int skipActors, bool direc
 const vec3 lumiaProbeBias = vec3(.0007, .0009, .0011);
 
 #if defined(LUMIA_PROBE_READ) && !defined(LUMIA_PROBE_WRITE)
+bool lumiaMeshPlane = false;
 // Signed key magnitude packs the axis (Y=0, X=128, Z=256) and plane coordinate + 1.
 int lumiaProbePlane(vec3 origin, vec3 n, vec3 axis, vec3 u, vec3 v, int skipActors) {
     float component = dot(n, axis);
-    if (skipActors != 0 || abs(component) != 1.0 || any(notEqual(n, component * axis))) return -1;
+    bool exact = abs(component) == 1.0 && all(equal(n, component * axis));
+    if (skipActors != 0 || (!exact && (!lumiaMeshPlane || abs(component) < .99999))) return -1;
     float axisOffset = axis.x * 128.0 + axis.z * 256.0;
     float coord = dot(origin, axis);
     float key = sign(component) * (axisOffset + (coord - .03 * component + 1.0));
     for (int j = 0; j < 4; ++j) {
         float plane = LumiaDirections[1][j];
-        if (plane == 0.0 || abs(plane - key) > .0001) continue;
+        if (plane == 0.0 || abs(plane - key) > (lumiaMeshPlane ? .0005 : .0001)) continue;
         float probeCoord = abs(plane) - axisOffset - 1.0 + .03 * component;
-        if (coord + dot(lumiaProbeBias, axis) != probeCoord + dot(lumiaProbeBias, axis)) continue;
+        if (!lumiaMeshPlane && coord + dot(lumiaProbeBias, axis) != probeCoord + dot(lumiaProbeBias, axis)) continue;
         vec2 base = vec2(LumiaDirections[2][j], LumiaDirections[3][j]);
         vec2 local = vec2(dot(origin, u), dot(origin, v)) - base;
         if (all(greaterThanEqual(local, vec2(0))) && all(lessThanEqual(local, vec2(32)))) return j;
