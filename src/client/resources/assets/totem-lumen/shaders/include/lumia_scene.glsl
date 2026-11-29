@@ -263,6 +263,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
     next = mix(next, vec3(1e30), equal(direction, vec3(0)));
 #endif
     face = -direction;
+    bool crossed = false;
     float entered = 0.0;
     ivec3 section = cell >> 4;
     int tile = lumiaTile(section);
@@ -275,6 +276,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
         vec4 v = lumiaVoxel(cell, tile);
         if (v.a == 0.0) break;
         if (v.a >= 0.75) {
+            if (crossed) face = normalize(face);
             travel = entered;
             return v;
         }
@@ -289,9 +291,13 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
             if (direction.y < 0.0) {
                 float topEntry = (top - origin.y) / direction.y;
                 hit = max(entered, topEntry);
-                if (hit == topEntry && hit < end) face = vec3(0, 1, 0);
+                if (hit == topEntry && hit < end) {
+                    face = vec3(0, 1, 0);
+                    crossed = false;
+                }
             } else if (origin.y + entered * direction.y >= top) hit = end;
             if (hit < end) {
+                if (crossed) face = normalize(face);
                 travel = hit;
                 return vec4(v.rgb, (192.0 + float(tag - 1)) / 255.0);
             }
@@ -326,7 +332,9 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
             }
             entered = t;
             vec3 axis = vec3(lessThanEqual(next, vec3(t + 0.00001)));
-            face = normalize(-axis * vec3(stride));
+            // Keep the last crossing only. Its normal is consumed on a hit or miss.
+            face = -axis * vec3(stride);
+            crossed = true;
             cell += ivec3(axis) * stride;
             next += axis * delta;
             ++i;
@@ -342,6 +350,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
         face = gradient * inversesqrt(max(dot(gradient, gradient), 1e-10));
         return vec4(0, 0, 0, 1);
     }
+    if (crossed) face = normalize(face);
     return vec4(0);
 }
 
