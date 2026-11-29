@@ -44,6 +44,8 @@ public final class LumiaPipelineVerifier {
                 RendererSettings.LocalLightQuality.FULL, true, true);
         int low = LumiaPipelines.qualityFlags(RendererSettings.Quality.LOW,
                 RendererSettings.LocalLightQuality.OFF, false, true);
+        int high = LumiaPipelines.qualityFlags(RendererSettings.Quality.HIGH,
+                RendererSettings.LocalLightQuality.FULL, true, true);
         int simple = LumiaPipelines.qualityFlags(RendererSettings.Quality.BALANCED,
                 RendererSettings.LocalLightQuality.FULL, true, false);
         Set<String> lowDefines = Set.of("LUMIA_LOW_DAYLIGHT", "LUMIA_NO_LOCAL_LIGHTS", "LUMIA_NO_REFLECTIONS");
@@ -62,6 +64,13 @@ public final class LumiaPipelineVerifier {
                 var variants = new LinkedHashSet<RenderPipeline>();
                 var standard = LumiaPipelines.drawVariant(nativePipeline, defaults);
                 var reduced = LumiaPipelines.drawVariant(nativePipeline, low);
+                var precise = LumiaPipelines.drawVariant(nativePipeline, high);
+                boolean terrainDaylight = Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_terrain").equals(standard.getShaders().get(ShaderType.FRAGMENT))
+                        && !standard.getShaderDefines().flags().contains("OIT_ALPHA_ONLY");
+                if (standard.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT") != terrainDaylight
+                        || precise.getShaderDefines().flags().contains("LUMIA_VERTEX_DAYLIGHT")) {
+                    throw new AssertionError("Incorrect Lumia daylight variant for " + nativePipeline.getLocation());
+                }
                 var simpleShapes = LumiaPipelines.drawVariant(nativePipeline, simple);
                 var fallback = LumiaPipelines.nativeGlassFallback(nativePipeline);
                 if (standard != nativePipeline) {
@@ -86,6 +95,7 @@ public final class LumiaPipelineVerifier {
                     throw new AssertionError("Quality flags leaked into native fallback " + fallback.getLocation());
                 variants.add(standard);
                 variants.add(reduced);
+                if (terrainDaylight) variants.add(precise);
                 variants.add(simpleShapes);
                 variants.add(fallback);
                 variants.remove(nativePipeline);

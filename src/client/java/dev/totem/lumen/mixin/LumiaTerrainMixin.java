@@ -22,7 +22,6 @@ abstract class LumiaTerrainMixin {
         ChunkSectionLayer layer = args.get(0);
         boolean shadedReady = LumiaScene.ready()
                 && (!layer.translucent() || LumiaGlassBackground.ready());
-        if (!shadedReady && !layer.translucent()) return;
         RenderPipeline separate = args.get(4);
         RenderPipeline multi = args.get(5);
         if (separate == null) separate = layer.pipeline(false);

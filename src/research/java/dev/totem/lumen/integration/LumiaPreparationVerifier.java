@@ -54,13 +54,20 @@ final class LumiaPreparationVerifier {
             var installed = new Result();
             requests.getLast().complete(() -> installed);
             tick();
+            require(ProfilePreparation.Status.PREPARING);
+            if (requests.size() != 3) throw new AssertionError("Missing masked terrain fallback");
+            var fallbackResult = new Result();
+            requests.getLast().complete(() -> fallbackResult);
+            tick();
             require(ProfilePreparation.Status.READY);
+            if (cache.get(LumiaPipelines.nativeGlassFallback(RenderPipelines.SOLID_TERRAIN)) != fallbackResult)
+                throw new AssertionError("Native terrain fallback was not installed");
             var variant = LumiaPipelines.drawVariant(RenderPipelines.SOLID_TERRAIN, 0);
             if (cache.get(variant) != installed) throw new AssertionError("Native draws cannot reuse the finished compile");
             LumiaPreparation.invalidate();
             tick();
             require(ProfilePreparation.Status.READY);
-            if (requests.size() != 2) throw new AssertionError("An existing compiled pipeline was submitted again");
+            if (requests.size() != 3) throw new AssertionError("An existing compiled pipeline was submitted again");
 
             var replacement = new TestCache();
             LumiaPreparation.replaceCache(replacement);
@@ -70,7 +77,7 @@ final class LumiaPreparationVerifier {
             tick();
             require(ProfilePreparation.Status.FAILED);
             tick();
-            if (requests.size() != 3) throw new AssertionError("Failed batch resubmitted every tick");
+            if (requests.size() != 4) throw new AssertionError("Failed batch resubmitted every tick");
 
             LumiaPreparation.invalidate();
             tick();

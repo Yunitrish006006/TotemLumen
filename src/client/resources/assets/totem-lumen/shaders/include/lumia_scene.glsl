@@ -451,7 +451,7 @@ vec3 lumiaGroundBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec2 sampl
     return .52 * lumiaSunlitDonor(origin, n, ray, sun, skipActors);
 }
 
-vec3 lumiaFloorBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec3 directSun) {
+vec3 lumiaFloorBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec3 directSun, int donorIndex) {
     if (n.y <= .7 || LumiaSky.a <= 0.0 || sun.y <= 0.0) return vec3(0);
     float shade = lumiaFloorShade(directSun, n, sun);
     if (shade <= 0.0) return vec3(0);
@@ -471,8 +471,15 @@ vec3 lumiaFloorBounce(vec3 origin, vec3 n, vec3 sun, int skipActors, vec3 direct
         // side of the underside. The first hit and both visibility legs matter.
         const vec3 rays[4] = vec3[4](vec3(.8,-.6,0), vec3(-.8,-.6,0),
                                       vec3(0,-.6,.8), vec3(0,-.6,-.8));
-        for (int i = 0; i < 4; i++)
-            incoming += .25 * .72 * lumiaSunlitDonor(source, face, rays[i], sun, skipActors);
+#ifdef LUMIA_VERTEX_DAYLIGHT
+        if (donorIndex >= 0) {
+            incoming = .72 * lumiaSunlitDonor(source, face, rays[donorIndex], sun, skipActors);
+        } else
+#endif
+        {
+            for (int i = 0; i < 4; i++)
+                incoming += .25 * .72 * lumiaSunlitDonor(source, face, rays[i], sun, skipActors);
+        }
     }
     return .72 * shade * max(dot(n, ray), 0.0) * transport * incoming;
 }
@@ -572,7 +579,55 @@ vec3 lumiaFilteredDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors, bool d
 
 #endif
 
-vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity, float metal) {
+#ifdef LUMIA_VERTEX_DAYLIGHT
+vec3 lumiaCenterSun(vec3 origin, vec3 n, vec3 sun, int skipActors) {
+    float intensity = max(dot(n, sun), 0.0) * LumiaSky.a;
+    if (intensity <= 0.0 || sun.y <= 0.0) return vec3(0);
+    return intensity * lumiaVisibleLight(origin, sun, skipActors);
+}
+
+vec3 lumiaVertexAmbient(vec3 cameraRelative, vec3 orientedNormal) {
+    vec3 n = orientedNormal;
+    vec3 origin = cameraRelative + LumiaCameraInVolume + .03 * n;
+    vec3 sun = LumiaDirections[0].xyz;
+    vec3 ambient = lumiaAmbientSky(lumiaSkyAccess(origin, n, 0), n);
+    if (LumiaSky.a <= 0.0 || sun.y <= 0.0) return ambient;
+    // Each corner of a unit floor quad samples a different donor sector.
+    // Section-aligned camera-window shifts preserve the parity of these indices.
+    ivec2 corner = ivec2(floor(origin.xz + .5)) & ivec2(1);
+    if (n.y > .7) {
+        vec3 direct = lumiaCenterSun(origin, n, sun, 0);
+        ambient += lumiaFloorBounce(origin, n, sun, 0, direct, corner.x + 2 * corner.y);
+    } else {
+        ambient += lumiaGroundBounce(origin, n, sun, 0, vec2(corner) * 2.0 - 1.0);
+    }
+    return ambient;
+}
+#endif
+
+void lumiaFragmentDaylight(vec3 origin, vec3 n, vec3 sun, int skipActors,
+        out vec3 ambient, out vec3 directSun) {
+#ifdef LUMIA_LOW_DAYLIGHT
+    // One visibility ray per source; avoid instantiating the filtered daylight
+    // probe loops in the native Vulkan/Metal pipeline on the Low preset.
+    float cosine = max(dot(n, sun), 0.0);
+    directSun = vec3(0.0);
+    if (cosine * LumiaSky.a > 0.0)
+        directSun = lumiaVisibleLight(origin, sun, skipActors) * (cosine * LumiaSky.a);
+    ambient = lumiaAmbientSky(lumiaVisibleLight(origin, vec3(0,1,0), skipActors), n)
+            + lumiaGroundBounce(origin, n, sun, skipActors, vec2(1,-1));
+#else
+    ivec3 originCell = ivec3(floor(origin));
+    int originTag = int(round(255.0 * lumiaVoxel(originCell, lumiaTile(originCell >> 4)).a));
+    directSun = vec3(0.0);
+    if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
+        directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag);
+    ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag);
+#endif
+    ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun, -1);
+}
+
+vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity, float metal, vec3 vertexAmbient) {
     vec3 n = normal * inversesqrt(max(dot(normal, normal), 1e-8));
     vec3 pos = cameraRelative + LumiaCameraInVolume;
     vec3 origin = pos + n * 0.03;
@@ -585,24 +640,16 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     // A hand or limb can protrude from the simplified body. Skip nearby own proxies.
     skipActors = lumiaContainingActors(pos, .3);
     #endif
-#ifdef LUMIA_LOW_DAYLIGHT
-    // One visibility ray per source; avoid instantiating the filtered daylight
-    // probe loops in the native Vulkan/Metal pipeline on the Low preset.
-    float cosine = max(dot(n, sun), 0.0);
-    vec3 directSun = vec3(0.0);
-    if (cosine * LumiaSky.a > 0.0)
-        directSun = lumiaVisibleLight(origin, sun, skipActors) * (cosine * LumiaSky.a);
-    vec3 ambient = lumiaAmbientSky(lumiaVisibleLight(origin, vec3(0,1,0), skipActors), n)
-            + lumiaGroundBounce(origin, n, sun, skipActors, vec2(1,-1));
-#else
-    ivec3 originCell = ivec3(floor(origin));
-    int originTag = int(round(255.0 * lumiaVoxel(originCell, lumiaTile(originCell >> 4)).a));
-    vec3 directSun = vec3(0.0);
-    if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
-        directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag);
-    vec3 ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag);
+    vec3 directSun, ambient;
+#ifdef LUMIA_VERTEX_DAYLIGHT
+    if (vertexAmbient.x >= 0.0) {
+        ambient = vertexAmbient;
+        directSun = lumiaCenterSun(origin, n, sun, skipActors);
+    } else
 #endif
-    ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
+    {
+        lumiaFragmentDaylight(origin, n, sun, skipActors, ambient, directSun);
+    }
     vec3 diffuse = vec3(.055) + ambient + vec3(1.0, .93, .80) * directSun;
 
 #ifndef LUMIA_NO_LOCAL_LIGHTS
@@ -670,6 +717,10 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     }
 #endif
     return color;
+}
+
+vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity, float metal) {
+    return lumiaShade(base, cameraRelative, normal, lightUv01, reflectivity, metal, vec3(-1));
 }
 
 vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity) {

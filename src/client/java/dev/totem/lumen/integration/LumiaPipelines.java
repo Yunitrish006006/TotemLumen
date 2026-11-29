@@ -32,13 +32,15 @@ public final class LumiaPipelines extends RenderPipeline {
     private static final int NO_REFLECTIONS = 4;
 
     private static final int SIMPLE_BLOCK_SHAPES = 8;
+    private static final int VERTEX_DAYLIGHT = 16;
 
     static int qualityFlags(RendererSettings.Quality shadows, RendererSettings.LocalLightQuality localLights,
                             boolean reflections, boolean detailedBlockShapes) {
         return (shadows == RendererSettings.Quality.LOW ? LOW_DAYLIGHT : 0)
                 | (localLights == RendererSettings.LocalLightQuality.OFF ? NO_LOCAL_LIGHTS : 0)
                 | (reflections ? 0 : NO_REFLECTIONS)
-                | (detailedBlockShapes ? 0 : SIMPLE_BLOCK_SHAPES);
+                | (detailedBlockShapes ? 0 : SIMPLE_BLOCK_SHAPES)
+                | (shadows == RendererSettings.Quality.BALANCED ? VERTEX_DAYLIGHT : 0);
     }
 
     static int currentQualityFlags() {
@@ -63,7 +65,7 @@ public final class LumiaPipelines extends RenderPipeline {
             var variant = drawVariant(source, quality);
             if (variant == source) continue;
             variants.add(variant);
-            if (variant.getShaderDefines().flags().contains("LUMIA_TRANSLUCENT")) {
+            if (nativeTerrain(source)) {
                 var fallback = nativeGlassFallback(source);
                 if (fallback != source) variants.add(fallback);
             }
@@ -116,6 +118,8 @@ public final class LumiaPipelines extends RenderPipeline {
         var defines = translucent ? nativeDefines.withOverrides(TRANSLUCENT) : nativeDefines;
         if (quality == 0) return defines;
         var flags = ShaderDefines.builder();
+        if ((quality & VERTEX_DAYLIGHT) != 0 && shaders.equals(LUMIA_TERRAIN)
+                && !nativeDefines.flags().contains("OIT_ALPHA_ONLY")) flags.define("LUMIA_VERTEX_DAYLIGHT");
         if ((quality & LOW_DAYLIGHT) != 0) flags.define("LUMIA_LOW_DAYLIGHT");
         if ((quality & NO_LOCAL_LIGHTS) != 0) flags.define("LUMIA_NO_LOCAL_LIGHTS");
         if ((quality & NO_REFLECTIONS) != 0) flags.define("LUMIA_NO_REFLECTIONS");
