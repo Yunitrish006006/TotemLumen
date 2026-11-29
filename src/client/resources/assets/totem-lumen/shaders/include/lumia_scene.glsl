@@ -371,8 +371,32 @@ vec3 lumiaReflectedScene(vec3 origin, vec3 ray, int skipActors) {
     return reflected * transmission;
 }
 
-// Use fixed world-space directions so a stationary shadow has the same samples every frame.
-vec3 lumiaVisibleLight(vec3 origin, vec3 direction, int skipActors) {
+// A column threshold covers every upward ray with at least this rise/run.
+bool lumiaInSkyCone(vec3 ray) {
+    return ray.y > 0.0 && ray.y >= .5 * max(abs(ray.x), abs(ray.z));
+}
+
+bool lumiaClearSkyCone(vec3 origin, int skipActors) {
+    // Outside the atlas the DDA stops in the starting cell, but actors still apply.
+    if (any(lessThan(origin, vec3(0))) || any(greaterThanEqual(origin, vec3(96))))
+        return LumiaActorCount.x == 0.0 || skipActors == -1;
+    ivec2 column = ivec2(origin.xz) + ivec2(0, 1);
+    float threshold = round(texelFetch(LumiaLights, column, 0).r * 255.0);
+    // Keep clear of DDA tie tolerances at a grazing voxel edge.
+    if (origin.y < threshold + .001) return false;
+    if (skipActors == -1) return true;
+    for (int i = 0; i < int(LumiaActorCount.x); ++i) {
+        if ((skipActors & (1 << i)) != 0) continue;
+        vec3 radius = 1.0 / LumiaInvRadii[i].xyz;
+        vec3 offset = LumiaCenters[i].xyz - origin;
+        vec2 gap = max(abs(offset.xz) - radius.xz, vec2(0));
+        float rise = offset.y + radius.y;
+        if (rise + .01 >= .5 * max(gap.x, gap.y)) return false;
+    }
+    return true;
+}
+
+vec3 lumiaTraceLight(vec3 origin, vec3 direction, int skipActors) {
     vec3 face, transmission;
     int actorHit;
 #ifdef LUMIA_SIMPLE_BLOCK_SHAPES
@@ -382,6 +406,11 @@ vec3 lumiaVisibleLight(vec3 origin, vec3 direction, int skipActors) {
     float blocker = lumiaTrace(origin, direction, 32.0, skipActors, true, face, actorHit, transmission, travel).a;
 #endif
     return blocker >= .75 ? vec3(0.0) : transmission;
+}
+
+vec3 lumiaVisibleLight(vec3 origin, vec3 ray, int skipActors) {
+    if (lumiaInSkyCone(ray) && lumiaClearSkyCone(origin, skipActors)) return vec3(1);
+    return lumiaTraceLight(origin, ray, skipActors);
 }
 
 float lumiaFloorShade(vec3 directSun, vec3 normal, vec3 sun) {
@@ -458,12 +487,16 @@ vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
     const vec2 disc[3] = vec2[3](vec2(.79,.19), vec2(-.56,.59), vec2(-.23,-.78));
     const float angularRadius = .055;
     if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -angularRadius) return vec3(0.0);
+    bool clearCone = lumiaClearSkyCone(origin, skipActors);
     vec3 light = vec3(0.0);
     for (int i = 0; i < 3; ++i) {
         vec3 ray = normalize(sun + angularRadius * (disc[i].x * vec3(sun.y, -sun.x, 0.0)
                 + disc[i].y * vec3(0.0, 0.0, 1.0)));
         float cosine = max(dot(normal, ray), 0.0);
-        if (cosine > 0.0 && ray.y > 0.0) light += cosine * lumiaVisibleLight(origin, ray, skipActors);
+        if (cosine > 0.0 && ray.y > 0.0) {
+            vec3 visible = clearCone && lumiaInSkyCone(ray) ? vec3(1) : lumiaTraceLight(origin, ray, skipActors);
+            light += cosine * visible;
+        }
     }
     return light * (LumiaSky.a / 3.0);
 }
@@ -473,12 +506,14 @@ vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
     // unobstructed surface keeps the existing sky intensity at its orientation.
     const vec3 skyRays[5] = vec3[5](vec3(0,1,0), vec3(.739104,.6,.306147), vec3(-.739104,.6,-.306147),
             vec3(-.306147,.6,.739104), vec3(.306147,.6,-.739104));
+    bool clearCone = lumiaClearSkyCone(origin, skipActors);
     vec3 access = vec3(0.0);
     float total = 0.0;
     for (int i = 0; i < 5; ++i) {
         float weight = max(dot(normal, skyRays[i]), 0.0);
         if (weight > 0.0) {
-            access += weight * lumiaVisibleLight(origin, skyRays[i], skipActors);
+            vec3 visible = clearCone ? vec3(1) : lumiaTraceLight(origin, skyRays[i], skipActors);
+            access += weight * visible;
             total += weight;
         }
     }
