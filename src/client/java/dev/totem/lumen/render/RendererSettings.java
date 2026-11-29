@@ -194,6 +194,7 @@ public final class RendererSettings {
     private static boolean reflectionsEnabled = true;
     private static boolean waterReflections = true;
     private static boolean detailedBlockShapes = true;
+    private static volatile int lumiaSunUpdateHz; // Zero samples the sun every rendered frame.
     private static boolean entityRayTracingEnabled = true;
     private static LocalLightQuality localLightQuality = LocalLightQuality.FULL;
     private static int reflectionBounces = 1;
@@ -235,6 +236,11 @@ public final class RendererSettings {
             boolean legacyEnabled = legacyBounces > 0;
             reflectionsEnabled = parseBoolean(properties, "reflectionsEnabled", legacyEnabled);
             waterReflections = parseBoolean(properties, "waterReflections", waterReflections);
+            lumiaSunUpdateHz = switch (parseInt(properties, "lumiaSunUpdateHz", 0)) {
+                case 60 -> 60;
+                case 30 -> 30;
+                default -> 0;
+            };
             detailedBlockShapes = parseBoolean(properties, "detailedBlockShapes", true);
             entityRayTracingEnabled = parseBoolean(
                     properties,
@@ -390,6 +396,20 @@ public final class RendererSettings {
 
     public static synchronized boolean waterReflections() {
         return waterReflections;
+    }
+
+    public static int lumiaSunUpdateHz() {
+        return lumiaSunUpdateHz;
+    }
+
+    public static synchronized void cycleLumiaSunUpdateHz() {
+        lumiaSunUpdateHz = switch (lumiaSunUpdateHz) {
+            case 0 -> 60;
+            case 60 -> 30;
+            default -> 0;
+        };
+        // Sampling cadence takes effect on the next frame without rebuilding the scene.
+        save();
     }
 
     public static synchronized boolean detailedBlockShapes() {
@@ -645,6 +665,7 @@ public final class RendererSettings {
         properties.setProperty("internalResolution", internalResolution.name());
         properties.setProperty("reflectionsEnabled", Boolean.toString(reflectionsEnabled));
         properties.setProperty("waterReflections", Boolean.toString(waterReflections));
+        properties.setProperty("lumiaSunUpdateHz", Integer.toString(lumiaSunUpdateHz));
         properties.setProperty("detailedBlockShapes", Boolean.toString(detailedBlockShapes));
         properties.setProperty("entityRayTracingEnabled", Boolean.toString(entityRayTracingEnabled));
         properties.setProperty("localLightQuality", localLightQuality.name());

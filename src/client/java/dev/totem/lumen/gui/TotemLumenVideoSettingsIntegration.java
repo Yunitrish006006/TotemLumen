@@ -92,6 +92,13 @@ public final class TotemLumenVideoSettingsIntegration {
                             Component.translatable(RendererSettings.detailedBlockShapes()
                                     ? "screen.totem-lumen.lumia.block_shapes.model" : "screen.totem-lumen.lumia.block_shapes.cell")),
                     RendererSettings::toggleDetailedBlockShapes));
+            list.addBig(settingButton(() -> {
+                int hz = RendererSettings.lumiaSunUpdateHz();
+                Component rate = hz == 0
+                        ? Component.translatable("screen.totem-lumen.lumia.sun_update_rate.every_frame")
+                        : Component.translatable("screen.totem-lumen.lumia.sun_update_rate.hz", hz);
+                return Component.translatable("screen.totem-lumen.lumia.sun_update_rate", rate);
+            }, RendererSettings::cycleLumiaSunUpdateHz));
             return;
         }
 

@@ -44,8 +44,8 @@ final class LumiaProbeCache {
     static RenderPipeline pipelineFor(boolean simple) { return simple ? SIMPLE : DETAILED; }
     GpuTextureView view() { return view; }
 
-    void prepare(RasterLightingVolume volume, Vector3f offset, Matrix4f rotation, Matrix4f directions,
-                 Vector4f sky, Vector4f sun, boolean simpleShapes, boolean sceneChanged) {
+    boolean preparePlanes(RasterLightingVolume volume, Vector3f offset, Matrix4f rotation, Matrix4f directions,
+                          boolean simpleShapes, boolean sceneChanged) {
         // The negative third row of the view matrix is camera forward in world space.
         boolean moved = planes.update(volume, offset.x, offset.y, offset.z,
                 -rotation.m02(), -rotation.m12(), -rotation.m22());
@@ -54,12 +54,16 @@ final class LumiaProbeCache {
             directions.set(2, i, planes.baseX[i]);
             directions.set(3, i, planes.baseZ[i]);
         }
-        dirty |= moved || sceneChanged || previousVolume != volume || simple != simpleShapes
-                || !previousSky.equals(sky) || !previousSun.equals(sun.x, sun.y, sun.z);
+        dirty |= moved || sceneChanged || previousVolume != volume || simple != simpleShapes;
         previousVolume = volume;
+        simple = simpleShapes;
+        return dirty;
+    }
+
+    void updateLighting(Vector4f sky, Vector4f sun) {
+        dirty |= !previousSky.equals(sky) || !previousSun.equals(sun.x, sun.y, sun.z);
         previousSky.set(sky);
         previousSun.set(sun.x, sun.y, sun.z);
-        simple = simpleShapes;
     }
 
     void draw(GpuDevice gpu) {
