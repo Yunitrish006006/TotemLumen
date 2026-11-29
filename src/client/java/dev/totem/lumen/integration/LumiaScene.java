@@ -38,10 +38,12 @@ public final class LumiaScene {
     private static final int METADATA_WIDTH = GLASS_START + LumiaGlassMaterials.TABLE_TEXELS;
     private static long glassRevision = -1;
     private static final LumiaVoxelAtlas atlas = new LumiaVoxelAtlas();
+    private static final LumiaEmptyCubes emptyCubes = new LumiaEmptyCubes();
+    private static final LumiaSkyClearance skyClearance = new LumiaSkyClearance();
     private static GpuDevice device;
     private static GpuTexture voxels, lights;
     private static GpuTextureView voxelView, lightView;
-    private static NativeImage tile, lightPixels;
+    private static NativeImage tile, lightPixels, skyPixels;
     private static GpuBufferSlice environment, actors;
     private static RasterLightingVolume lastVolume;
     private static List<RasterDirectLights.Light> lastLights;
@@ -79,48 +81,10 @@ public final class LumiaScene {
                 }
                 allocate(gpu);
             }
-            var encoder = gpu.createCommandEncoder();
-            boolean mappingChanged = atlas.update(volume, (slot, section) -> {
-                for (int i = 0; i < 4096; i++) tile.setPixelABGR(i & 15, i >>> 4, section.voxel(i));
-                int x = RasterLightingVolume.tileX(slot), y = RasterLightingVolume.tileY(slot);
-                encoder.writeToTexture(voxels, tile, 0, 0, x, y);
-                // Ordinary cells never sample the companion plane, including after tile reuse.
-                if (section.hasShapes()) {
-                    for (int i = 0; i < 4096; i++) tile.setPixelABGR(i & 15, i >>> 4, section.shapeTexel(i));
-                    encoder.writeToTexture(voxels, tile, 0, 0, x + RasterLightingVolume.ATLAS_WIDTH, y);
-                }
-            });
-            boolean metadataChanged = mappingChanged || lastVolume == null;
-            if (metadataChanged) {
-                for (int slot = 0; slot < RasterLightingVolume.SLOTS; slot++) {
-                    lightPixels.setPixelABGR(MAPPING_START + slot, 0, 0xff000000 | atlas.entry(slot));
-                }
-            }
-            BlockMaterialRuleRegistry.ensureLoaded(client.getResourceManager());
-            long revision = BlockMaterialRuleRegistry.revision();
-            if (glassRevision != revision) {
-                LumiaGlassMaterials.writePalette(lightPixels, GLASS_START);
-                glassRevision = revision;
-                metadataChanged = true;
-            }
             Vector3f offset = new Vector3f((float)(camera.pos.x - volume.x), (float)(camera.pos.y - volume.y),
                     (float)(camera.pos.z - volume.z));
-            int x = (int)Math.floor(offset.x), y = (int)Math.floor(offset.y), z = (int)Math.floor(offset.z);
-            if (lastVolume != volume || lastX != x || lastY != y || lastZ != z) {
-                var selected = RasterDirectLights.select(volume, x + .5, y + .5, z + .5);
-                if (!selected.equals(lastLights)) {
-                    for (int i = 0; i < RasterDirectLights.MAX_LIGHTS; i++) {
-                        lightPixels.setPixelABGR(i * 2, 0, i < selected.size() ? selected.get(i).positionTexel() : 0);
-                        lightPixels.setPixelABGR(i * 2 + 1, 0, i < selected.size() ? selected.get(i).abgr() : 0);
-                    }
-                    metadataChanged = true;
-                }
-                lastLights = selected;
-                lastVolume = volume;
-                lastX = x; lastY = y; lastZ = z;
-            }
-            if (metadataChanged) encoder.writeToTexture(lights, lightPixels, 0, 0, 0, 0);
-            encoder.submit();
+            BlockMaterialRuleRegistry.ensureLoaded(client.getResourceManager());
+            updateTextures(volume, offset, BlockMaterialRuleRegistry.revision());
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
             var skyState = frame.skyRenderState;
@@ -156,6 +120,62 @@ public final class LumiaScene {
             failed = true;
             TotemLumenClient.LOGGER.error("Lumia scene preparation failed", ex);
         }
+    }
+
+    private static void updateTextures(RasterLightingVolume volume, Vector3f offset, long revision) {
+        int x = (int)Math.floor(offset.x), y = (int)Math.floor(offset.y), z = (int)Math.floor(offset.z);
+        boolean lightsMoved = lastVolume != volume || lastX != x || lastY != y || lastZ != z;
+        if (!lightsMoved && atlas.isComplete(volume) && glassRevision == revision) return;
+
+        var encoder = device.createCommandEncoder();
+        boolean mappingChanged = atlas.update(volume, (slot, section) -> {
+            emptyCubes.prepare(section);
+            for (int i = 0; i < 4096; i++) {
+                tile.setPixelABGR(i & 15, i >>> 4, emptyCubes.atlasTexel(i, section.voxel(i)));
+            }
+            int tileX = RasterLightingVolume.tileX(slot), tileY = RasterLightingVolume.tileY(slot);
+            encoder.writeToTexture(voxels, tile, 0, 0, tileX, tileY);
+            // Ordinary cells never sample the companion plane, including after tile reuse.
+            if (section.hasShapes()) {
+                for (int i = 0; i < 4096; i++) tile.setPixelABGR(i & 15, i >>> 4, section.shapeTexel(i));
+                encoder.writeToTexture(voxels, tile, 0, 0, tileX + RasterLightingVolume.ATLAS_WIDTH, tileY);
+            }
+        });
+        boolean metadataChanged = mappingChanged || lastVolume == null;
+        if (metadataChanged) {
+            for (int slot = 0; slot < RasterLightingVolume.SLOTS; slot++) {
+                lightPixels.setPixelABGR(MAPPING_START + slot, 0, 0xff000000 | atlas.entry(slot));
+            }
+        }
+        if (lastVolume != volume) {
+            skyClearance.update(volume);
+            for (int sz = 0; sz < RasterLightingVolume.SIDE; sz++) {
+                for (int sx = 0; sx < RasterLightingVolume.SIDE; sx++) {
+                    skyPixels.setPixelABGR(sx, sz, 0xff000000 | skyClearance.minimumY(sx, sz));
+                }
+            }
+            encoder.writeToTexture(lights, skyPixels, 0, 0, 0, 1);
+        }
+        if (glassRevision != revision) {
+            LumiaGlassMaterials.writePalette(lightPixels, GLASS_START);
+            glassRevision = revision;
+            metadataChanged = true;
+        }
+        if (lightsMoved) {
+            var selected = RasterDirectLights.select(volume, x + .5, y + .5, z + .5);
+            if (!selected.equals(lastLights)) {
+                for (int i = 0; i < RasterDirectLights.MAX_LIGHTS; i++) {
+                    lightPixels.setPixelABGR(i * 2, 0, i < selected.size() ? selected.get(i).positionTexel() : 0);
+                    lightPixels.setPixelABGR(i * 2 + 1, 0, i < selected.size() ? selected.get(i).abgr() : 0);
+                }
+                metadataChanged = true;
+            }
+            lastLights = selected;
+            lastVolume = volume;
+            lastX = x; lastY = y; lastZ = z;
+        }
+        if (metadataChanged) encoder.writeToTexture(lights, lightPixels, 0, 0, 0, 0);
+        encoder.submit();
     }
 
     /** Only the nearest four visible living entities contribute secondary-ray proxies (32 blocks). */
@@ -200,8 +220,9 @@ public final class LumiaScene {
         voxelView = gpu.createTextureView(voxels);
         tile = new NativeImage(16, 256, false);
         lights = gpu.createTexture("Lumia emitters and reflection colours", flags,
-                GpuFormat.RGBA8_UNORM, METADATA_WIDTH, 1, 1, 1);
+                GpuFormat.RGBA8_UNORM, METADATA_WIDTH, 1 + RasterLightingVolume.SIDE, 1, 1);
         lightView = gpu.createTextureView(lights);
+        skyPixels = new NativeImage(RasterLightingVolume.SIDE, RasterLightingVolume.SIDE, false);
         lightPixels = new NativeImage(METADATA_WIDTH, 1, false);
         for (int i = 0; i < 64; i++) {
             var color = MapColor.byId(i);
@@ -219,9 +240,10 @@ public final class LumiaScene {
         if (lights != null) lights.close();
         if (tile != null) tile.close();
         if (lightPixels != null) lightPixels.close();
+        if (skyPixels != null) skyPixels.close();
         voxelView = lightView = null;
         voxels = lights = null;
-        tile = lightPixels = null;
+        tile = lightPixels = skyPixels = null;
         device = null;
         lastVolume = null;
         lastLights = null;
