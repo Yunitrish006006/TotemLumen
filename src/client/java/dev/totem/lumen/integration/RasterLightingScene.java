@@ -16,6 +16,14 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Bounded rolling window, urgent edits plus fair refresh. No world reads during GPU recording. */
 public final class RasterLightingScene {
+    // Section copies its inputs. The extractor only mutates this buffer on the client thread.
+    private static final int[] sectionPixels = new int[4096];
+    private static final RasterLightingVolume.Section UNKNOWN = new RasterLightingVolume.Section(sectionPixels);
+    private static final RasterLightingVolume.Section AIR;
+    static {
+        Arrays.fill(sectionPixels, RasterLightingVolume.AIR);
+        AIR = new RasterLightingVolume.Section(sectionPixels);
+    }
     private static ClientLevel level;
     private static RasterLightingWindow window;
     private static long epoch, extracted;
@@ -74,48 +82,7 @@ public final class RasterLightingScene {
         long started = System.nanoTime();
         for (int n = 0; n < RasterLightingWindow.SECTIONS_PER_TICK; n++) {
             int slot = window.next();
-            int[] pixels = new int[4096];
-            short[] shapes = null;
-            var chunk = level.getChunkSource().getChunk(window.sectionX(slot), window.sectionZ(slot), ChunkStatus.FULL, false);
-            if (chunk != null) {
-                int sectionIndex = chunk.getSectionIndexFromSectionY(window.sectionY(slot));
-                if (sectionIndex < 0 || sectionIndex >= chunk.getSections().length) {
-                    Arrays.fill(pixels, RasterLightingVolume.AIR);
-                } else {
-                    var section = chunk.getSections()[sectionIndex];
-                    boolean lumia = RendererSettings.lumiaEnabled();
-                    var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-                    HashMap<BlockState, Long> resolved = new HashMap<>();
-                    for (int ly = 0; ly < 16; ly++) for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
-                        BlockState state = section.getBlockState(lx, ly, lz);
-                        long cell = resolved.computeIfAbsent(state, RasterLightingScene::pack);
-                        int packed = (int) cell;
-                        int shape = (int) (cell >>> 32);
-                        int index = RasterLightingVolume.index(lx, ly, lz);
-                        int tag = packed >>> 24;
-                        if (lumia && (tag == 255 || tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE || shape != 0)) {
-                            pos.set(window.sectionX(slot) * 16 + lx, window.sectionY(slot) * 16 + ly, window.sectionZ(slot) * 16 + lz);
-                            int mapColor = state.getMapColor(level, pos).id;
-                            if (shape != 0) {
-                                if (shapes == null) shapes = new short[4096];
-                                shapes[index] = (short) ((mapColor << 8) | shape);
-                            } else {
-                                int base = tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE ? tag : 192;
-                                packed = (packed & 0xffffff) | ((base + mapColor) << 24);
-                            }
-                        }
-                        pixels[index] = packed;
-                    }
-                }
-            }
-            RasterLightingVolume.Section old = window.section(slot);
-            boolean changed = old == null || !old.matches(pixels, shapes);
-            if (changed) {
-                boolean collectEmitters = RendererSettings.lumiaEnabled() || RasterMaterialCapture.lightingPreviewRequested();
-                window.put(slot, new RasterLightingVolume.Section(pixels, collectEmitters, shapes));
-            } else {
-                window.put(slot, old);
-            }
+            window.put(slot, captureSection(slot));
             extracted++;
             if (System.nanoTime() - started >= 2_000_000L) break;
         }
@@ -124,6 +91,44 @@ public final class RasterLightingScene {
             TotemLumenClient.LOGGER.info("Local lighting extraction: sectionsPerTick=2, total={}, cpuMs={}",
                     extracted, (System.nanoTime() - started) / 1_000_000.0);
         }
+    }
+
+    private static RasterLightingVolume.Section captureSection(int slot) {
+        var chunk = level.getChunkSource().getChunk(window.sectionX(slot), window.sectionZ(slot), ChunkStatus.FULL, false);
+        if (chunk == null) return UNKNOWN;
+        int sectionIndex = chunk.getSectionIndexFromSectionY(window.sectionY(slot));
+        if (sectionIndex < 0 || sectionIndex >= chunk.getSections().length) return AIR;
+        var section = chunk.getSections()[sectionIndex];
+        if (section.hasOnlyAir()) return AIR;
+        int[] pixels = sectionPixels;
+        short[] shapes = null;
+        boolean lumia = RendererSettings.lumiaEnabled();
+        var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        HashMap<BlockState, Long> resolved = new HashMap<>();
+        for (int ly = 0; ly < 16; ly++) for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
+            BlockState state = section.getBlockState(lx, ly, lz);
+            long cell = resolved.computeIfAbsent(state, RasterLightingScene::pack);
+            int packed = (int) cell;
+            int shape = (int) (cell >>> 32);
+            int index = RasterLightingVolume.index(lx, ly, lz);
+            int tag = packed >>> 24;
+            if (lumia && (tag == 255 || tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE || shape != 0)) {
+                pos.set(window.sectionX(slot) * 16 + lx, window.sectionY(slot) * 16 + ly, window.sectionZ(slot) * 16 + lz);
+                int mapColor = state.getMapColor(level, pos).id;
+                if (shape != 0) {
+                    if (shapes == null) shapes = new short[4096];
+                    shapes[index] = (short) ((mapColor << 8) | shape);
+                } else {
+                    int base = tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE ? tag : 192;
+                    packed = (packed & 0xffffff) | ((base + mapColor) << 24);
+                }
+            }
+            pixels[index] = packed;
+        }
+        var previous = window.section(slot);
+        if (previous != null && previous.matches(pixels, shapes)) return previous;
+        boolean collectEmitters = RendererSettings.lumiaEnabled() || RasterMaterialCapture.lightingPreviewRequested();
+        return new RasterLightingVolume.Section(pixels, collectEmitters, shapes);
     }
 
     /** Low word is the primary ABGR texel, high word is the optional shape code. */

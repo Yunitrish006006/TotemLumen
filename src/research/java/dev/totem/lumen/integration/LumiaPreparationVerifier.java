@@ -54,13 +54,32 @@ final class LumiaPreparationVerifier {
             var installed = new Result();
             requests.getLast().complete(() -> installed);
             tick();
+            require(ProfilePreparation.Status.PREPARING);
+            if (requests.size() != 3) throw new AssertionError("Expected the daylight producer");
+            var producer = new Result();
+            requests.getLast().complete(() -> producer);
+            tick();
+            require(ProfilePreparation.Status.PREPARING);
+            if (requests.size() != 4) throw new AssertionError("Missing masked native-light fallback");
+            requests.getLast().complete(Result::new);
+            tick();
+            int preparedCount = 4;
+            if (LumiaPipelines.supportsDepthPrepass(RenderPipelines.SOLID_TERRAIN)) {
+                require(ProfilePreparation.Status.PREPARING);
+                preparedCount++;
+                if (requests.size() != preparedCount) throw new AssertionError("Missing solid depth pipeline");
+                requests.getLast().complete(Result::new);
+                tick();
+            }
             require(ProfilePreparation.Status.READY);
+            if (cache.get(LumiaProbeCache.pipelineFor(false)) != producer)
+                throw new AssertionError("The daylight producer was not installed");
             var variant = LumiaPipelines.drawVariant(RenderPipelines.SOLID_TERRAIN, 0);
             if (cache.get(variant) != installed) throw new AssertionError("Native draws cannot reuse the finished compile");
             LumiaPreparation.invalidate();
             tick();
             require(ProfilePreparation.Status.READY);
-            if (requests.size() != 2) throw new AssertionError("An existing compiled pipeline was submitted again");
+            if (requests.size() != preparedCount) throw new AssertionError("An existing compiled pipeline was submitted again");
 
             var replacement = new TestCache();
             LumiaPreparation.replaceCache(replacement);
@@ -70,7 +89,7 @@ final class LumiaPreparationVerifier {
             tick();
             require(ProfilePreparation.Status.FAILED);
             tick();
-            if (requests.size() != 3) throw new AssertionError("Failed batch resubmitted every tick");
+            if (requests.size() != preparedCount + 1) throw new AssertionError("Failed batch resubmitted every tick");
 
             LumiaPreparation.invalidate();
             tick();

@@ -20,12 +20,14 @@ class LumiaSkyClearanceTest {
         }
         for (int i = 0; i < SLOTS; i++) if (voxels[i] != null) sections[i] = new Section(voxels[i]);
         sky.update(new RasterLightingVolume(-48, -32, 64, 1, sections));
+        assertEquals(96, sky.maximumY());
         verify(sky, occupied);
         int[] empty = new int[4096];
         java.util.Arrays.fill(empty, 0x80abcdef);
         sections[slot(5, 5, 5)] = new Section(empty);
         sky.update(new RasterLightingVolume(-48, -32, 64, 2, sections));
         occupied[5][3] = 128;
+        assertEquals(80, sky.maximumY());
         verify(sky, occupied);
         assertEquals(255, sky.minimumY(-1, 0));
         assertEquals(255, sky.minimumY(0, SIDE));

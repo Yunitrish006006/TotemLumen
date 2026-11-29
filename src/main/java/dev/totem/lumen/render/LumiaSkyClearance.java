@@ -12,6 +12,7 @@ public final class LumiaSkyClearance {
     private final WeakHashMap<RasterLightingVolume.Section, byte[]> tops = new WeakHashMap<>();
     private final int[] doubled = new int[SIDE * SIDE];
     private final byte[] clearance = new byte[SIDE * SIDE];
+    private int maximumY;
 
     public void update(RasterLightingVolume volume) {
         Arrays.fill(doubled, 0);
@@ -28,6 +29,7 @@ public final class LumiaSkyClearance {
         // In doubled height units, one step in any of the eight directions costs one.
         sweep(0, SIDE, 1);
         sweep(SIDE - 1, -1, -1);
+        int highest = 0;
         for (int z = 0; z < SIDE; z++) for (int x = 0; x < SIDE; x++) {
             // Adjacent cells share an edge or a corner. A ray can enter one immediately,
             // so measure distance from the closest neighbor, then round the height up.
@@ -37,8 +39,11 @@ public final class LumiaSkyClearance {
                     bound = Math.max(bound, doubled[nz * SIDE + nx]);
                 }
             }
-            clearance[z * SIDE + x] = (byte) ((bound + 1) / 2);
+            int height = (bound + 1) / 2;
+            clearance[z * SIDE + x] = (byte) height;
+            highest = Math.max(highest, height);
         }
+        maximumY = highest;
     }
 
     private static byte[] columnTops(RasterLightingVolume.Section section) {
@@ -67,6 +72,11 @@ public final class LumiaSkyClearance {
             }
             doubled[i] = Math.max(doubled[i], incoming - 1);
         }
+    }
+
+    /** Both the distance sweep and the neighbor maximum preserve the highest column top. */
+    public int maximumY() {
+        return maximumY;
     }
 
     public int minimumY(int x, int z) {

@@ -49,6 +49,12 @@ public final class LumiaPipelineVerifier {
         Set<String> lowDefines = Set.of("LUMIA_LOW_DAYLIGHT", "LUMIA_NO_LOCAL_LIGHTS", "LUMIA_NO_REFLECTIONS");
         int compiled = 0;
         try (var assets = new Assets(); var builder = new PipelineBuilder(frontendOnlyDevice())) {
+            for (var pipeline : java.util.List.of(LumiaProbeCache.pipelineFor(false), LumiaProbeCache.pipelineFor(true))) {
+                var pending = builder.compilePipeline(pipeline, assets, Runnable::run).join();
+                if (pending == CompiledRenderPipeline.Pending.NULL)
+                    throw new AssertionError("Unable to link " + pipeline.getLocation());
+                pending.finishCompile();
+            }
             var rasterVariants = RasterLightingRenderer.preparationVariants();
             if (rasterVariants.size() <= 2) throw new AssertionError("Missing Raster material variants");
             for (var pipeline : rasterVariants) {
@@ -64,7 +70,11 @@ public final class LumiaPipelineVerifier {
                 var reduced = LumiaPipelines.drawVariant(nativePipeline, low);
                 var simpleShapes = LumiaPipelines.drawVariant(nativePipeline, simple);
                 var fallback = LumiaPipelines.nativeGlassFallback(nativePipeline);
-                if (standard != nativePipeline) {
+                if (nativePipeline == RenderPipelines.WIREFRAME || nativePipeline == RenderPipelines.WIREFRAME_MULTIDRAW) {
+                    if (standard != fallback || reduced != fallback ||
+                            standard.getPolygonMode() != com.mojang.renderpearl.api.pipeline.PolygonMode.WIREFRAME)
+                        throw new AssertionError("Missing masked wireframe " + nativePipeline.getLocation());
+                } else if (standard != nativePipeline) {
                     String shapeDefine = "LUMIA_SIMPLE_BLOCK_SHAPES";
                     if (simpleShapes.getLocation().equals(standard.getLocation())
                             || !simpleShapes.getShaderDefines().flags().contains(shapeDefine)
@@ -84,6 +94,12 @@ public final class LumiaPipelineVerifier {
                 }
                 if (!java.util.Collections.disjoint(fallback.getShaderDefines().flags(), lowDefines))
                     throw new AssertionError("Quality flags leaked into native fallback " + fallback.getLocation());
+                if (LumiaPipelines.supportsDepthPrepass(nativePipeline)) {
+                    var depth = LumiaPipelines.depthPrepass(nativePipeline);
+                    if (depth.getColorTargetStates().stream().anyMatch(target -> target.writeMask() != 0))
+                        throw new AssertionError("Depth pass wrote colour");
+                    variants.add(depth);
+                }
                 variants.add(standard);
                 variants.add(reduced);
                 variants.add(simpleShapes);
@@ -112,7 +128,7 @@ public final class LumiaPipelineVerifier {
     // GPU allocation starts after the frontend has verified vertex formats, stage interfaces,
     // descriptors and fragment outputs. A null backend result lets finishCompile free all modules.
     private static GpuDeviceBackend frontendOnlyDevice() throws ReflectiveOperationException {
-        var features = new DeviceFeatures(false, true, false, false, false, false, false, false);
+        var features = new DeviceFeatures(true, true, false, false, false, false, false, false);
         var device = new DeviceInfo("Lumia verification", "", "", true, "Vulkan", 1, null,
                 features, Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.CPU);
         // GlslCompiler reads device workarounds from RenderSystem. The production initRenderer

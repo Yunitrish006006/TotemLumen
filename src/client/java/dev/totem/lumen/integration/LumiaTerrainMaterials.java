@@ -25,8 +25,15 @@ public final class LumiaTerrainMaterials {
             quad.chunkLayer(ChunkSectionLayer.TRANSLUCENT);
         } else {
             tag = metalTags.computeIfAbsent(state.getBlock(), LumiaTerrainMaterials::metalTag);
-            if (tag == 0) return;
         }
+        // Use one unused material bit to certify a true axis-aligned sixteenth-block plane.
+        // Perspective interpolation alone cannot prove that the original model was planar.
+        int axis = quad.faceNormal().maxComponent();
+        float plane = quad.posByIndex(0, axis);
+        if (plane * 16f == Math.round(plane * 16f)
+                && plane == quad.posByIndex(1, axis) && plane == quad.posByIndex(2, axis)
+                && plane == quad.posByIndex(3, axis)) tag |= 1 << 15;
+        if (tag == 0) return;
         for (int vertex = 0; vertex < 4; vertex++) {
             quad.lightmap(vertex, quad.lightmap(vertex) | tag);
         }

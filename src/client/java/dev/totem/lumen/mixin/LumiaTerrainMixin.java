@@ -1,7 +1,11 @@
 package dev.totem.lumen.mixin;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.integration.LumiaGlassBackground;
 import dev.totem.lumen.integration.LumiaPipelines;
 import dev.totem.lumen.integration.LumiaScene;
@@ -9,25 +13,31 @@ import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(ChunkSectionsToRender.class)
 abstract class LumiaTerrainMixin {
+    @Shadow
+    protected abstract void render(ChunkSectionLayer layer, RenderPass pass,
+            GpuBuffer indices, IndexType indexType,
+            RenderPipeline separate, RenderPipeline multi);
+
     @ModifyArgs(method = "renderLayers", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;render(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/pipeline/IndexType;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"))
     private void totemLumen$shadeTerrain(Args args) {
-        if (!RendererSettings.lumiaEnabled()) return;
+        boolean active = RendererSettings.lumiaEnabled();
+        if (!active && !TotemLumenClient.hasLumiaTerrainMeshes()) return;
         ChunkSectionLayer layer = args.get(0);
-        boolean shadedReady = LumiaScene.ready()
+        boolean shadedReady = active && LumiaScene.ready()
                 && (!layer.translucent() || LumiaGlassBackground.ready());
-        if (!shadedReady && !layer.translucent()) return;
         RenderPipeline separate = args.get(4);
         RenderPipeline multi = args.get(5);
         if (separate == null) separate = layer.pipeline(false);
         if (multi == null) multi = layer.pipeline(true);
-        if (!shadedReady) {
+        if (!shadedReady || separate.getPolygonMode() == PolygonMode.WIREFRAME) {
             args.set(4, LumiaPipelines.nativeGlassFallback(separate));
             args.set(5, LumiaPipelines.nativeGlassFallback(multi));
             return;
@@ -37,7 +47,15 @@ abstract class LumiaTerrainMixin {
         args.set(4, shaded);
         args.set(5, LumiaPipelines.terrainVariant(multi, layer.translucent()));
         RenderPass pass = args.get(1);
+        // Populate opaque depth with the identical vertex transform. The original
+        // colour pass then shades only the nearest surfaces, in its original order.
+        if (layer == ChunkSectionLayer.SOLID && LumiaPipelines.supportsDepthPrepass(separate)
+                && LumiaPipelines.supportsDepthPrepass(multi)) {
+            render(layer, pass, args.get(2), args.get(3),
+                    LumiaPipelines.depthPrepass(separate), LumiaPipelines.depthPrepass(multi));
+        }
         LumiaScene.bind(pass);
+        if (shaded.getShaderDefines().flags().contains("LUMIA_PROBE_READ")) LumiaScene.bindProbes(pass);
         if (layer.translucent() && !shaded.getShaderDefines().flags().contains("OIT_ALPHA_ONLY")) {
             LumiaGlassBackground.bind(pass);
         }
