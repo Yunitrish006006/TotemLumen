@@ -44,5 +44,5 @@ void main() {
     vec3 low = axis * (abs(key) - axisOffset - 1.0) + n * .03 + u * horizontal.x + v * horizontal.y;
     vec3 probe = low + lumiaProbeBias;
     vec2 sampleSide = mod(base / spacing + vec2(index), 2.0) * 2.0 - 1.0;
-    fragColor = vec4(lumiaDaylightProbe(probe, n, LumiaDirections[0].xyz, 0, direct, sampleSide), clearPlacement(low, u, v, spacing) ? 1.0 : 0.0);
+    fragColor = vec4(lumiaDaylightProbe(probe, n, LumiaDirections[0].xyz, -1, direct, sampleSide), clearPlacement(low, u, v, spacing) ? 1.0 : 0.0);
 }

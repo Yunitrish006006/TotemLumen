@@ -4,6 +4,11 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import dev.totem.lumen.vulkan.P5StableLookupRenderer;
 import dev.totem.lumen.render.HybridTerrainPolicy;
+import dev.totem.lumen.integration.LumiaScene;
+import dev.totem.lumen.integration.LumiaEntityGeometry;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import dev.totem.lumen.integration.RasterLightingRenderer;
 import dev.totem.lumen.integration.RasterMaterialCapture;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -34,7 +39,6 @@ public abstract class LevelRendererTakeoverMixin {
             boolean shouldRenderWeather,
             CallbackInfo ci
     ) {
-        dev.totem.lumen.integration.LumiaScene.beginFrame(cameraState);
         RasterMaterialCapture.beginFrame();
         if (HybridTerrainPolicy.ENABLED || !P5StableLookupRenderer.readyForWorldTakeover()) {
             return;
@@ -42,6 +46,23 @@ public abstract class LevelRendererTakeoverMixin {
 
         P5StableLookupRenderer.presentToWorldTarget();
         ci.cancel();
+    }
+
+    @Inject(method = "submitEntities", at = @At("HEAD"))
+    private void totemLumen$selectShadowCasters(PoseStack pose, LevelRenderState level,
+            SubmitNodeCollector collector, CallbackInfo ci) {
+        LumiaEntityGeometry.select(level.entityRenderStates);
+    }
+
+    // Native feature preparation has emitted the posed vertices; world passes have not started yet.
+    @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;prepareFrame("
+                    + "Lnet/minecraft/client/renderer/SubmitNodeStorage;)"
+                    + "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;"))
+    private void totemLumen$prepareLumiaScene(GraphicsResourceAllocator allocator, boolean outline,
+            CameraRenderState camera, GpuBufferSlice fog, Vector4f fogColor, boolean sky, boolean weather,
+            CallbackInfo ci) {
+        LumiaScene.beginFrame(camera);
     }
 
     @Inject(method = "render", at = @At("RETURN"))

@@ -13,10 +13,6 @@ import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.render.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.entity.state.SheepRenderState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.MapColor;
 import org.joml.Matrix4f;
@@ -31,6 +27,7 @@ public final class LumiaScene {
             .withUniform("LumiaEnvironment", UniformType.UNIFORM_BUFFER)
             .withUniform("LumiaSolarDisc", UniformType.UNIFORM_BUFFER)
             .withUniform("LumiaMovingActors", UniformType.UNIFORM_BUFFER)
+            .withUniform("LumiaActorQuads", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("LumiaVoxels", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("LumiaLights", UniformType.COMBINED_IMAGE_SAMPLER).build();
     private static final int PALETTE_START = RasterDirectLights.TEXELS;
@@ -44,8 +41,7 @@ public final class LumiaScene {
     private static final LumiaSkyClearance skyClearance = new LumiaSkyClearance();
     private static final LumiaSunClock sunClock = new LumiaSunClock();
     private static final LumiaProbeCache probes = new LumiaProbeCache();
-    private static final Matrix4f previousCenters = new Matrix4f(), previousRadii = new Matrix4f();
-    private static boolean actorGeometryChanged;
+    private static final LumiaActorAtlas actorAtlas = new LumiaActorAtlas();
     private static GpuDevice device;
     private static GpuTexture voxels, lights;
     private static GpuTextureView voxelView, lightView;
@@ -71,6 +67,7 @@ public final class LumiaScene {
         var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         pass.setUniform("LumiaEnvironment", environment);
         pass.setUniform("LumiaMovingActors", actors);
+        pass.setUniform("LumiaActorQuads", actorAtlas.view(), sampler);
         pass.setUniform("LumiaSolarDisc", solarDisc);
         pass.setUniform("LumiaVoxels", voxelView, sampler);
         pass.setUniform("LumiaLights", lightView, sampler);
@@ -106,11 +103,11 @@ public final class LumiaScene {
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
             var skyState = frame.skyRenderState;
-            actors = actorBounds(RendererSettings.entityRayTracingEnabled() ? frame.entityRenderStates : List.of(), volume);
+            actors = actorAtlas.upload(gpu, LumiaEntityGeometry.selectedStates(), volume, skyClearance.maximumY());
             var directions = new Matrix4f().zero();
             boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
             boolean softLighting = client.options.ambientOcclusion().get();
-            boolean sceneChanged = changed || actorGeometryChanged || softLighting != lastSoftLighting;
+            boolean sceneChanged = changed || softLighting != lastSoftLighting;
             boolean refreshSun = useProbes ? probes.preparePlanes(volume, offset, camera.viewRotationMatrix, directions,
                     !RendererSettings.detailedBlockShapes(), sceneChanged) : sceneChanged;
             float sunAngle = sunClock.sample(skyState.sunAngle, RendererSettings.lumiaSunUpdateHz(),
@@ -229,45 +226,9 @@ public final class LumiaScene {
         encoder.submit();
     }
 
-    /** Only the nearest four visible living entities contribute secondary-ray proxies (32 blocks). */
-    private static GpuBufferSlice actorBounds(List<EntityRenderState> states, RasterLightingVolume volume) {
-        LivingEntityRenderState[] nearest = new LivingEntityRenderState[4];
-        int count = 0;
-        for (var state : states) {
-            if (!(state instanceof LivingEntityRenderState living) || state.isInvisible || living.isInvisibleToPlayer
-                    || living instanceof AvatarRenderState avatar && avatar.isSpectator
-                    || state.boundingBoxWidth <= .01f || state.boundingBoxHeight <= .01f
-                    || state.distanceToCameraSq > 32 * 32) continue;
-            int i = count;
-            while (i > 0 && nearest[i - 1].distanceToCameraSq > state.distanceToCameraSq) {
-                if (i < nearest.length) nearest[i] = nearest[i - 1];
-                i--;
-            }
-            if (i < nearest.length) {
-                nearest[i] = living;
-                if (count < nearest.length) count++;
-            }
-        }
-        var centers = new Matrix4f().zero();
-        var radii = new Matrix4f().zero();
-        for (int i = 0; i < count; i++) {
-            var e = nearest[i];
-            float width = e.boundingBoxWidth * .5f, height = e.boundingBoxHeight * .5f;
-            int tint = e.hasRedOverlay ? 0xce5252 : e.isFullyFrozen ? 0xb7d9e8
-                    : e instanceof SheepRenderState sheep && !sheep.isSheared ? sheep.getWoolColor() : 0x93887d;
-            centers.setColumn(i, new Vector4f((float) (e.x - volume.x), (float) (e.y - volume.y) + height,
-                    (float) (e.z - volume.z), tint & 0xffffff));
-            radii.setColumn(i, new Vector4f(1 / width, 1 / height, 1 / width, 0));
-        }
-        actorGeometryChanged = !previousCenters.equals(centers) || !previousRadii.equals(radii);
-        previousCenters.set(centers);
-        previousRadii.set(radii);
-        return RenderSystem.getDynamicUniforms().writeTransform(centers,
-                new Vector4f(count, skyClearance.maximumY(), 0, 0), new Vector3f(), radii);
-    }
-
     private static void allocate(GpuDevice gpu) {
         device = gpu;
+        actorAtlas.allocate(gpu);
         int flags = GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST;
         voxels = gpu.createTexture("Lumia occlusion and emission", flags,
                 GpuFormat.RGBA8_UNORM, 2 * RasterLightingVolume.ATLAS_WIDTH, RasterLightingVolume.ATLAS_HEIGHT, 1, 1);
@@ -288,6 +249,7 @@ public final class LumiaScene {
     public static void close() {
         LumiaGlassBackground.close();
         probes.close();
+        actorAtlas.close();
         sunClock.reset();
         glassRevision = -1;
         environment = actors = solarDisc = null;

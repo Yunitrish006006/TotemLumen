@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.totem.lumen.integration.EntityRgbLighting;
+import dev.totem.lumen.integration.LumiaEntityGeometry;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -22,15 +23,17 @@ public abstract class WorldEntityRgbMixin {
         var previous = EntityRgbLighting.current();
         var lighting = ((EntityRgbLighting.State) state).totemLumen$getLighting();
         if (lighting != null) lighting = lighting.forWorld(camera.pos);
-        if (lighting == previous) {
+        boolean capturing = LumiaEntityGeometry.beginActor(state, x, y, z);
+        if (lighting == previous && !capturing) {
             original.call(dispatcher, state, camera, x, y, z, poses, collector);
             return;
         }
-        EntityRgbLighting.select(lighting);
+        if (lighting != previous) EntityRgbLighting.select(lighting);
         try {
             original.call(dispatcher, state, camera, x, y, z, poses, collector);
         } finally {
-            EntityRgbLighting.select(previous);
+            if (lighting != previous) EntityRgbLighting.select(previous);
+            if (capturing) LumiaEntityGeometry.endActor();
         }
     }
 }

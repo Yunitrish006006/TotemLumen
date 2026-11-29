@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.WeatherEffectRenderer;
 import net.minecraft.client.renderer.blockentity.AbstractSignRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.feature.QuadParticleFeatureRenderer;
+import net.minecraft.client.renderer.feature.ShadowFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
@@ -39,7 +40,7 @@ final class LumiaMixinVerifier {
                 "/totem-lumen.client.mixins.json"), StandardCharsets.UTF_8)) {
             var mixins = JsonParser.parseReader(config).getAsJsonObject().getAsJsonArray("client");
             for (String name : new String[]{"LumiaTerrainMixin", "LumiaPipelineCacheLifecycleMixin", "LumiaPipelineCacheAccessor", "LumiaGlassBackgroundMixin", "LumiaWorldDrawMixin",
-                    "LumiaActorDrawMixin", "LumiaParticleDrawMixin", "LumiaCloudDrawMixin", "LumiaWeatherDrawMixin", "LumiaSignGlowMixin"}) {
+                    "LumiaActorDrawMixin", "LumiaShadowFeatureMixin", "LumiaParticleDrawMixin", "LumiaCloudDrawMixin", "LumiaWeatherDrawMixin", "LumiaSignGlowMixin"}) {
                 if (!mixins.contains(new com.google.gson.JsonPrimitive(name))) {
                     throw new AssertionError("Missing client mixin " + name);
                 }
@@ -60,6 +61,19 @@ final class LumiaMixinVerifier {
                 || PipelineCache.class.getDeclaredField("cache").getType() != java.util.Map.class)
             throw new AssertionError("Native pipeline cache accessor contract changed");
         GameRenderer.class.getDeclaredMethod("renderLevel");
+        method(ShadowFeatureRenderer.class, "buildGroup");
+        var submitFeatures = method(LevelRenderer.class, "submitFeatures");
+        int captured = call(submitFeatures, "net/minecraft/client/renderer/LevelRenderer", "submitEntities",
+                "(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/state/level/LevelRenderState;"
+                        + "Lnet/minecraft/client/renderer/SubmitNodeCollector;)V");
+        int cleared = call(submitFeatures, "java/util/List", "clear", "()V");
+        if (captured >= cleared) throw new AssertionError("Entity render states cleared before Lumia model capture");
+        var render = method(LevelRenderer.class, "render");
+        int submitted = call(render, "net/minecraft/client/renderer/LevelRenderer", "submitFeatures",
+                "(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V");
+        int prepared = call(render, "net/minecraft/client/renderer/feature/FeatureRenderDispatcher", "prepareFrame",
+                "(Lnet/minecraft/client/renderer/SubmitNodeStorage;)Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;");
+        if (submitted >= prepared) throw new AssertionError("Actor features prepared before entity submission");
         var actor = method(PreparedRenderType.class, "draw");
         var particle = method(QuadParticleFeatureRenderer.class, "drawLayers");
         String pipeline = "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;";
