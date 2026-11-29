@@ -76,14 +76,6 @@ public abstract class VideoSettingsRenderProfileMixin {
         );
     }
 
-    @Inject(method = "preferenceOptions", at = @At("RETURN"), cancellable = true)
-    private static void totemLumen$filterPreferenceOptions(
-            Options options,
-            CallbackInfoReturnable<OptionInstance<?>[]> cir
-    ) {
-        cir.setReturnValue(filterForSelectedProfile(options, cir.getReturnValue()));
-    }
-
     private static OptionInstance<?>[] filterForSelectedProfile(
             Options options,
             OptionInstance<?>[] original
@@ -98,8 +90,7 @@ public abstract class VideoSettingsRenderProfileMixin {
                     options.cloudStatus(),
                     options.entityShadows(),
                     options.cutoutLeaves(),
-                    options.prioritizeChunkUpdates(),
-                    options.chunkSectionFadeInTime());
+                    options.prioritizeChunkUpdates());
         };
         if (hidden.isEmpty()) return original;
         return Arrays.stream(original)
