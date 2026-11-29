@@ -485,16 +485,30 @@ vec3 lumiaAmbientSky(vec3 access, vec3 normal) {
 }
 
 #ifndef LUMIA_LOW_DAYLIGHT
+const vec2 disc[3] = vec2[3](vec2(.79,.19), vec2(-.56,.59), vec2(-.23,-.78));
+const float angularRadius = .055;
+vec3 lumiaSolarRay(vec3 sun, int i) {
+    return normalize(sun + angularRadius * (disc[i].x * vec3(sun.y, -sun.x, 0.0)
+                + disc[i].y * vec3(0.0, 0.0, 1.0)));
+}
+
+vec3 lumiaOpenSun(vec3 normal, vec3 sun) {
+    if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -angularRadius) return vec3(0);
+    float light = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        vec3 ray = lumiaSolarRay(sun, i);
+        if (ray.y > 0.0) light += max(dot(normal, ray), 0.0);
+    }
+    return vec3(light * (LumiaSky.a / 3.0));
+}
+
 vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
     // The sun follows the XY plane. Z and its perpendicular in the orbit plane span its disc.
-    const vec2 disc[3] = vec2[3](vec2(.79,.19), vec2(-.56,.59), vec2(-.23,-.78));
-    const float angularRadius = .055;
     if (LumiaSky.a <= 0.0 || dot(normal, sun) <= -angularRadius) return vec3(0.0);
     bool clearCone = lumiaClearSkyCone(origin, skipActors);
     vec3 light = vec3(0.0);
     for (int i = 0; i < 3; ++i) {
-        vec3 ray = normalize(sun + angularRadius * (disc[i].x * vec3(sun.y, -sun.x, 0.0)
-                + disc[i].y * vec3(0.0, 0.0, 1.0)));
+        vec3 ray = lumiaSolarRay(sun, i);
         float cosine = max(dot(normal, ray), 0.0);
         if (cosine > 0.0 && ray.y > 0.0) {
             vec3 visible = clearCone && lumiaInSkyCone(ray) ? vec3(1) : lumiaTraceLight(origin, ray, skipActors);
@@ -504,11 +518,19 @@ vec3 lumiaSunlight(vec3 origin, vec3 normal, vec3 sun, int skipActors) {
     return light * (LumiaSky.a / 3.0);
 }
 
+const vec3 skyRays[5] = vec3[5](vec3(0,1,0), vec3(.739104,.6,.306147), vec3(-.739104,.6,-.306147),
+            vec3(-.306147,.6,.739104), vec3(.306147,.6,-.739104));
+
+vec3 lumiaOpenSky(vec3 normal) {
+    float total = 0.0;
+    for (int i = 0; i < 5; ++i) total += max(dot(normal, skyRays[i]), 0.0);
+    return vec3(total / max(total, .0001));
+}
+
 vec3 lumiaSkyAccess(vec3 origin, vec3 normal, int skipActors) {
     // Sample both the zenith and side openings. Normalize the cosine weights so an
     // unobstructed surface keeps the existing sky intensity at its orientation.
-    const vec3 skyRays[5] = vec3[5](vec3(0,1,0), vec3(.739104,.6,.306147), vec3(-.739104,.6,-.306147),
-            vec3(-.306147,.6,.739104), vec3(.306147,.6,-.739104));
+
     bool clearCone = lumiaClearSkyCone(origin, skipActors);
     vec3 access = vec3(0.0);
     float total = 0.0;
@@ -551,6 +573,38 @@ int lumiaProbePlane(vec3 origin, vec3 n, vec3 axis, vec3 u, vec3 v, int skipActo
         if (all(greaterThanEqual(local, vec2(0))) && all(lessThanEqual(local, vec2(32)))) return j;
     }
     return -1;
+}
+
+// The two original interpolation grids share a plane descriptor. Handle their
+// fully certified cells together before entering either clipping/trace loop.
+vec3 lumiaReadGrid(ivec2 texel, vec2 fraction, vec3 first) {
+    vec2 w = fraction * fraction * (3.0 - 2.0 * fraction);
+    vec2 iw = 1.0 - w;
+    vec3 sum = iw.x * iw.y * first;
+    sum += w.x * iw.y * texelFetch(LumiaProbes, texel + ivec2(1,0), 0).rgb;
+    sum += iw.x * w.y * texelFetch(LumiaProbes, texel + ivec2(0,1), 0).rgb;
+    sum += w.x * w.y * texelFetch(LumiaProbes, texel + ivec2(1,1), 0).rgb;
+    return sum;
+}
+
+bool lumiaCachedDaylight(vec3 origin, vec3 n, int skipActors, out vec3 directSun, out vec3 ambient) {
+    vec3 an = abs(n);
+    vec3 axis = an.y >= max(an.x,an.z) ? vec3(0,1,0) : (an.x >= an.z ? vec3(1,0,0) : vec3(0,0,1));
+    vec3 u = axis.x > .5 ? vec3(0,1,0) : vec3(1,0,0);
+    vec3 v = abs(cross(axis,u));
+    int layer = lumiaProbePlane(origin, n, axis, u, v, skipActors);
+    if (layer < 0) return false;
+    vec2 uv = vec2(dot(origin,u),dot(origin,v));
+    vec2 base = vec2(LumiaDirections[2][layer], LumiaDirections[3][layer]);
+    vec2 local = uv - base;
+    if (any(greaterThanEqual(local, vec2(32)))) return false;
+    ivec2 d = ivec2(floor(uv * 4.0) - base * 4.0) + ivec2(0,130 * layer);
+    ivec2 a = ivec2(floor(uv * .25) - base * .25) + ivec2(130,130 * layer);
+    vec4 direct0 = texelFetch(LumiaProbes, d, 0), ambient0 = texelFetch(LumiaProbes, a, 0);
+    if (min(direct0.a, ambient0.a) < .5) return false;
+    directSun = lumiaReadGrid(d, fract(uv * 4.0), direct0.rgb);
+    ambient = lumiaReadGrid(a, fract(uv * .25), ambient0.rgb);
+    return true;
 }
 #endif
 
@@ -683,11 +737,16 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
         openFloor = origin.y > high + .002;
     }
     if ((outside && LumiaActorCount.x == 0.0) || openFloor) {
-        directSun = lumiaSunlight(origin, n, sun, skipActors);
-        ambient = lumiaAmbientSky(lumiaSkyAccess(origin, n, skipActors), n);
+        directSun = lumiaOpenSun(n, sun);
+        ambient = lumiaAmbientSky(lumiaOpenSky(n), n);
+#if defined(LUMIA_PROBE_READ) && !defined(LUMIA_PROBE_WRITE)
+    } else if (lumiaCachedDaylight(origin, n, skipActors, directSun, ambient)) {
+        ambient += lumiaFloorBounce(origin, n, sun, skipActors, directSun);
+#endif
     } else {
         ivec3 originCell = ivec3(floor(origin));
         int originTag = int(round(255.0 * lumiaVoxel(originCell, lumiaTile(originCell >> 4)).a));
+        directSun = vec3(0);
         if (LumiaSky.a > 0.0 && dot(n, sun) > -.055)
             directSun = lumiaFilteredDaylight(origin, n, sun, skipActors, true, originTag);
         ambient = lumiaFilteredDaylight(origin, n, sun, skipActors, false, originTag);

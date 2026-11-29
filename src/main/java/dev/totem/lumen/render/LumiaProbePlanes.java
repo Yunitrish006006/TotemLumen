@@ -9,8 +9,9 @@ public final class LumiaProbePlanes {
     private static final int WIDTH = 32;
     private static final int HEIGHTS = SIDE * 16 + 1;
 
-    /** Zero disables a slot. The sign encodes its normal and the magnitude is the geometric Y plus one. */
+    /** Zero disables a slot. Other keys encode the signed normal, coordinate + 1, and axis offset (Y=0, X=128, Z=256). */
     public final float[] planes = new float[SLOTS];
+    // The atlas axes follow the receiver: X/Z for floors, Y/Z or X/Y for walls.
     public final int[] baseX = new int[SLOTS];
     public final int[] baseZ = new int[SLOTS];
 

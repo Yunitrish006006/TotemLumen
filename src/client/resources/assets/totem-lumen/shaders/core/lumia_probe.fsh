@@ -8,7 +8,9 @@ layout(location = 0) out vec4 fragColor;
 // All placement segments lie in this axis-aligned surface-grid square. Certify its
 // entire footprint once, including the positive boundary cell visited by a seam ray.
 bool clearPlacement(vec3 low, vec3 u, vec3 v, float spacing) {
-    ivec3 first = ivec3(floor(low));
+    // An endpoint on an integer seam can round one tiny DDA step past the minimum
+    // in the negative direction. Include that neighbor before certifying the square.
+    ivec3 first = ivec3(floor(low - (u + v) * .0001));
     ivec3 span = ivec3(floor(low + (u + v) * spacing)) - first;
     ivec2 size = ivec2(dot(vec3(span), u), dot(vec3(span), v));
     for (int j = 0; j <= size.y; ++j) {
