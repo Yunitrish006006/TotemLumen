@@ -109,7 +109,7 @@ public final class LumiaScene {
             actors = actorBounds(RendererSettings.entityRayTracingEnabled() ? frame.entityRenderStates : List.of(), volume);
             var directions = new Matrix4f().zero();
             boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
-            boolean softLighting = RendererSettings.lumiaSoftLighting();
+            boolean softLighting = client.options.ambientOcclusion().get();
             boolean sceneChanged = changed || actorGeometryChanged || softLighting != lastSoftLighting;
             boolean refreshSun = useProbes ? probes.preparePlanes(volume, offset, camera.viewRotationMatrix, directions,
                     !RendererSettings.detailedBlockShapes(), sceneChanged) : sceneChanged;

@@ -92,9 +92,6 @@ public final class TotemLumenVideoSettingsIntegration {
                             Component.translatable(RendererSettings.detailedBlockShapes()
                                     ? "screen.totem-lumen.lumia.block_shapes.model" : "screen.totem-lumen.lumia.block_shapes.cell")),
                     RendererSettings::toggleDetailedBlockShapes));
-            list.addBig(settingButton(() -> Component.translatable("screen.totem-lumen.lumia.soft_lighting",
-                    Component.translatable(RendererSettings.lumiaSoftLighting() ? "options.on" : "options.off")),
-                    RendererSettings::toggleLumiaSoftLighting));
             list.addBig(settingButton(() -> {
                 int hz = RendererSettings.lumiaSunUpdateHz();
                 Component rate = hz == 0
