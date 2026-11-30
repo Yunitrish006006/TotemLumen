@@ -49,6 +49,7 @@ void main() {
     if (dot(normal, surfacePosition) > 0.0) normal = -normal;
 #ifdef LUMIA_PROBE_READ
     lumiaMeshPlane = (terrainMaterial & 128) != 0;
+    lumiaWaterReceiver = (terrainMaterial & 256) != 0;
 #endif
     bool glassFace = false;
     #ifdef LUMIA_TRANSLUCENT

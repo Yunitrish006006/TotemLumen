@@ -23,11 +23,19 @@ public final class LumiaProbePlanes {
     private final int[] columnSurfaces = new int[(SIDE / 2) * (SIDE / 2)];
     private final LumiaWallPlane wall = new LumiaWallPlane();
     private RasterLightingVolume previous;
+    private float lastWaterKey;
+    private int lastWaterQuads;
     private int lastX, lastZ, lastEye, lastPitch, lastYaw, lastCameraX, lastCameraZ;
 
     /** Returns true only when the published descriptors change. Callers can upload the arrays directly. */
     public boolean update(RasterLightingVolume volume, double localX, double localY, double localZ,
                           double lookX, double lookY, double lookZ) {
+        return update(volume, localX, localY, localZ, lookX, lookY, lookZ, 0f, 0);
+    }
+
+    /** waterKey is zero or the signed plane key of an actual horizontal water face. */
+    public boolean update(RasterLightingVolume volume, double localX, double localY, double localZ,
+                          double lookX, double lookY, double lookZ, float waterKey, int waterQuads) {
         if (volume == null || !Double.isFinite(localX + localY + localZ + lookX + lookY + lookZ)
                 || localX < -WIDTH || localX > SIDE + WIDTH || localZ < -WIDTH || localZ > SIDE + WIDTH) {
             previous = null;
@@ -43,9 +51,16 @@ public final class LumiaProbePlanes {
         int pitch = (int) Math.round(Math.clamp(lookY, -1, 1) * 4);
         int yaw = (int)Math.round(Math.atan2(lookX, lookZ) * 8);
         int cameraX = (int)Math.floor(localX / 2), cameraZ = (int)Math.floor(localZ / 2);
-        if (lastYaw == yaw && lastCameraX == cameraX && lastCameraZ == cameraZ && previous == volume && x == lastX && z == lastZ && eye == lastEye && pitch == lastPitch) return false;
+        if (!Float.isFinite(waterKey) || Math.abs(waterKey) < 1 || Math.abs(waterKey) > SIDE + 1) waterKey = 0;
+        if (previous == volume && x == lastX && z == lastZ && eye == lastEye && pitch == lastPitch
+                && lastYaw == yaw && lastCameraX == cameraX && lastCameraZ == cameraZ && waterKey == lastWaterKey
+                && waterQuads == lastWaterQuads) {
+            return false;
+        }
         if (previous != volume) Arrays.fill(columnSurfaces, 0);
         previous = volume;
+        lastWaterKey = waterKey;
+        lastWaterQuads = waterQuads;
         lastYaw = yaw;
         lastCameraX = cameraX;
         lastCameraZ = cameraZ;
@@ -74,6 +89,9 @@ public final class LumiaProbePlanes {
         }
         int wallKey = wall.select(volume, localX, localY, localZ, lookX, lookY, lookZ);
         int verticalBase = footprintBase(localY + 12 * lookY);
+        // Each ordinary vote represents four columns, with spatial weights from 16 to 32.
+        // Give each water quad the lower bound, so a small puddle cannot evict a busy floor.
+        int waterVotes = waterQuads * 4 * (4 - pitch);
         boolean changed = false;
         for (int slot = 0; slot < SLOTS; slot++) {
             int best = 0;
@@ -81,7 +99,16 @@ public final class LumiaProbePlanes {
             boolean present = votes[best] != 0;
             float plane = present ? (1 + (best % HEIGHTS) / 16f) * (best < HEIGHTS ? 1 : -1) : 0;
             int bx = present ? x : 0, bz = present ? z : 0;
-            if (wallKey != 0 && (slot == SLOTS - 1 || !present)) {
+            if (plane == waterKey) waterKey = 0;
+            // Prefer an unused slot. When all are occupied, retain the highest-voted
+            // floor and the reserved wall slot, and replace the weakest remaining floor.
+            int lastHorizontal = SLOTS - (wallKey == 0 ? 1 : 2);
+            if (waterKey != 0 && (!present || (slot == lastHorizontal && waterVotes >= votes[best]))) {
+                plane = waterKey;
+                bx = x;
+                bz = z;
+                waterKey = 0;
+            } else if (wallKey != 0 && (slot == SLOTS - 1 || !present)) {
                 plane = wallKey;
                 boolean alongX = Math.abs(wallKey) < 256;
                 bx = alongX ? verticalBase : x;
@@ -97,7 +124,7 @@ public final class LumiaProbePlanes {
         return changed;
     }
 
-    private static int footprintBase(double focus) {
+    public static int footprintBase(double focus) {
         int snapped = 4 * (int) Math.round((focus - WIDTH / 2) / 4);
         return Math.clamp(snapped, 0, SIDE - WIDTH);
     }

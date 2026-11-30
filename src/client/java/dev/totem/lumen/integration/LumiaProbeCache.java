@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.textures.*;
 import dev.totem.lumen.render.LumiaProbePlanes;
 import dev.totem.lumen.render.LumiaProbeUpdate;
 import dev.totem.lumen.render.RasterLightingVolume;
+import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
@@ -52,8 +53,11 @@ final class LumiaProbeCache {
     boolean preparePlanes(RasterLightingVolume volume, Vector3f offset, Matrix4f rotation, Matrix4f directions,
                           boolean simpleShapes, boolean sceneChanged) {
         // The negative third row of the view matrix is camera forward in world space.
-        moved |= planes.update(volume, offset.x, offset.y, offset.z,
-                -rotation.m02(), -rotation.m12(), -rotation.m22());
+        double lookX = -rotation.m02(), lookY = -rotation.m12(), lookZ = -rotation.m22();
+        float waterKey = RendererSettings.lumiaWaterLighting()
+                ? LumiaWaterPlanes.select(volume, offset.x, offset.y, offset.z, lookX, lookZ) : 0f;
+        moved |= planes.update(volume, offset.x, offset.y, offset.z, lookX, lookY, lookZ, waterKey,
+                waterKey == 0 ? 0 : LumiaWaterPlanes.selectedQuads());
         for (int i = 0; i < 4; i++) {
             directions.set(1, i, planes.planes[i]);
             directions.set(2, i, planes.baseX[i]);
@@ -148,6 +152,7 @@ final class LumiaProbeCache {
     void invalidate() { dirty = true; }
 
     void close() {
+        LumiaWaterPlanes.clear();
         if (spareView != null) spareView.close();
         if (spareTexture != null) spareTexture.close();
         spareTexture = null;
