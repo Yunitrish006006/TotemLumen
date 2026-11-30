@@ -85,11 +85,21 @@ public final class LumiaPipelines extends RenderPipeline {
         return List.copyOf(variants);
     }
 
+    private static boolean translucentColor(RenderPipeline source) {
+        if (!nativeTerrain(source) || source.getPolygonMode() == PolygonMode.WIREFRAME
+                || source.getShaderDefines().flags().contains("OIT_ALPHA_ONLY")) return false;
+        var layer = ChunkSectionLayer.TRANSLUCENT;
+        return source == layer.pipeline(false) || source == layer.pipeline(true)
+                || source.getShaderDefines().flags().contains("OIT_ACCUMULATE");
+    }
+
     static List<RenderPipeline> actorPreparationVariants(Iterable<RenderPipeline> sources, int quality, int firstMode) {
         var variants = new LinkedHashSet<RenderPipeline>();
         for (int mode : new int[]{firstMode, firstMode == NO_ACTORS ? DENSE_ACTORS : NO_ACTORS}) {
             for (var source : sources) {
                 if (solidTerrain(source)) variants.add(terrainVariant(source, false, quality | mode));
+                else if (mode == NO_ACTORS && translucentColor(source))
+                    variants.add(terrainVariant(source, true, quality | mode));
             }
         }
         return List.copyOf(variants);
@@ -131,8 +141,9 @@ public final class LumiaPipelines extends RenderPipeline {
     public static RenderPipeline terrainVariant(RenderPipeline source, boolean translucent) {
         int quality = currentQualityFlags();
         int mode = LumiaScene.actorVariant();
-        if (mode != 0 && !translucent && solidTerrain(source)) {
-            var specialized = terrainVariant(source, false, quality | mode);
+        if (mode != 0 && (!translucent && solidTerrain(source)
+                || mode == NO_ACTORS && translucent && translucentColor(source))) {
+            var specialized = terrainVariant(source, translucent, quality | mode);
             if (LumiaPreparation.installed(specialized)) return specialized;
         }
         return terrainVariant(source, translucent, quality);

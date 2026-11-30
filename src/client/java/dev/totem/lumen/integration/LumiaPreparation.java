@@ -10,7 +10,7 @@ import java.util.function.IntSupplier;
 public final class LumiaPreparation {
     private static final CachedPipelinePreparation preparation = new CachedPipelinePreparation("Lumia");
 
-    private static final CachedPipelinePreparation actorPreparation = new CachedPipelinePreparation("Lumia solid terrain actor");
+    private static final CachedPipelinePreparation actorPreparation = new CachedPipelinePreparation("Lumia terrain actor");
     private static int requestedActorMode;
 
     private LumiaPreparation() {}
