@@ -43,9 +43,12 @@ LumiaGlass lumiaGlassMaterial(int bits, float textureAlpha, vec3 incident, vec3 
 uniform sampler2D LumiaOpaqueColor;
 uniform sampler2D LumiaOpaqueDepth;
 
-vec3 lumiaGlassProjection(vec3 position) {
-    vec4 clip = ProjMat * ModelViewMat * vec4(position, 1.0);
+vec3 lumiaGlassScreen(vec4 clip) {
     return vec3(clip.xy / max(clip.w, 0.0001) * 0.5, clip.w);
+}
+
+vec3 lumiaGlassProjection(vec3 position) {
+    return lumiaGlassScreen(ProjMat * ModelViewMat * vec4(position, 1.0));
 }
 
 float lumiaOpaqueDistance(vec2 uv) {
@@ -63,10 +66,14 @@ bool lumiaOnScreen(vec2 uv, vec2 margin) {
 // Trace the reflected ray against the opaque depth captured before translucent terrain.
 // Reject crossings over a depth discontinuity and fall back to the voxel/sky ray.
 vec3 lumiaGlassReflection(vec3 position, vec3 normal, vec3 ray, vec3 start, vec2 uv, vec2 orientation, vec2 margin, float fog) {
+    // Perspective division stays inside the march. The clip-space ray is affine.
+    mat4 transform = ProjMat * ModelViewMat;
+    vec4 originClip = transform * vec4(position + normal * 0.015, 1.0);
+    vec4 rayClip = transform * vec4(ray, 0.0);
     float travel = 0.0625;
     float previousGap = -1.0;
     for (int i = 0; i < 15; i++) {
-        vec3 projected = lumiaGlassProjection(position + normal * 0.015 + ray * travel);
+        vec3 projected = lumiaGlassScreen(originClip + rayClip * travel);
         vec2 sampleUv = uv + (projected.xy - start.xy) * orientation;
         if (projected.z <= 0.05 || !lumiaOnScreen(sampleUv, margin)) break;
         float gap = projected.z - lumiaOpaqueDistance(sampleUv);
@@ -106,11 +113,10 @@ vec3 lumiaTransmittedColor(vec2 shifted, vec2 uv, float frontDistance, vec2 size
     return color / total;
 }
 
-vec3 lumiaGlassColor(LumiaGlass glass, vec3 markingColor, vec3 position, vec3 normal, vec3 incident, vec2 orientation, float fog) {
+vec3 lumiaGlassColor(LumiaGlass glass, vec3 markingColor, vec3 position, vec3 normal, vec3 incident, vec3 start, vec2 orientation, float fog) {
     vec2 size = vec2(textureSize(LumiaOpaqueColor, 0));
     vec2 uv = gl_FragCoord.xy / size;
     vec2 margin = 0.5 / size;
-    vec3 start = lumiaGlassProjection(position);
     vec3 bent = refract(incident, normal, 1.0 / glass.ior);
     // A plane-parallel slab returns to the incident direction on exit. Only its
     // lateral displacement persists into the background; panes use their 2/16 width.
@@ -119,12 +125,10 @@ vec3 lumiaGlassColor(LumiaGlass glass, vec3 markingColor, vec3 position, vec3 no
     float backgroundDistance = lumiaOpaqueDistance(uv);
     vec2 displacement = (projected.xy - straightExit.xy) * orientation;
     vec2 shifted = uv + displacement * clamp(projected.z / max(backgroundDistance, 0.05), 0.0, 1.0);
-    if (projected.z <= 0.05 || !lumiaOnScreen(shifted, margin)
-            || lumiaOpaqueDistance(shifted) < start.z || lumiaOpaqueDistance(mix(uv, shifted, 0.5)) < start.z) {
-        shifted = uv;
-    }
     vec3 refracted;
-    if (all(lessThan(abs(shifted - uv) * size, vec2(0.001)))) {
+    if (all(lessThan(abs(shifted - uv) * size, vec2(0.001))) || projected.z <= 0.05
+            || !lumiaOnScreen(shifted, margin) || lumiaOpaqueDistance(shifted) < start.z
+            || lumiaOpaqueDistance(mix(uv, shifted, 0.5)) < start.z) {
         refracted = texelFetch(LumiaOpaqueColor, ivec2(gl_FragCoord.xy), 0).rgb;
     } else {
         refracted = lumiaTransmittedColor(shifted, uv, start.z, size);
