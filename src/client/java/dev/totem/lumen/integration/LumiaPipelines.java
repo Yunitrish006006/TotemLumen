@@ -36,6 +36,14 @@ public final class LumiaPipelines extends RenderPipeline {
 
     private static final int SIMPLE_BLOCK_SHAPES = 8;
 
+    static final int NO_ACTORS = 16;
+    static final int DENSE_ACTORS = 32;
+    static final int DENSE_QUAD_THRESHOLD = 256;
+
+    static boolean solidTerrain(RenderPipeline source) {
+        return source == ChunkSectionLayer.SOLID.pipeline(false) || source == ChunkSectionLayer.SOLID.pipeline(true);
+    }
+
     static int qualityFlags(RendererSettings.Quality shadows, RendererSettings.LocalLightQuality localLights,
                             boolean reflections, boolean detailedBlockShapes) {
         return (shadows == RendererSettings.Quality.LOW ? LOW_DAYLIGHT : 0)
@@ -77,6 +85,16 @@ public final class LumiaPipelines extends RenderPipeline {
         return List.copyOf(variants);
     }
 
+    static List<RenderPipeline> actorPreparationVariants(Iterable<RenderPipeline> sources, int quality, int firstMode) {
+        var variants = new LinkedHashSet<RenderPipeline>();
+        for (int mode : new int[]{firstMode, firstMode == NO_ACTORS ? DENSE_ACTORS : NO_ACTORS}) {
+            for (var source : sources) {
+                if (solidTerrain(source)) variants.add(terrainVariant(source, false, quality | mode));
+            }
+        }
+        return List.copyOf(variants);
+    }
+
     static RenderPipeline drawVariant(RenderPipeline source, int quality) {
         if (nativeTerrain(source)) {
             if (source.getPolygonMode() == PolygonMode.WIREFRAME) return nativeGlassFallback(source);
@@ -111,7 +129,13 @@ public final class LumiaPipelines extends RenderPipeline {
     }
 
     public static RenderPipeline terrainVariant(RenderPipeline source, boolean translucent) {
-        return terrainVariant(source, translucent, currentQualityFlags());
+        int quality = currentQualityFlags();
+        int mode = LumiaScene.actorVariant();
+        if (mode != 0 && !translucent && solidTerrain(source)) {
+            var specialized = terrainVariant(source, false, quality | mode);
+            if (LumiaPreparation.installed(specialized)) return specialized;
+        }
+        return terrainVariant(source, translucent, quality);
     }
 
     static RenderPipeline terrainVariant(RenderPipeline source, boolean translucent, int quality) {
@@ -136,6 +160,8 @@ public final class LumiaPipelines extends RenderPipeline {
         boolean probes = readsProbes(source, shaders, quality);
         if (quality == 0 && !probes) return defines;
         var flags = ShaderDefines.builder();
+        if ((quality & NO_ACTORS) != 0) flags.define("LUMIA_NO_ACTORS");
+        if ((quality & DENSE_ACTORS) != 0) flags.define("LUMIA_DENSE_ACTORS", DENSE_QUAD_THRESHOLD);
         if (probes) flags.define("LUMIA_PROBE_READ");
         if ((quality & LOW_DAYLIGHT) != 0) flags.define("LUMIA_LOW_DAYLIGHT");
         if ((quality & NO_LOCAL_LIGHTS) != 0) flags.define("LUMIA_NO_LOCAL_LIGHTS");

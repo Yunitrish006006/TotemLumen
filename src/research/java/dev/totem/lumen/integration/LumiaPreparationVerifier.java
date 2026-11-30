@@ -81,6 +81,28 @@ final class LumiaPreparationVerifier {
             require(ProfilePreparation.Status.READY);
             if (requests.size() != preparedCount) throw new AssertionError("An existing compiled pipeline was submitted again");
 
+            // Only observed empty/dense frames request optional solid terrain work. Neither preparation
+            // nor a missing variant may delay the active profile or cause synchronous compilation.
+            if (LumiaPreparation.actorMode(LumiaPipelines.DENSE_QUAD_THRESHOLD, 0) != 0) throw new AssertionError();
+            tick();
+            if (requests.size() != preparedCount) throw new AssertionError("Ordinary mesh started optional work");
+            if (LumiaPreparation.actorMode(0, 0) != 0) throw new AssertionError("Selected uncompiled empty variant");
+            tick();
+            require(ProfilePreparation.Status.READY);
+            if (requests.size() != ++preparedCount) throw new AssertionError("Missing zero-caster variant");
+            requests.getLast().complete(Result::new);
+            tick();
+            if (LumiaPreparation.actorMode(0, 0) != LumiaPipelines.NO_ACTORS)
+                throw new AssertionError("Completed zero-caster variant unavailable during dense preparation");
+            if (requests.size() != ++preparedCount) throw new AssertionError("Missing dense variant");
+            if (LumiaPreparation.actorMode(LumiaPipelines.DENSE_QUAD_THRESHOLD + 1, 0) != 0)
+                throw new AssertionError("Pending dense variant selected");
+            requests.getLast().complete(Result::new);
+            tick();
+            if (LumiaPreparation.actorMode(LumiaPipelines.DENSE_QUAD_THRESHOLD + 1, 0) != LumiaPipelines.DENSE_ACTORS)
+                throw new AssertionError("Completed dense variant unavailable");
+            if (LumiaPreparation.actorMode(6, 0) != 0 || LumiaPreparation.actorMode(0, 1) != 0)
+                throw new AssertionError("An optional variant escaped its scene or quality");
             var replacement = new TestCache();
             LumiaPreparation.replaceCache(replacement);
             require(ProfilePreparation.Status.IDLE);

@@ -17,6 +17,11 @@ layout(std140) uniform LumiaMovingActors {
     vec4 LumiaActorCount; // Actor count in x, static scene top in y.
     vec3 LumiaActorPadding;
 };
+#ifdef LUMIA_NO_ACTORS
+#define LUMIA_ACTOR_COUNT 0.0
+#else
+#define LUMIA_ACTOR_COUNT LumiaActorCount.x
+#endif
 uniform sampler2D LumiaActorQuads;
 uniform sampler2D LumiaVoxels;
 uniform sampler2D LumiaLights;
@@ -52,7 +57,7 @@ vec4 lumiaVoxel(ivec3 p, int tile) {
 
 int lumiaContainingActors(vec3 point, float padding) {
     int mask = 0;
-    for (int i = 0; i < int(LumiaActorCount.x); ++i) {
+    for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
         vec3 invR = LumiaInvRadii[i].xyz;
         if (all(lessThanEqual(abs(point - LumiaCenters[i].xyz) * invR, vec3(1.0) + padding * invR)))
             mask |= 1 << i;
@@ -304,6 +309,12 @@ bool lumiaActorTriangle(vec3 origin, vec3 ray, vec3 a, vec3 b, vec3 c, inout flo
     return true;
 }
 
+#ifdef LUMIA_NO_ACTORS
+int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipActors, bool anyHit, out vec3 nearestNormal) {
+    nearestNormal = vec3(0);
+    return -1;
+}
+#elif defined(LUMIA_DENSE_ACTORS)
 bool lumiaTraceQuadRange(vec3 origin, vec3 direction, int first, int end, bool anyHit,
                          inout float limit, inout vec3 nearestNormal) {
     bool found = false;
@@ -354,14 +365,14 @@ bool lumiaNextActorLeaf(vec3 origin, vec3 divisor, bvec3 parallel, float limit,
 int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipActors, bool anyHit, out vec3 nearestNormal) {
     int nearest = -1;
     nearestNormal = vec3(0);
-    for (int i = 0; i < int(LumiaActorCount.x); ++i) {
+    for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
         if ((skipActors & (1 << i)) != 0 || !lumiaActorBounds(i, origin, direction, limit, vec3(0))) continue;
         int first = i == 0 ? 0 : int(LumiaInvRadii[i - 1].w);
         int end = int(LumiaInvRadii[i].w);
         int node = 0, stop = 0;
         bvec3 parallel;
         vec3 divisor;
-        if (end - first > 16) {
+        if (end - first > LUMIA_DENSE_ACTORS) {
             // The outer actor AABB has already passed. Start at the root's first child.
             int root = int(lumiaActorNodeTexel(4 * first).w);
             node = root + 2;
@@ -385,6 +396,32 @@ int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipAct
     }
     return nearest;
 }
+
+#else
+int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipActors, bool anyHit, out vec3 nearestNormal) {
+    int nearest = -1;
+    nearestNormal = vec3(0);
+    for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
+        if ((skipActors & (1 << i)) != 0 || !lumiaActorBounds(i, origin, direction, limit, vec3(0))) continue;
+        int first = i == 0 ? 0 : int(LumiaInvRadii[i - 1].w);
+        int end = int(LumiaInvRadii[i].w);
+        for (int quad = first; quad < end; ++quad) {
+            ivec2 texel = ivec2(4 * (quad % 128), quad / 128);
+            vec3 a = texelFetch(LumiaActorQuads, texel, 0).xyz;
+            vec3 b = texelFetch(LumiaActorQuads, texel + ivec2(1,0), 0).xyz;
+            vec3 c = texelFetch(LumiaActorQuads, texel + ivec2(2,0), 0).xyz;
+            vec3 d = texelFetch(LumiaActorQuads, texel + ivec2(3,0), 0).xyz;
+            bool hit = lumiaActorTriangle(origin, direction, a, b, c, limit, nearestNormal);
+            if (lumiaActorTriangle(origin, direction, a, c, d, limit, nearestNormal) || hit) {
+                if (anyHit) return i;
+                nearest = i;
+            }
+        }
+    }
+    return nearest;
+}
+
+#endif
 
 // Shorten the voxel trace to the nearest rendered face so intervening walls and glass still apply.
 vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_TRACE_MODE(bool occlusionOnly) out vec3 face, out int actorHit, out vec3 transmission, out float travel) {
@@ -512,7 +549,7 @@ bool lumiaClearSkyCone(vec3 origin, int skipActors);
 vec3 lumiaReflectedScene(vec3 origin, vec3 ray, int skipActors) {
     const float reach = 32.0;
     // Above the tallest occupied cell the entire segment is static sky.
-    if ((LumiaActorCount.x == 0.0 || skipActors == -1)
+    if ((LUMIA_ACTOR_COUNT == 0.0 || skipActors == -1)
             && origin.y + reach * min(ray.y, 0.0) > LumiaActorCount.y + .001) return lumiaSkyRay(ray);
     // Over 32 blocks even a descending segment fits inside the upward cone
     // from a lower apex. Never treat an apex below the atlas as certified.
@@ -546,13 +583,13 @@ bool lumiaInSkyCone(vec3 ray) {
 bool lumiaClearSkyCone(vec3 origin, int skipActors) {
     // Outside the atlas the DDA stops in the starting cell, but actors still apply.
     if (any(lessThan(origin, vec3(0))) || any(greaterThanEqual(origin, vec3(96))))
-        return LumiaActorCount.x == 0.0 || skipActors == -1;
+        return LUMIA_ACTOR_COUNT == 0.0 || skipActors == -1;
     ivec2 column = ivec2(origin.xz) + ivec2(0, 1);
     float threshold = round(texelFetch(LumiaLights, column, 0).r * 255.0);
     // Keep clear of DDA tie tolerances at a grazing voxel edge.
     if (origin.y < threshold + .001) return false;
     if (skipActors == -1) return true;
-    for (int i = 0; i < int(LumiaActorCount.x); ++i) {
+    for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
         if ((skipActors & (1 << i)) != 0) continue;
         vec3 radius = 1.0 / LumiaInvRadii[i].xyz;
         vec3 offset = LumiaCenters[i].xyz - origin;
@@ -668,7 +705,7 @@ vec3 lumiaOpenSun(vec3 normal, vec3 sun) {
 }
 
 int lumiaActorSunMask(vec3 origin, vec3 n, int skipActors) {
-    if (LumiaSky.a <= 0.0 || LumiaActorCount.x == 0.0) return 0;
+    if (LumiaSky.a <= 0.0 || LUMIA_ACTOR_COUNT == 0.0) return 0;
     int mask = 0;
     for (int i = 0; i < 3; ++i) {
         // Keep the finite solar disc narrow on a detailed mesh so limbs have a single penumbra.
@@ -709,7 +746,7 @@ bool lumiaDynamicGroundBounce(vec3 origin, vec3 n, vec3 sun, int skipActors) {
     if (an.y >= max(an.x, an.z)) margin.y += 4.0;
     else if (an.x >= an.z) margin.x += 4.0;
     else margin.z += 4.0;
-    for (int actor = 0; actor < int(LumiaActorCount.x); ++actor) {
+    for (int actor = 0; actor < int(LUMIA_ACTOR_COUNT); ++actor) {
         if ((skipActors & (1 << actor)) == 0 && lumiaActorBounds(actor, origin, sun, 32.0, margin)) return true;
     }
     return false;
@@ -908,9 +945,9 @@ uint lumiaEmitterMask(vec3 origin) {
 bool lumiaOpenFloorActors(vec3 origin, int skipActors) {
     // At the positive atlas edge a biased corner can be outside. Such probes
     // use the posed mesh intersection, even for nearly tangent rays.
-    if (LumiaActorCount.x > 0.0 && (max(origin.x, origin.z) >= 92.0 || origin.y >= 95.998)) return false;
+    if (LUMIA_ACTOR_COUNT > 0.0 && (max(origin.x, origin.z) >= 92.0 || origin.y >= 95.998)) return false;
     vec2 center = floor(origin.xz * .25) * 4.0 + vec2(2);
-    for (int i = 0; i < int(LumiaActorCount.x); ++i) {
+    for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
         if ((skipActors & (1 << i)) != 0) continue;
         vec3 radius = 1.0 / LumiaInvRadii[i].xyz;
         vec2 gap = max(abs(LumiaCenters[i].xz - center) - radius.xz - vec2(2.002), vec2(0));
@@ -921,7 +958,7 @@ bool lumiaOpenFloorActors(vec3 origin, int skipActors) {
 }
 
 bool lumiaActorsBeyondProbes(vec3 origin, int skipActors) {
-    for (int i = 0; i < int(LumiaActorCount.x); ++i) {
+    for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
         if ((skipActors & (1 << i)) != 0) continue;
         vec3 radius = 1.0 / LumiaInvRadii[i].xyz;
         vec3 gap = abs(LumiaCenters[i].xyz - origin) - radius;

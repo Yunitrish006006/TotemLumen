@@ -59,6 +59,7 @@ public final class LumiaScene {
 
     private LumiaScene() {}
     public static BindGroupLayout layout() { return LAYOUT; }
+    static int actorVariant() { return actorAtlas.actorVariant(); }
     public static boolean ready() { return environment != null && RendererSettings.lumiaEnabled(); }
 
     static GpuTextureView lightTextureView() { return lightView; }

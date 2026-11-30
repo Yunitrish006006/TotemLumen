@@ -30,6 +30,7 @@ final class LumiaActorAtlas {
 
     private final PosedQuadBvh[] trees = new PosedQuadBvh[MAX_ACTORS];
     private final int[] endQuads = new int[MAX_ACTORS];
+    private int actorVariant;
     private GpuTexture texture;
     private GpuTextureView view;
     private ByteBuffer vertices;
@@ -41,6 +42,8 @@ final class LumiaActorAtlas {
         vertices = MemoryUtil.memCalloc(WIDTH * HEIGHT * BYTES_PER_TEXEL);
     }
 
+    int actorVariant() { return actorVariant; }
+
     GpuTextureView view() { return view; }
 
     GpuBufferSlice upload(GpuDevice gpu, List<EntityRenderState> states, RasterLightingVolume volume, float skyTop) {
@@ -49,6 +52,7 @@ final class LumiaActorAtlas {
         vertices.clear();
         int count = 0;
         int quads = 0;
+        int maxQuads = 0;
         for (var state : states) {
             var mesh = LumiaEntityGeometry.snapshot(state);
             if (mesh == null || mesh.quadCount() > LumiaEntityGeometry.MAX_QUADS) continue;
@@ -61,6 +65,7 @@ final class LumiaActorAtlas {
                         .putFloat(z + mesh.get(i + 2)).putFloat(0);
             }
             quads += mesh.quadCount();
+            maxQuads = Math.max(maxQuads, mesh.quadCount());
             endQuads[count] = quads;
             int tint = state instanceof LivingEntityRenderState living && living.hasRedOverlay ? 0xce5252
                     : state instanceof LivingEntityRenderState living && living.isFullyFrozen ? 0xb7d9e8
@@ -74,12 +79,13 @@ final class LumiaActorAtlas {
                     inverseRadius(mesh.maxY - mesh.minY), inverseRadius(mesh.maxZ - mesh.minZ), quads));
             if (++count == MAX_ACTORS) break;
         }
+        actorVariant = LumiaPreparation.actorMode(maxQuads);
         if (quads > 0) {
             int usedTexels = 4 * quads;
             int first = 0;
-            for (int actor = 0; actor < count; actor++) {
+            for (int actor = 0; actorVariant == LumiaPipelines.DENSE_ACTORS && actor < count; actor++) {
                 int size = endQuads[actor] - first;
-                if (size > PosedQuadBvh.LINEAR_LIMIT) {
+                if (size > LumiaPipelines.DENSE_QUAD_THRESHOLD) {
                     if (trees[actor] == null) trees[actor] = new PosedQuadBvh();
                     usedTexels = trees[actor].refit(vertices, first, size, usedTexels);
                 }
