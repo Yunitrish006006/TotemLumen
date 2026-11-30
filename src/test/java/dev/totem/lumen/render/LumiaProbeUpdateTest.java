@@ -39,6 +39,44 @@ class LumiaProbeUpdateTest {
         assertEquals(129 * 16 + 9, update.redraws.stream().mapToInt(r -> r.width() * r.height()).sum());
     }
 
+    @Test void sectionEditsCoverDirectRaysOnFloorsAndWallsWithoutRefreshingEverySample() {
+        var sections = new RasterLightingVolume.Section[RasterLightingVolume.SLOTS];
+        var before = new RasterLightingVolume(0, 0, 0, 1, sections);
+        sections[RasterLightingVolume.slot(2, 2, 2)] = new RasterLightingVolume.Section(new int[4096]);
+        var after = new RasterLightingVolume(0, 0, 0, 1, sections);
+        var planes = new LumiaProbePlanes();
+        place(planes, 0, 33, 16, 24);
+        place(planes, 1, -161, 16, 24);
+        place(planes, 2, 289, 16, 24);
+        place(planes, 3, 85, 16, 24);
+        var orbit = new org.joml.Matrix4f();
+        for (float angle : new float[]{-.8f, 0, .8f}) {
+            LumiaSolarOrbit.sample(angle, true, orbit);
+            var update = new LumiaProbeUpdate(before, after, planes, orbit);
+            assertFalse(update.swapAtlas);
+            boolean[][] refreshed = new boolean[HEIGHT][WIDTH];
+            for (var r : update.redraws) for (int y = r.y(); y < r.y() + r.height(); y++) {
+                java.util.Arrays.fill(refreshed[y], r.x(), r.x() + r.width(), true);
+            }
+            for (int layer = 0; layer < 4; layer++) {
+                assertTrue(refreshed[layer * 130 + 8][138]);
+                for (int y = 0; y <= 128; y += 2) for (int x = 0; x <= 128; x += 2) {
+                    float u = 16 + x * .25f, v = 24 + y * .25f;
+                    float px = layer == 1 ? 32 : u;
+                    float py = layer == 0 ? 32 : layer == 1 ? u : layer == 2 ? v : 84;
+                    float pz = layer == 2 ? 32 : v;
+                    for (int ray = 0; ray < 3; ray++) for (int t = 0; t <= 32; t++) {
+                        if (inside(px + t * orbit.get(ray, 0)) && inside(py + t * orbit.get(ray, 1))
+                                && inside(pz + t * orbit.get(ray, 2))) assertTrue(refreshed[layer * 130 + y][x]);
+                    }
+                }
+            }
+            assertFalse(refreshed[3 * 130][0]);
+        }
+    }
+
+    private static boolean inside(float value) { return value >= 32 && value <= 48; }
+
     private static LumiaProbeUpdate verify(LumiaProbePlanes old, LumiaProbeUpdate.Published snapshot, LumiaProbePlanes next) {
         int[] source = reference(old), expected = reference(next);
         var update = new LumiaProbeUpdate(snapshot, next);

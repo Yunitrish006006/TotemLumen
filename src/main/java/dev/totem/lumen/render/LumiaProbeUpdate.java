@@ -1,5 +1,7 @@
 package dev.totem.lumen.render;
 
+import org.joml.Matrix4f;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,6 +42,50 @@ public final class LumiaProbeUpdate {
         // Otherwise every retained rectangle already occupies its destination in the original.
         swapAtlas = copies.stream().anyMatch(c -> c.sourceX != c.destination.x || c.sourceY != c.destination.y);
         if (!swapAtlas) copies.clear();
+    }
+
+    /** In-place refresh when resident sections change under fixed planes and lighting. */
+    public LumiaProbeUpdate(RasterLightingVolume before, RasterLightingVolume after, LumiaProbePlanes planes, Matrix4f orbit) {
+        swapAtlas = false;
+        int[] low = {96, 96, 96}, high = {0, 0, 0};
+        for (int slot = 0; slot < RasterLightingVolume.SLOTS; slot++) {
+            if (before.section(slot) == after.section(slot)) continue;
+            int side = RasterLightingVolume.SECTIONS;
+            int[] start = {16 * (slot % side), 16 * (slot / (side * side)), 16 * (slot / side % side)};
+            for (int axis = 0; axis < 3; axis++) {
+                low[axis] = Math.min(low[axis], start[axis]);
+                high[axis] = Math.max(high[axis], start[axis] + 16);
+            }
+        }
+        if (low[0] >= high[0]) return;
+        // Sweep the edited box backwards along each 32-block direct visibility ray.
+        // One extra block covers lattice placement checks, surface offset and DDA seam ties.
+        for (int axis = 0; axis < 3; axis++) {
+            float positive = 0, negative = 0;
+            for (int ray = 0; ray < 3; ray++) {
+                positive = Math.max(positive, orbit.get(ray, axis));
+                negative = Math.min(negative, orbit.get(ray, axis));
+            }
+            low[axis] -= 1 + (int)Math.ceil(32 * positive);
+            high[axis] += 1 + (int)Math.ceil(-32 * negative);
+        }
+        for (int layer = 0; layer < planes.planes.length; layer++) {
+            float key = Math.abs(planes.planes[layer]);
+            if (key == 0) continue;
+            int row = layer * LAYER_HEIGHT;
+            // Ambient probes also see sideways and bounce; keep all 81 current.
+            redraws.add(new Rect(LAYER_HEIGHT, row, 9, 9));
+            int code = (int)(key / 128);
+            int normal = code == 0 ? 1 : code == 1 ? 0 : 2;
+            float plane = key - code * 128 - 1;
+            if (plane < low[normal] || plane > high[normal]) continue;
+            int u = normal == 0 ? 1 : 0, v = normal == 2 ? 1 : 2;
+            int x = Math.max(0, 4 * (low[u] - planes.baseX[layer]));
+            int y = Math.max(0, 4 * (low[v] - planes.baseZ[layer]));
+            int endX = Math.min(129, 4 * (high[u] - planes.baseX[layer]) + 1);
+            int endY = Math.min(129, 4 * (high[v] - planes.baseZ[layer]) + 1);
+            if (endX > x && endY > y) redraws.add(new Rect(x, row + y, endX - x, endY - y));
+        }
     }
 
     private void grid(Published previous, int old, LumiaProbePlanes current, int next, boolean direct) {

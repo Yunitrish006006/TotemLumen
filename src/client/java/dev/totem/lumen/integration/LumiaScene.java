@@ -111,7 +111,10 @@ public final class LumiaScene {
                     (float)(camera.pos.z - volume.z));
             BlockMaterialRuleRegistry.ensureLoaded(client.getResourceManager());
             long revision = BlockMaterialRuleRegistry.revision();
-            boolean changed = !atlas.isComplete(volume) || glassRevision != revision;
+            boolean materialChanged = glassRevision != revision;
+            boolean changed = !atlas.isComplete(volume) || materialChanged;
+            boolean residentEdit = lastVolume != null && lastVolume != volume && atlas.isComplete(lastVolume)
+                    && lastVolume.epoch == volume.epoch;
             updateTextures(volume, offset, revision);
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
@@ -120,9 +123,10 @@ public final class LumiaScene {
             var directions = new Matrix4f().zero();
             boolean useProbes = RendererSettings.shadowQuality() != RendererSettings.Quality.LOW;
             boolean softLighting = client.options.ambientOcclusion().get();
-            boolean sceneChanged = changed || softLighting != lastSoftLighting;
+            residentEdit &= atlas.isComplete(volume) && !materialChanged;
+            boolean sceneChanged = (changed && !residentEdit) || softLighting != lastSoftLighting;
             boolean refreshSun = useProbes ? probes.preparePlanes(volume, offset, camera.viewRotationMatrix, directions,
-                    !RendererSettings.detailedBlockShapes(), sceneChanged) : sceneChanged;
+                    !RendererSettings.detailedBlockShapes(), sceneChanged, residentEdit) : changed || softLighting != lastSoftLighting;
             float sunAngle = sunClock.sample(skyState.sunAngle, RendererSettings.lumiaSunUpdateHz(),
                     System.nanoTime(), refreshSun);
             // The sky renderer rotates +Y by sunAngle about X, then -90 degrees about Y.
@@ -160,7 +164,7 @@ public final class LumiaScene {
             directions.setColumn(0, sun);
             if (useProbes) probes.updateLighting(sky, sun);
             environment = RenderSystem.getDynamicUniforms().writeTransform(held, sky, offset, directions);
-            if (useProbes) probes.draw(gpu);
+            if (useProbes) probes.draw(gpu, orbit);
             else probes.invalidate();
             if (!logged) {
                 TotemLumenClient.LOGGER.info("Lumia Vulkan scene bindings ready");
