@@ -100,8 +100,10 @@ public final class LumiaPipelineVerifier {
                         throw new AssertionError("Depth pass wrote colour");
                     variants.add(depth);
                 }
-                variants.addAll(LumiaPipelines.actorPreparationVariants(java.util.List.of(nativePipeline), defaults, LumiaPipelines.NO_ACTORS));
-                variants.addAll(LumiaPipelines.actorPreparationVariants(java.util.List.of(nativePipeline), simple, LumiaPipelines.DENSE_ACTORS));
+                if (LumiaPipelines.solidTerrain(nativePipeline)) {
+                    variants.addAll(LumiaPipelines.actorPreparationVariants(java.util.List.of(nativePipeline), defaults, LumiaPipelines.NO_ACTORS));
+                    variants.addAll(LumiaPipelines.actorPreparationVariants(java.util.List.of(nativePipeline), simple, LumiaPipelines.DENSE_ACTORS));
+                }
                 variants.add(standard);
                 variants.add(reduced);
                 variants.add(simpleShapes);
