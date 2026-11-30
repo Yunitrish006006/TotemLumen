@@ -56,7 +56,7 @@ void main() {
     vec3 incident = surfacePosition * inversesqrt(max(dot(surfacePosition, surfacePosition), 1e-12));
     #ifndef OIT_ALPHA_ONLY
     // Use framebuffer derivatives to account for the backend viewport's Y convention.
-    vec2 projected = lumiaGlassProjection(surfacePosition).xy;
+    vec3 projected = lumiaGlassProjection(surfacePosition);
     vec2 orientation = sign(vec2(dFdx(projected.x), dFdy(projected.y)));
     #endif
     if (glassFace) {
@@ -67,7 +67,7 @@ void main() {
         if (glass.markings > 0.0) marking = lumiaShade(color.rgb, surfacePosition, normal, surfaceLight, 0.0);
         float fog = FogColor.a * total_fog_value(sphericalVertexDistance, cylindricalVertexDistance,
                 FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd);
-        color.rgb = lumiaGlassColor(glass, marking, surfacePosition, normal, incident, orientation, fog);
+        color.rgb = lumiaGlassColor(glass, marking, surfacePosition, normal, incident, projected, orientation, fog);
         #endif
     }
     #endif
