@@ -29,7 +29,7 @@ final class LumiaProbeCache {
     private final LumiaProbeUpdate.Published published = new LumiaProbeUpdate.Published();
     private final Vector4f previousSky = new Vector4f();
     private final Vector3f previousSun = new Vector3f();
-    private RasterLightingVolume previousVolume;
+    private RasterLightingVolume previousVolume, editedFrom;
     private GpuTexture texture, spareTexture;
     private GpuTextureView view, spareView;
     private CompiledRenderPipeline previousPipeline;
@@ -51,7 +51,7 @@ final class LumiaProbeCache {
     GpuTextureView view() { return view; }
 
     boolean preparePlanes(RasterLightingVolume volume, Vector3f offset, Matrix4f rotation, Matrix4f directions,
-                          boolean simpleShapes, boolean sceneChanged) {
+                          boolean simpleShapes, boolean sceneChanged, boolean residentEdit) {
         // The negative third row of the view matrix is camera forward in world space.
         double lookX = -rotation.m02(), lookY = -rotation.m12(), lookZ = -rotation.m22();
         float waterKey = RendererSettings.lumiaWaterLighting()
@@ -63,10 +63,12 @@ final class LumiaProbeCache {
             directions.set(2, i, planes.baseX[i]);
             directions.set(3, i, planes.baseZ[i]);
         }
-        dirty |= sceneChanged || previousVolume != volume || simple != simpleShapes;
+        editedFrom = residentEdit && previousVolume != null && previousVolume.epoch == volume.epoch
+                && previousVolume != volume && !moved ? previousVolume : null;
+        dirty |= sceneChanged || (previousVolume != volume && editedFrom == null) || simple != simpleShapes;
         previousVolume = volume;
         simple = simpleShapes;
-        return moved || dirty;
+        return moved || dirty || editedFrom != null;
     }
 
     void updateLighting(Vector4f sky, Vector4f sun) {
@@ -84,14 +86,14 @@ final class LumiaProbeCache {
                 GpuFormat.RGBA32_FLOAT, 260, 520, 1, 1);
     }
 
-    void draw(GpuDevice gpu) {
+    void draw(GpuDevice gpu, Matrix4f orbit) {
         if (texture == null) {
             texture = createAtlas(gpu);
             view = gpu.createTextureView(texture);
         }
         var pipeline = RenderSystem.getCompiledPipeline(pipelineFor(simple));
         boolean full = dirty || previousPipeline != pipeline;
-        if (!full && !moved) return;
+        if (!full && !moved && editedFrom == null) return;
         long activeSamples = 0;
         for (float key : planes.planes) if (key != 0) activeSamples += LumiaProbeUpdate.SAMPLES_PER_PLANE;
         referenceTexels += activeSamples;
@@ -104,9 +106,12 @@ final class LumiaProbeCache {
             }
             encoder.submit();
             updatedTexels += activeSamples;
+        } else if (editedFrom != null) {
+            drawChanges(gpu, pipeline, new LumiaProbeUpdate(editedFrom, previousVolume, planes, orbit));
         } else {
             drawChanges(gpu, pipeline, new LumiaProbeUpdate(published, planes));
         }
+        editedFrom = null;
         published.record(planes);
         previousPipeline = pipeline;
         dirty = moved = false;

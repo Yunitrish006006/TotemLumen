@@ -680,22 +680,39 @@ vec3 lumiaSkyRay(vec3 direction) {
     return LumiaSky.rgb * mix(.30, 1.0, smoothstep(-.15, .75, direction.y));
 }
 
-bool lumiaClearSkyCone(vec3 origin, int skipActors);
+bool lumiaStaticClearSkyCone(vec3 origin) {
+    // Outside the atlas the DDA stops in the starting cell.
+    if (any(lessThan(origin, vec3(0))) || any(greaterThanEqual(origin, vec3(96)))) return true;
+    ivec2 column = ivec2(origin.xz) + ivec2(0, 1);
+    float threshold = round(texelFetch(LumiaLights, column, 0).r * 255.0);
+    // Keep clear of DDA tie tolerances at a grazing voxel edge.
+    return origin.y >= threshold + .001;
+}
 
 vec3 lumiaReflectedScene(vec3 origin, vec3 ray, int skipActors) {
     const float reach = 32.0;
     // Above the tallest occupied cell the entire segment is static sky.
-    if ((LUMIA_ACTOR_COUNT == 0.0 || skipActors == -1)
-            && origin.y + reach * min(ray.y, 0.0) > LumiaActorCount.y + .001) return lumiaSkyRay(ray);
+    bool aboveScene = origin.y + reach * min(ray.y, 0.0) > LumiaActorCount.y + .001;
     // Over 32 blocks even a descending segment fits inside the upward cone
     // from a lower apex. Never treat an apex below the atlas as certified.
     float drop = reach * max(.5 * max(abs(ray.x), abs(ray.z)) - ray.y, 0.0);
     vec3 apex = origin - vec3(0, drop, 0);
-    if (apex.y >= 0.0 && lumiaClearSkyCone(apex, skipActors)) return lumiaSkyRay(ray);
     vec3 hitNormal;
     int actorHit;
     vec3 transmission;
-    vec4 hit = lumiaTrace(origin, ray, reach, skipActors, hitNormal, actorHit, transmission);
+    vec4 hit;
+    if (aboveScene || (apex.y >= 0.0 && lumiaStaticClearSkyCone(apex))) {
+        if (LUMIA_ACTOR_COUNT == 0.0 || skipActors == -1) return lumiaSkyRay(ray);
+        // Static sky guarantees unit transmission. Only posed geometry can hit.
+        float actorLimit = reach;
+        actorHit = lumiaTraceActors(origin, ray, actorLimit, skipActors, false, hitNormal);
+        if (actorHit < 0) return lumiaSkyRay(ray);
+        hitNormal = normalize(hitNormal);
+        hit = vec4(0, 0, 0, 1);
+        transmission = vec3(1);
+    } else {
+        hit = lumiaTrace(origin, ray, reach, skipActors, hitNormal, actorHit, transmission);
+    }
     vec3 reflected = lumiaSkyRay(ray);
     if (hit.a >= .75) {
         vec3 tint;
@@ -720,10 +737,7 @@ bool lumiaClearSkyCone(vec3 origin, int skipActors) {
     // Outside the atlas the DDA stops in the starting cell, but actors still apply.
     if (any(lessThan(origin, vec3(0))) || any(greaterThanEqual(origin, vec3(96))))
         return LUMIA_ACTOR_COUNT == 0.0 || skipActors == -1;
-    ivec2 column = ivec2(origin.xz) + ivec2(0, 1);
-    float threshold = round(texelFetch(LumiaLights, column, 0).r * 255.0);
-    // Keep clear of DDA tie tolerances at a grazing voxel edge.
-    if (origin.y < threshold + .001) return false;
+    if (!lumiaStaticClearSkyCone(origin)) return false;
     if (skipActors == -1) return true;
     for (int i = 0; i < int(LUMIA_ACTOR_COUNT); ++i) {
         if ((skipActors & (1 << i)) != 0) continue;
@@ -1183,6 +1197,7 @@ vec3 lumiaDiffuseSurface(vec3 base, vec3 pos, vec3 origin, vec3 n, int skipActor
         vec3 lightPos, emission;
         float radius;
         bool held = i < heldCount;
+        ivec2 bounds = ivec2(0);
         if (held) {
             vec4 hand = LumiaHeldLights[i * 2];
             lightPos = hand.xyz;
@@ -1196,7 +1211,9 @@ vec3 lumiaDiffuseSurface(vec3 base, vec3 pos, vec3 origin, vec3 n, int skipActor
             vec4 packedPos = texelFetch(LumiaLights, ivec2(slot * 2, 0), 0);
             lightPos = floor(packedPos.rgb * 255.0 + .5) + .5;
             if (dot(lightPos - origin, lightPos - origin) > 169.0) continue;
-            emission = texelFetch(LumiaLights, ivec2(slot * 2 + 1, 0), 0).rgb;
+            vec4 packedColor = texelFetch(LumiaLights, ivec2(slot * 2 + 1, 0), 0);
+            emission = packedColor.rgb;
+            bounds = ivec2(round(vec2(packedPos.a, packedColor.a) * 255.0));
             radius = 12.5 * max(emission.r, max(emission.g, emission.b));
         }
         vec3 toLight = lightPos - origin;
@@ -1210,12 +1227,28 @@ vec3 lumiaDiffuseSurface(vec3 base, vec3 pos, vec3 origin, vec3 n, int skipActor
         float inside = (held ? 0.0 : .5) / max(abs(l.x), max(abs(l.y), abs(l.z)));
         int ignore = skipActors;
         if (held) ignore |= lumiaContainingActors(lightPos, .3);
+        float reach = max(0.0, d - inside - .002);
+        bool clear = false;
+        if (!held && reach > .002) {
+            // Each axis selects the box face towards the receiver. The segment up
+            // to the emitter boundary stays in air (or the whole tile is missing).
+            ivec3 sided = ivec3(toLight.x > 0.0 ? bounds.x : bounds.y,
+                    toLight.y > 0.0 ? bounds.x : bounds.y, toLight.z > 0.0 ? bounds.x : bounds.y);
+            ivec3 shifts = (sided >> ivec3(0, 2, 4)) & ivec3(3);
+            vec3 extent = vec3(ivec3(1) << shifts) - vec3(.502);
+            clear = all(lessThan(abs(toLight), extent));
+        }
+        if (clear) {
+            if (lumiaTraceActors(origin, l, reach, ignore, true, hitNormal) >= 0) continue;
+            transmission = vec3(1);
+        } else {
 #ifdef LUMIA_SIMPLE_BLOCK_SHAPES
-        if (lumiaTrace(origin, l, max(0.0, d - inside - .002), ignore, hitNormal, actorHit, transmission).a >= .75) continue;
+            if (lumiaTrace(origin, l, reach, ignore, hitNormal, actorHit, transmission).a >= .75) continue;
 #else
-        float travel;
-        if (lumiaTrace(origin, l, max(0.0, d - inside - .002), ignore, true, hitNormal, actorHit, transmission, travel).a >= .75) continue;
+            float travel;
+            if (lumiaTrace(origin, l, reach, ignore, true, hitNormal, actorHit, transmission, travel).a >= .75) continue;
 #endif
+        }
         float range = d / radius;
         float edge = 1.0 - range;
         float attenuation = lumiaSoftLighting() ? (2.0 * edge * edge * (1.0 + range)) : (2.2 * edge * edge);
