@@ -45,8 +45,12 @@ final class LumiaPreparationVerifier {
             tick();
             tick();
             if (requests.size() != 1) throw new AssertionError("A pending compile did not bound concurrency");
+            var initialProgress = LumiaPreparation.progress();
+            if (initialProgress == null || initialProgress.completed() != 0 || initialProgress.total() < 3)
+                throw new AssertionError("The pending compile must appear in the HUD total, not its completed count");
             var stale = new Result();
             LumiaPreparation.invalidate();
+            if (LumiaPreparation.progress() != null) throw new AssertionError("Obsolete compile counts survived invalidation");
             requests.getFirst().complete(() -> stale);
             tick();
             if (!stale.closed || requests.size() != 2 || cache.totemLumen$compiled().size() != 1)
@@ -55,6 +59,8 @@ final class LumiaPreparationVerifier {
             requests.getLast().complete(() -> installed);
             tick();
             require(ProfilePreparation.Status.PREPARING);
+            if (LumiaPreparation.progress().completed() != 1 || LumiaPreparation.progress().total() != initialProgress.total())
+                throw new AssertionError("HUD progress did not advance on native cache installation");
             if (requests.size() != 3) throw new AssertionError("Expected the daylight producer");
             var producer = new Result();
             requests.getLast().complete(() -> producer);
@@ -89,6 +95,8 @@ final class LumiaPreparationVerifier {
             if (LumiaPreparation.actorMode(0, 0) != 0) throw new AssertionError("Selected uncompiled empty variant");
             tick();
             require(ProfilePreparation.Status.READY);
+            if (LumiaPreparation.progress() != null || LumiaPreparation.actorProgress() == null)
+                throw new AssertionError("Optional actor preparation needs a separate HUD stage after base readiness");
             if (requests.size() != ++preparedCount) throw new AssertionError("Missing zero-caster variant");
             requests.getLast().complete(Result::new);
             tick();

@@ -26,7 +26,10 @@ import dev.totem.lumen.network.LightingWorldRulesPayload;
 import dev.totem.lumen.network.HeldLightsPayload;
 import dev.totem.lumen.network.HeldLightPolicyPayload;
 import dev.totem.lumen.network.ServerLightingViewPackets;
+import dev.totem.lumen.render.CompileProgressHud;
 import dev.totem.lumen.render.RendererBootstrap;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screens.TitleScreen;
 import dev.totem.lumen.render.RendererCompileProgressNotifier;
 import dev.totem.lumen.render.RendererSettings;
 import dev.totem.lumen.vulkan.P5StableLookupRenderer;
@@ -311,11 +314,18 @@ public final class TotemLumenClient implements ClientModInitializer {
         net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
                 .registerReloadListener(Identifier.fromNamespaceAndPath(MOD_ID, "raster_pipelines"),
                         (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> RasterLightingRenderer.reload());
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof TitleScreen) {
+                ScreenEvents.afterExtract(screen).register((current, graphics, x, y, delta) ->
+                        CompileProgressHud.draw(graphics));
+            }
+        });
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(MOD_ID, "compile_progress"),
                 (graphics, deltaTracker) -> {
-                    RendererCompileProgressNotifier.drawHud(graphics);
-                    dev.totem.lumen.render.RasterPreparationHud.draw(graphics);
+                    if (net.minecraft.client.Minecraft.getInstance().gui.hud.isHidden()) return;
+                    int height = CompileProgressHud.draw(graphics);
+                    dev.totem.lumen.render.RasterPreparationHud.draw(graphics, height);
                 }
         );
 

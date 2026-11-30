@@ -17,6 +17,10 @@ public final class LumiaPreparation {
 
     public static Status status() { return preparation.status(); }
 
+    public static CachedPipelinePreparation.Progress progress() { return preparation.progress(); }
+
+    public static CachedPipelinePreparation.Progress actorProgress() { return actorPreparation.progress(); }
+
     public static void invalidate() {
         requestedActorMode = 0;
         actorPreparation.invalidate();

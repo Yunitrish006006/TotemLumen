@@ -1,7 +1,11 @@
 package dev.totem.lumen.render;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
@@ -23,7 +27,7 @@ class LumiaVoxelShapeTest {
             var fence = Blocks.OAK_FENCE.defaultBlockState().setValue(FenceBlock.NORTH, (mask & 1) != 0)
                     .setValue(FenceBlock.EAST, (mask & 2) != 0).setValue(FenceBlock.SOUTH, (mask & 4) != 0)
                     .setValue(FenceBlock.WEST, (mask & 8) != 0);
-            assertEquals(1 + mask, LumiaVoxelShape.code(fence));
+            assertEquals(1 + mask, LumiaVoxelShape.code(fence, true));
         }
         int code = 17;
         for (var shape : new StairsShape[]{StairsShape.STRAIGHT, StairsShape.INNER_LEFT, StairsShape.INNER_RIGHT,
@@ -32,7 +36,7 @@ class LumiaVoxelShapeTest {
                 for (var facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
                     var state = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.SHAPE, shape)
                             .setValue(StairBlock.FACING, facing).setValue(StairBlock.HALF, half);
-                    assertEquals(code++, LumiaVoxelShape.code(state));
+                    assertEquals(code++, LumiaVoxelShape.code(state, true));
                 }
             }
         }
@@ -42,11 +46,70 @@ class LumiaVoxelShapeTest {
         assertTrue(LumiaVoxelShape.hasLoweredTop(Blocks.DIRT_PATH.defaultBlockState()));
         assertFalse(LumiaVoxelShape.hasLoweredTop(Blocks.DIRT.defaultBlockState()));
         var slab = Blocks.OAK_SLAB.defaultBlockState();
-        assertEquals(57, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.BOTTOM)));
-        assertEquals(58, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.TOP)));
-        assertEquals(0, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE)));
-        assertEquals(0, LumiaVoxelShape.code(Blocks.GLASS_PANE.defaultBlockState()));
-        assertEquals(0, LumiaVoxelShape.code(Blocks.OAK_FENCE_GATE.defaultBlockState()));
+        assertEquals(57, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.BOTTOM), true));
+        assertEquals(58, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.TOP), true));
+        assertEquals(0, LumiaVoxelShape.code(slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE), true));
+        assertEquals(0, LumiaVoxelShape.code(Blocks.GLASS_PANE.defaultBlockState(), true));
+
+    }
+
+    @Test void movingPanelsMatchVanillaBoundsWithAndWithoutDetailedShapes() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        int i = 0;
+        for (var block : new net.minecraft.world.level.block.Block[]{
+                Blocks.OAK_DOOR, Blocks.IRON_DOOR, Blocks.OAK_TRAPDOOR, Blocks.IRON_TRAPDOOR}) {
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                var vanilla = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).bounds();
+                for (boolean detailed : new boolean[]{false, true}) {
+                    int shape = LumiaVoxelShape.code(state, detailed);
+                    AABB panel = switch (shape) {
+                        case 221 -> new AABB(0, 0, 0, 1, 1, 3 / 16.0);
+                        case 222 -> new AABB(13 / 16.0, 0, 0, 1, 1, 1);
+                        case 223 -> new AABB(0, 0, 13 / 16.0, 1, 1, 1);
+                        case 224 -> new AABB(0, 0, 0, 3 / 16.0, 1, 1);
+                        case 225 -> new AABB(0, 0, 0, 1, 3 / 16.0, 1);
+                        case 226 -> new AABB(0, 13 / 16.0, 0, 1, 1, 1);
+                        default -> fail("Missing panel for " + state);
+                    };
+                    assertEquals(vanilla, panel, state::toString);
+                    i++;
+                }
+            }
+        }
+        assertTrue(i > 0);
+    }
+
+    @Test void gateDescriptorsRetainSwingDirectionAndWallHeightInBothModes() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var gate = Blocks.OAK_FENCE_GATE.defaultBlockState();
+        int expected = 227;
+        for (boolean wall : new boolean[]{false, true}) for (boolean open : new boolean[]{false, true}) {
+            for (var facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
+                var state = gate.setValue(FenceGateBlock.OPEN, open).setValue(FenceGateBlock.IN_WALL, wall)
+                        .setValue(FenceGateBlock.FACING, facing);
+                assertEquals(expected, LumiaVoxelShape.code(state, false));
+                assertEquals(expected++, LumiaVoxelShape.code(state, true));
+            }
+        }
+    }
+
+    @Test void chestBaseFollowsTheVanillaFootprintInBothModes() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var chests = new java.util.ArrayList<>(Blocks.COPPER_CHEST.asList());
+        chests.addAll(java.util.List.of(Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST));
+        for (var block : chests) {
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                var bounds = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).bounds();
+                // The native double model extends to the cell edge only on the joined side.
+                int expected = bounds.minZ == 0 ? 244 : bounds.maxX == 1 ? 245
+                        : bounds.maxZ == 1 ? 246 : bounds.minX == 0 ? 247 : 243;
+                assertEquals(expected, LumiaVoxelShape.code(state, true), state::toString);
+                assertEquals(expected, LumiaVoxelShape.code(state, false), state::toString);
+            }
+        }
     }
 
     @Test void wallMultipartStatesFitTheShapeByteWithMapColorIntact() {
@@ -63,9 +126,9 @@ class LumiaVoxelShapeTest {
                     var state = wall.setValue(WallBlock.UP, post).setValue(WallBlock.WEST, west)
                             .setValue(WallBlock.SOUTH, south).setValue(WallBlock.EAST, east)
                             .setValue(WallBlock.NORTH, north);
-                    int code = LumiaVoxelShape.code(state);
+                    int code = LumiaVoxelShape.code(state, true);
                     assertEquals(expected, code);
-                    assertEquals(code, LumiaVoxelShape.code(state.setValue(WallBlock.WATERLOGGED, true)));
+                    assertEquals(code, LumiaVoxelShape.code(state.setValue(WallBlock.WATERLOGGED, true), true));
                     cells[expected] = RasterLightingVolume.LUMIA_SHAPED_TAG << 24;
                     shapes[expected++] = (short) ((63 << 8) | code);
                 }

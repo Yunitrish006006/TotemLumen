@@ -73,6 +73,8 @@ public final class RasterLightingRenderer {
         RasterPreparationHud.reset();
     }
 
+    public static CachedPipelinePreparation.Progress preparationProgress() { return preparation.progress(); }
+
     public static Status preparationStatus() { return preparation.status(); }
 
     public static void invalidatePreparation() { preparation.invalidate(); }

@@ -31,14 +31,6 @@ int lumiaTile(ivec3 section) {
     return int(round(texelFetch(LumiaLights, ivec2(128 + slot, 0), 0).r * 255.0)) - 1;
 }
 
-#ifdef LUMIA_SIMPLE_BLOCK_SHAPES
-vec4 lumiaVoxel(ivec3 p, int tile) {
-    if (tile < 0) return vec4(0);
-    ivec3 local = p & ivec3(15);
-    return texelFetch(LumiaVoxels, ivec2((tile % 16) * 16 + local.x,
-            (tile / 16) * 256 + local.y * 16 + local.z), 0);
-}
-#else
 ivec2 lumiaVoxelCoord(ivec3 p, int tile) {
     ivec3 local = p & ivec3(15);
     return ivec2((tile % 16) * 16 + local.x, (tile / 16) * 256 + local.y * 16 + local.z);
@@ -48,7 +40,6 @@ vec4 lumiaVoxel(ivec3 p, int tile) {
     if (tile < 0) return vec4(0);
     return texelFetch(LumiaVoxels, lumiaVoxelCoord(p, tile), 0);
 }
-#endif
 
 int lumiaContainingActors(vec3 point, float padding) {
     int mask = 0;
@@ -89,6 +80,101 @@ vec3 lumiaGlassFilter(vec4 voxel, int tag, vec3 localStart, vec3 ray, float exte
     }
     vec4 optical = texelFetch(LumiaLights, ivec2(344 + 2 * material, 0), 0);
     return pow(clamp(optical.rgb * (1.0 - optical.a), vec3(0.001), vec3(1)), vec3(thickness));
+}
+
+// Intersect model-space bounds (sixteenths) with the current cell interval.
+bool lumiaBoxHit(vec3 lo, vec3 hi, vec3 start, vec3 direction, vec3 invDir,
+        float entered, inout vec3 face, inout float hit) {
+    lo *= 1.0 / 16.0;
+    hi *= 1.0 / 16.0;
+    bvec3 parallel = equal(direction, vec3(0));
+    if (any(bvec3(parallel.x && (start.x < lo.x || start.x > hi.x),
+                  parallel.y && (start.y < lo.y || start.y > hi.y),
+                  parallel.z && (start.z < lo.z || start.z > hi.z)))) return false;
+    vec3 a = (lo - start) * invDir, b = (hi - start) * invDir;
+    vec3 near = mix(min(a, b), vec3(-1e30), parallel);
+    vec3 far = mix(max(a, b), vec3(1e30), parallel);
+    float entry = max(near.x, max(near.y, near.z));
+    float clipped = max(entered, entry);
+    if (clipped >= hit || min(far.x, min(far.y, far.z)) <= clipped) return false;
+    hit = clipped;
+    // A ray starting inside is immediately occluded, like an opaque cell.
+    if (entry < 0.0) face = -direction;
+    else if (entry == near.x) face = vec3(-sign(direction.x), 0, 0);
+    else if (entry == near.y) face = vec3(0, -sign(direction.y), 0);
+    else face = vec3(0, 0, -sign(direction.z));
+    return true;
+}
+
+// IDs 221..226 are 3/16 panels on N/E/S/W/bottom/top. Gates use the
+// vanilla model boxes in their south-facing pose, rotated into the voxel.
+void lumiaMovingBox(int shape, int part, out vec3 lo, out vec3 hi) {
+    lo = vec3(0);
+    hi = vec3(16);
+    if (shape >= 243) {
+        // ChestModel.bottom is 14x10x14; each double half reaches the shared face.
+        lo = vec3(1, 0, 1);
+        hi = vec3(15, 10, 15);
+        if (shape == 244) lo.z = 0;
+        else if (shape == 245) hi.x = 16;
+        else if (shape == 246) hi.z = 16;
+        else if (shape == 247) lo.x = 0;
+        return;
+    }
+    if (shape <= 226) {
+        if (shape == 221) hi.z = 3;
+        else if (shape == 222) lo.x = 13;
+        else if (shape == 223) lo.z = 13;
+        else if (shape == 224) hi.x = 3;
+        else if (shape == 225) hi.y = 3;
+        else lo.y = 13;
+        return;
+    }
+    int gate = shape - 227;
+    bool open = (gate & 4) != 0;
+    float yOffset = (gate & 8) != 0 ? -3.0 : 0.0;
+    if (part < 2) {
+        float x = part == 0 ? 0.0 : 14.0;
+        lo = vec3(x, 5, 7);
+        hi = vec3(x + 2, 16, 9);
+    } else if (open) {
+        float x = (part & 1) == 0 ? 0.0 : 14.0;
+        if (part < 4) {
+            lo = vec3(x, 6, 13);
+            hi = vec3(x + 2, 15, 15);
+        } else {
+            float y = part < 6 ? 6.0 : 12.0;
+            lo = vec3(x, y, 9);
+            hi = vec3(x + 2, y + 3, 13);
+        }
+    } else if (part == 2) {
+        lo = vec3(6, 6, 7);
+        hi = vec3(10, 15, 9);
+    } else {
+        // The continuous rails overlap the centre stile.
+        float y = part == 3 ? 6.0 : 12.0;
+        lo = vec3(2, y, 7);
+        hi = vec3(14, y + 3, 9);
+    }
+    lo.y += yOffset;
+    hi.y += yOffset;
+    int facing = gate & 3;
+    vec2 a = lo.xz, b = hi.xz;
+    if (facing == 0) { lo.xz = 16.0 - b; hi.xz = 16.0 - a; }
+    if (facing == 1) { lo.xz = vec2(a.y, 16.0 - b.x); hi.xz = vec2(b.y, 16.0 - a.x); }
+    if (facing == 3) { lo.xz = vec2(16.0 - b.y, a.x); hi.xz = vec2(16.0 - a.y, b.x); }
+}
+
+bool lumiaMovingShapeHit(int shape, vec3 start, vec3 direction, vec3 invDir,
+        float entered, float end, bool anyHit, inout vec3 face, out float hit) {
+    hit = end;
+    int count = shape <= 226 || shape >= 243 ? 1 : (((shape - 227) & 4) == 0 ? 5 : 8);
+    for (int part = 0; part < count; ++part) {
+        vec3 lo, hi;
+        lumiaMovingBox(shape, part, lo, hi);
+        if (lumiaBoxHit(lo, hi, start, direction, invDir, entered, face, hit) && anyHit) return true;
+    }
+    return hit < end;
 }
 
 // Simple shapes retain the original trace signature and DDA in the compiled shader.
@@ -169,24 +255,7 @@ bool lumiaShapeHit(int shape, vec3 start, vec3 direction, vec3 invDir,
             }
         }
 
-        lo *= 1.0 / 16.0;
-        hi *= 1.0 / 16.0;
-        bvec3 parallel = equal(direction, vec3(0));
-        if (any(bvec3(parallel.x && (start.x < lo.x || start.x > hi.x),
-                      parallel.y && (start.y < lo.y || start.y > hi.y),
-                      parallel.z && (start.z < lo.z || start.z > hi.z)))) continue;
-        vec3 a = (lo - start) * invDir, b = (hi - start) * invDir;
-        vec3 near = mix(min(a, b), vec3(-1e30), parallel);
-        vec3 far = mix(max(a, b), vec3(1e30), parallel);
-        float entry = max(near.x, max(near.y, near.z));
-        float clipped = max(entered, entry);
-        if (clipped >= hit || min(far.x, min(far.y, far.z)) <= clipped) continue;
-        hit = clipped;
-        // A ray starting inside is immediately occluded, like an opaque cell.
-        if (entry < 0.0) face = -direction;
-        else if (entry == near.x) face = vec3(-sign(direction.x), 0, 0);
-        else if (entry == near.y) face = vec3(0, -sign(direction.y), 0);
-        else face = vec3(0, 0, -sign(direction.z));
+        lumiaBoxHit(lo, hi, start, direction, invDir, entered, face, hit);
     }
     return hit < end;
 }
@@ -479,22 +548,34 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
                 travel = hit;
                 return vec4(v.rgb, (192.0 + float(tag - 1)) / 255.0);
             }
-        } else
-#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
-        if (tag == 163) {
+        } else if (tag == 163) {
             vec2 descriptor = texelFetch(LumiaVoxels, lumiaVoxelCoord(cell, tile) + ivec2(256, 0), 0).rg;
             int shape = int(round(descriptor.r * 255.0));
             vec3 start = origin - vec3(cell), inv = delta * vec3(stride);
             float end = min(t, limit), hit;
-            if (occlusionOnly) {
+            if (shape >= 221 && shape <= 247) {
+                // Simple DDA uses a bounded reciprocal for stepping. Box intersections
+                // need the actual reciprocal for near-parallel rays in either variant.
+                vec3 boxInv = 1.0 / mix(direction, vec3(1), equal(direction, vec3(0)));
+#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
+                bool anyHit = occlusionOnly;
+#else
+                bool anyHit = false;
+#endif
+                if (lumiaMovingShapeHit(shape, start, direction, boxInv, entered, end, anyHit, face, hit)) {
+                    travel = hit;
+                    return vec4(v.rgb, (192.0 + round(descriptor.g * 255.0)) / 255.0);
+                }
+            }
+#ifndef LUMIA_SIMPLE_BLOCK_SHAPES
+            else if (occlusionOnly) {
                 if (lumiaOccludesShape(shape, start, inv, vec2(entered, end))) return vec4(0, 0, 0, 1);
             } else if (lumiaShapeHit(shape, start, direction, inv, entered, end, face, hit)) {
                 travel = hit;
                 return vec4(v.rgb, (192.0 + round(descriptor.g * 255.0)) / 255.0);
             }
-        } else
 #endif
-        if ((tag >= 80 && tag <= 96) || (tag >= 129 && tag <= 162)) {
+        } else if ((tag >= 80 && tag <= 96) || (tag >= 129 && tag <= 162)) {
             transmission *= lumiaGlassFilter(v, tag, origin + entered * direction - vec3(cell),
                     direction, max(0.0, min(t, limit) - entered));
         }

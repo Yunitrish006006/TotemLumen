@@ -36,6 +36,12 @@ public final class RasterLightingWindow {
         return count;
     }
 
+    /** Keep the last complete payload visible until the replacement capture is ready. */
+    public void markEdited(int sx, int sy, int sz) {
+        int slot = slotAt(sx, sy, sz);
+        if (slot >= 0) dirty.set(slot);
+    }
+
     /** Coordinates are absolute section coordinates. No unbounded event queue or duplicate entries. */
     public boolean invalidate(int sx, int sy, int sz) {
         int slot = slotAt(sx, sy, sz);
@@ -57,7 +63,15 @@ public final class RasterLightingWindow {
     public int next() {
         if (!dirty.isEmpty() && urgentStreak < 3) {
             urgentStreak++;
-            for (int slot : nearest) if (dirty.get(slot)) return slot;
+            // A resident edit affects an already visible scene. Refresh it ahead of
+            // acquiring missing tiles at the edge of a moving window.
+            int missing = -1;
+            for (int slot : nearest) {
+                if (!dirty.get(slot)) continue;
+                if (sections[slot] != null) return slot;
+                if (missing < 0) missing = slot;
+            }
+            return missing;
         }
         urgentStreak = 0;
         int slot = nearest[cursor];
