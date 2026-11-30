@@ -37,12 +37,12 @@ public final class RasterLightingVolume {
     public static final class Section {
         private final int[] abgr;
         private final int[] emitters;
-        private final short[] shapes;
+        private final int[] shapes;
         public Section(int[] abgr) { this(abgr, false); }
         public Section(int[] abgr, boolean collectEmitters) {
             this(abgr, collectEmitters, null);
         }
-        public Section(int[] abgr, boolean collectEmitters, short[] shapes) {
+        public Section(int[] abgr, boolean collectEmitters, int[] shapes) {
             if (shapes != null && shapes.length != 4096) throw new IllegalArgumentException("Expected 16 cubed shapes");
             this.shapes = shapes == null ? null : shapes.clone();
             if (abgr.length != 4096) throw new IllegalArgumentException("Expected 16 cubed voxels");
@@ -63,8 +63,8 @@ public final class RasterLightingVolume {
         }
         public int voxel(int index) { return abgr[index]; }
         public boolean hasShapes() { return shapes != null; }
-        public int shapeTexel(int index) { return Short.toUnsignedInt(shapes[index]); }
-        public boolean matches(int[] pixels, short[] shapeData) {
+        public int shapeTexel(int index) { return shapes[index]; }
+        public boolean matches(int[] pixels, int[] shapeData) {
             return java.util.Arrays.equals(abgr, pixels) && java.util.Arrays.equals(shapes, shapeData);
         }
         public int emitterCount() { return emitters.length; }

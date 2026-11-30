@@ -165,6 +165,59 @@ void lumiaMovingBox(int shape, int part, out vec3 lo, out vec3 hi) {
     if (facing == 3) { lo.xz = vec2(16.0 - b.y, a.x); hi.xz = vec2(16.0 - a.y, b.x); }
 }
 
+// Panel masks are baked in world-axis order. Each occupied texel is a 1/16
+// square column through the panel, so oblique rays can hit the side of a cutout.
+vec2 lumiaPanelAxes(int shape, vec3 p) {
+    if (shape == 221 || shape == 223) return p.xy;
+    if (shape == 222 || shape == 224) return p.zy;
+    return p.xz;
+}
+
+bool lumiaPanelHit(int shape, int maskId, vec3 start, vec3 direction, vec3 invDir,
+        float entered, float end, inout vec3 face, out float hit) {
+    vec3 lo, hi, normal = -direction;
+    lumiaMovingBox(shape, 0, lo, hi);
+    hit = end;
+    if (!lumiaBoxHit(lo, hi, start, direction, invDir, entered, normal, hit)) return false;
+    int axis = shape >= 225 ? 1 : (shape == 221 || shape == 223 ? 2 : 0);
+    if (direction[axis] != 0.0) {
+        float back = direction[axis] > 0.0 ? hi[axis] : lo[axis];
+        end = min(end, (back / 16.0 - start[axis]) * invDir[axis]);
+    }
+
+    vec2 origin = 16.0 * lumiaPanelAxes(shape, start);
+    vec2 velocity = 16.0 * lumiaPanelAxes(shape, direction);
+    vec2 position = origin + hit * velocity;
+    ivec2 stride = ivec2(sign(velocity));
+    ivec2 pixel = clamp(ivec2(mix(floor(position), ceil(position) - 1.0,
+            lessThan(velocity, vec2(0)))), ivec2(0), ivec2(15));
+    vec2 inverse = lumiaPanelAxes(shape, invDir) / 16.0;
+    ivec2 firstEdge = pixel + max(stride, ivec2(0));
+    vec2 next = mix((vec2(firstEdge) - origin) * inverse, vec2(1e30), equal(stride, ivec2(0)));
+    // At most 15 interior crossings on either axis, plus the entry square.
+    for (int i = 0; i < 31; ++i) {
+        float edge = min(next.x, next.y);
+        if (min(edge, end) > hit) {
+            ivec2 address = ivec2((maskId & 127) * 8 + (pixel.y >> 1), 97 + (maskId >> 7));
+            ivec4 rows = ivec4(round(texelFetch(LumiaLights, address, 0) * 255.0));
+            ivec2 bytes = (pixel.y & 1) == 0 ? rows.rg : rows.ba;
+            if (((bytes.x | (bytes.y << 8)) & (1 << pixel.x)) != 0) {
+                face = normal;
+                return true;
+            }
+        }
+        if (edge >= end) break;
+        ivec2 crossed = ivec2(lessThanEqual(next, vec2(edge)));
+        pixel += crossed * stride;
+        if (any(lessThan(pixel, ivec2(0))) || any(greaterThan(pixel, ivec2(15)))) break;
+        hit = max(hit, edge);
+        next += vec2(crossed) * abs(inverse);
+        vec2 n = -vec2(crossed * stride);
+        normal = normalize(axis == 2 ? vec3(n, 0) : axis == 0 ? vec3(0, n.y, n.x) : vec3(n.x, 0, n.y));
+    }
+    return false;
+}
+
 bool lumiaMovingShapeHit(int shape, vec3 start, vec3 direction, vec3 invDir,
         float entered, float end, bool anyHit, inout vec3 face, out float hit) {
     hit = end;
@@ -549,7 +602,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
                 return vec4(v.rgb, (192.0 + float(tag - 1)) / 255.0);
             }
         } else if (tag == 163) {
-            vec2 descriptor = texelFetch(LumiaVoxels, lumiaVoxelCoord(cell, tile) + ivec2(256, 0), 0).rg;
+            vec4 descriptor = texelFetch(LumiaVoxels, lumiaVoxelCoord(cell, tile) + ivec2(256, 0), 0);
             int shape = int(round(descriptor.r * 255.0));
             vec3 start = origin - vec3(cell), inv = delta * vec3(stride);
             float end = min(t, limit), hit;
@@ -562,7 +615,14 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
 #else
                 bool anyHit = false;
 #endif
-                if (lumiaMovingShapeHit(shape, start, direction, boxInv, entered, end, anyHit, face, hit)) {
+                ivec2 maskBytes = ivec2(round(descriptor.ba * 255.0));
+                int maskId = maskBytes.x | (maskBytes.y << 8);
+                bool blocked;
+                if (shape <= 226 && maskId != 0)
+                    blocked = lumiaPanelHit(shape, maskId, start, direction, boxInv, entered, end, face, hit);
+                else
+                    blocked = lumiaMovingShapeHit(shape, start, direction, boxInv, entered, end, anyHit, face, hit);
+                if (blocked) {
                     travel = hit;
                     return vec4(v.rgb, (192.0 + round(descriptor.g * 255.0)) / 255.0);
                 }

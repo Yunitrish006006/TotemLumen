@@ -3,6 +3,7 @@
   "package": "dev.totem.lumen.mixin",
   "client": [
     "GpuDeviceAccessor",
+    "LumiaSpritePixelsAccessor",
     "RenderProfileScrollMixin",
     "VulkanDeviceLifetimeMixin",
     "ClientLevelBlockUpdateMixin",

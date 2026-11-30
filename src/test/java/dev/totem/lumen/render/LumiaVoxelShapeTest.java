@@ -118,7 +118,7 @@ class LumiaVoxelShapeTest {
         var wall = Blocks.COBBLESTONE_WALL.defaultBlockState();
         WallSide[] sides = {WallSide.NONE, WallSide.LOW, WallSide.TALL};
         int[] cells = new int[4096];
-        short[] shapes = new short[4096];
+        int[] shapes = new int[4096];
         int expected = 59;
         for (boolean post : new boolean[]{false, true}) {
             for (WallSide west : sides) for (WallSide south : sides)
@@ -130,7 +130,7 @@ class LumiaVoxelShapeTest {
                     assertEquals(expected, code);
                     assertEquals(code, LumiaVoxelShape.code(state.setValue(WallBlock.WATERLOGGED, true), true));
                     cells[expected] = RasterLightingVolume.LUMIA_SHAPED_TAG << 24;
-                    shapes[expected++] = (short) ((63 << 8) | code);
+                    shapes[expected++] = (63 << 8) | code;
                 }
         }
         assertEquals(221, expected);
@@ -140,12 +140,12 @@ class LumiaVoxelShapeTest {
 
     @Test void shapeChangesRepublishWithoutChangingEmission() {
         int[] cells = new int[4096];
-        short[] shapes = new short[4096];
+        int[] shapes = new int[4096];
         cells[0] = (RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | 0x129bca;
         cells[8] = ((RasterLightingVolume.LUMIA_LOWERED_TAG_BASE + 63) << 24) | 0xffffff;
         cells[1] = RasterLightingVolume.LUMIA_SHAPED_TAG << 24;
         shapes[0] = (42 << 8) | 1;
-        shapes[1] = (12 << 8) | 58;
+        shapes[1] = (0xa31 << 16) | (12 << 8) | 221;
         var section = new RasterLightingVolume.Section(cells, true, shapes);
         assertTrue(section.hasShapes());
         assertTrue(section.matches(cells, shapes));
@@ -153,7 +153,9 @@ class LumiaVoxelShapeTest {
         assertEquals(8, section.emitter(1));
         assertEquals(0x40ffffff, section.voxel(8));
         assertEquals(0xa3129bca, section.voxel(0));
-        shapes[0]++;
+        // Two otherwise identical panels can have different cutouts after a state change.
+        shapes[1] ^= 1 << 24;
+        assertEquals(0x0a310cdd, section.shapeTexel(1));
         assertEquals(0x2a01, section.shapeTexel(0));
         assertFalse(section.matches(cells, shapes));
         assertFalse(section.matches(cells, null));
