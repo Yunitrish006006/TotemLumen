@@ -10,21 +10,39 @@ struct LumiaGlass {
 };
 
 LumiaGlass lumiaGlassMaterial(int bits, float textureAlpha, vec3 incident, vec3 normal) {
+    LumiaGlass glass;
+    if (!lumiaGlassRefraction() && !lumiaGlassReflections()) {
+        glass.markings = textureAlpha;
+        glass.alpha = textureAlpha;
+        glass.fresnel = 0.0;
+        glass.thickness = 0.0;
+        glass.ior = 1.0;
+        glass.transmission = vec3(1);
+        return glass;
+    }
     bool pane = (bits & 2) != 0;
     int dye = (bits >> 2) & 31;
     int entry = 344 + 2 * (clamp(dye, 0, 16) + (pane ? 17 : 0));
-    vec4 optical = texelFetch(LumiaLights, ivec2(entry, 0), 0);
-    LumiaGlass glass;
     glass.ior = 1.0 + 2.0 * texelFetch(LumiaLights, ivec2(entry + 1, 0), 0).r;
     float cosine = clamp(dot(-incident, normal), 0.0, 1.0);
-    float internalCosine = sqrt(max(0.0001, 1.0 - (1.0 - cosine * cosine) / (glass.ior * glass.ior)));
-    glass.thickness = (pane ? 0.125 : 1.0) / internalCosine;
     float r = (glass.ior - 1.0) / (glass.ior + 1.0);
 #ifdef LUMIA_NO_REFLECTIONS
     glass.fresnel = 0.0;
 #else
-    glass.fresnel = r > 0.0 ? r * r + (1.0 - r * r) * pow(1.0 - cosine, 5.0) : 0.0;
+    glass.fresnel = lumiaGlassReflections() && r > 0.0 ? r * r + (1.0 - r * r) * pow(1.0 - cosine, 5.0) : 0.0;
 #endif
+    if (!lumiaGlassRefraction()) {
+        // Native tinted texture supplies the straight-through layer. Use the same
+        // effective coverage for classic blending and every OIT phase.
+        glass.markings = textureAlpha;
+        glass.alpha = textureAlpha + (1.0 - textureAlpha) * glass.fresnel;
+        glass.thickness = 0.0;
+        glass.transmission = vec3(1);
+        return glass;
+    }
+    float internalCosine = sqrt(max(0.0001, 1.0 - (1.0 - cosine * cosine) / (glass.ior * glass.ior)));
+    glass.thickness = (pane ? 0.125 : 1.0) / internalCosine;
+    vec4 optical = texelFetch(LumiaLights, ivec2(entry, 0), 0);
     glass.transmission = pow(max(optical.rgb * (1.0 - optical.a), vec3(0.0001)), vec3(glass.thickness));
     // Vanilla stained faces use 102/255 alpha for the unmarked, uniformly dyed
     // interior. The palette already accounts for that dye in transmission.
@@ -117,6 +135,16 @@ vec3 lumiaGlassColor(LumiaGlass glass, vec3 markingColor, vec3 position, vec3 no
     vec2 size = vec2(textureSize(LumiaOpaqueColor, 0));
     vec2 uv = gl_FragCoord.xy / size;
     vec2 margin = 0.5 / size;
+#ifdef LUMIA_NO_REFLECTIONS
+    vec3 reflected = vec3(0.0);
+#else
+    vec3 reflected = glass.fresnel > 0.0 ? lumiaGlassReflection(position, normal, reflect(incident, normal), start, uv, orientation, margin, fog) : vec3(0);
+#endif
+    if (!lumiaGlassRefraction()) {
+        vec3 base = mix(markingColor, FogColor.rgb, fog);
+        return (base * glass.markings * (1.0 - glass.fresnel) + reflected * glass.fresnel)
+                / max(glass.alpha, 0.0001);
+    }
     vec3 bent = refract(incident, normal, 1.0 / glass.ior);
     // A plane-parallel slab returns to the incident direction on exit. Only its
     // lateral displacement persists into the background; panes use their 2/16 width.
@@ -133,11 +161,6 @@ vec3 lumiaGlassColor(LumiaGlass glass, vec3 markingColor, vec3 position, vec3 no
     } else {
         refracted = lumiaTransmittedColor(shifted, uv, start.z, size);
     }
-#ifdef LUMIA_NO_REFLECTIONS
-    vec3 reflected = vec3(0.0);
-#else
-    vec3 reflected = lumiaGlassReflection(position, normal, reflect(incident, normal), start, uv, orientation, margin, fog);
-#endif
     vec3 transmittedWeight = glass.transmission * (1.0 - glass.fresnel) * (1.0 - glass.markings);
     // The native blend/OIT resolve supplies the straight-through part. Avoid
     // compositing an opaque background copy over the other translucent surfaces.

@@ -193,6 +193,9 @@ public final class RendererSettings {
     private static InternalResolution internalResolution = InternalResolution.BALANCED;
     private static boolean reflectionsEnabled = true;
     private static boolean waterReflections = true;
+    private static boolean lumiaGlassRefraction = true;
+    private static boolean lumiaGlassReflections = true;
+    private static boolean lumiaWaterLighting = true;
     private static boolean detailedBlockShapes = true;
     private static volatile int lumiaSunUpdateHz; // Zero samples the sun every rendered frame.
     private static boolean entityRayTracingEnabled = true;
@@ -236,6 +239,9 @@ public final class RendererSettings {
             boolean legacyEnabled = legacyBounces > 0;
             reflectionsEnabled = parseBoolean(properties, "reflectionsEnabled", legacyEnabled);
             waterReflections = parseBoolean(properties, "waterReflections", waterReflections);
+            lumiaGlassRefraction = parseBoolean(properties, "lumiaGlassRefraction", true);
+            lumiaGlassReflections = parseBoolean(properties, "lumiaGlassReflections", true);
+            lumiaWaterLighting = parseBoolean(properties, "lumiaWaterLighting", true);
             lumiaSunUpdateHz = switch (parseInt(properties, "lumiaSunUpdateHz", 0)) {
                 case 60 -> 60;
                 case 30 -> 30;
@@ -396,6 +402,33 @@ public final class RendererSettings {
 
     public static synchronized boolean waterReflections() {
         return waterReflections;
+    }
+
+    public static synchronized boolean lumiaGlassRefraction() {
+        return lumiaGlassRefraction;
+    }
+
+    public static synchronized void toggleLumiaGlassRefraction() {
+        lumiaGlassRefraction = !lumiaGlassRefraction;
+        changed();
+    }
+
+    public static synchronized boolean lumiaGlassReflections() {
+        return lumiaGlassReflections;
+    }
+
+    public static synchronized void toggleLumiaGlassReflections() {
+        lumiaGlassReflections = !lumiaGlassReflections;
+        changed();
+    }
+
+    public static synchronized boolean lumiaWaterLighting() {
+        return lumiaWaterLighting;
+    }
+
+    public static synchronized void toggleLumiaWaterLighting() {
+        lumiaWaterLighting = !lumiaWaterLighting;
+        changed();
     }
 
     public static int lumiaSunUpdateHz() {
@@ -665,6 +698,9 @@ public final class RendererSettings {
         properties.setProperty("internalResolution", internalResolution.name());
         properties.setProperty("reflectionsEnabled", Boolean.toString(reflectionsEnabled));
         properties.setProperty("waterReflections", Boolean.toString(waterReflections));
+        properties.setProperty("lumiaGlassRefraction", Boolean.toString(lumiaGlassRefraction));
+        properties.setProperty("lumiaGlassReflections", Boolean.toString(lumiaGlassReflections));
+        properties.setProperty("lumiaWaterLighting", Boolean.toString(lumiaWaterLighting));
         properties.setProperty("lumiaSunUpdateHz", Integer.toString(lumiaSunUpdateHz));
         properties.setProperty("detailedBlockShapes", Boolean.toString(detailedBlockShapes));
         properties.setProperty("entityRayTracingEnabled", Boolean.toString(entityRayTracingEnabled));

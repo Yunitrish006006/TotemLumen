@@ -139,7 +139,8 @@ final class LumiaMixinVerifier {
         method(ShaderManager.class, "loadConfigs",
                 "(Lnet/minecraft/server/packs/resources/ResourceManager;)Lnet/minecraft/client/renderer/ShaderManager$Configs;");
         for (String changed : new String[]{"", "shaders/core/lumia_terrain.vsh", "shaders/core/lumia_terrain.fsh",
-                "shaders/include/lumia_glass.glsl", "shaders/include/lumia_scene.glsl", "shaders/include/oit_common.glsl"}) {
+                "shaders/include/lumia_glass.glsl", "shaders/include/lumia_scene.glsl", "shaders/include/lumia_optics.glsl",
+                "shaders/include/oit_common.glsl"}) {
             boolean matches = LumiaGlassShaders.matchesTerrain(id -> {
                 var file = "/assets/" + id.getNamespace() + "/" + id.getPath();
                 return java.util.Optional.of(new net.minecraft.server.packs.resources.Resource(null,

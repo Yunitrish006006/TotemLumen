@@ -57,6 +57,15 @@ public final class LumiaScene {
     private static int lastX, lastY, lastZ;
     private static boolean failed, logged;
 
+    private static final int DISABLE_GLASS_REFRACTION = 1, DISABLE_GLASS_REFLECTIONS = 2,
+            DISABLE_WATER_LIGHTING = 4, DISABLE_WATER_REFLECTIONS = 8;
+    private static int disabledOptics;
+
+    public static boolean glassBackgroundDisabled() {
+        int both = DISABLE_GLASS_REFRACTION | DISABLE_GLASS_REFLECTIONS;
+        return (disabledOptics & both) == both;
+    }
+
     private LumiaScene() {}
     public static BindGroupLayout layout() { return LAYOUT; }
     static int actorVariant() { return actorAtlas.actorVariant(); }
@@ -140,6 +149,12 @@ public final class LumiaScene {
                         (float) (light.y() - volume.y), (float) (light.z() - volume.z), light.radius() / 1.2f));
                 held.setColumn(i * 2 + 1, new Vector4f(light.red(), light.green(), light.blue(), 0));
             }
+            boolean reflections = RendererSettings.reflectionsEnabled();
+            disabledOptics = (RendererSettings.lumiaGlassRefraction() ? 0 : DISABLE_GLASS_REFRACTION)
+                    | (reflections && RendererSettings.lumiaGlassReflections() ? 0 : DISABLE_GLASS_REFLECTIONS)
+                    | (RendererSettings.lumiaWaterLighting() ? 0 : DISABLE_WATER_LIGHTING)
+                    | (reflections && RendererSettings.waterReflections() ? 0 : DISABLE_WATER_REFLECTIONS);
+            held.m13(disabledOptics);
             sun.w = handCount;
             directions.setColumn(0, sun);
             if (useProbes) probes.updateLighting(sky, sun);

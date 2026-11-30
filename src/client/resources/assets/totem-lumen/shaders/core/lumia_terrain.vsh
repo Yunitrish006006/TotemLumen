@@ -21,10 +21,14 @@ layout(location = 5) in float ChunkVisibility;
 #ifndef LUMIA_NATIVE_LIGHT
 layout(location = 7) flat out int terrainMaterial;
 #endif
-#ifdef LUMIA_NATIVE_LIGHT
+#if defined(LUMIA_TRANSLUCENT) && !defined(OIT_ALPHA_ONLY)
+#include <totem-lumen:lumia_optics.glsl>
+#endif
+#if defined(LUMIA_NATIVE_LIGHT) || (defined(LUMIA_TRANSLUCENT) && !defined(OIT_ALPHA_ONLY))
 #include <minecraft:sample_lightmap.glsl>
 uniform sampler2D Sampler2;
-#else
+#endif
+#ifndef LUMIA_NATIVE_LIGHT
 layout(location = 5) out vec3 surfacePosition;
 layout(location = 6) out vec2 surfaceLight;
 #endif
@@ -41,13 +45,22 @@ void main() {
 
     sphericalVertexDistance = fog_spherical_distance(pos);
     cylindricalVertexDistance = fog_cylindrical_distance(pos);
-    #ifdef LUMIA_NATIVE_LIGHT
-    vertexColor = Color * sample_lightmap(Sampler2, ivec2(UV2.x & 255, UV2.y));
-    #else
+    ivec2 nativeLight = UV2 & ivec2(255);
+    int waterShade = (UV2.y >> 8) & 255;
     vertexColor = Color;
+    #ifdef LUMIA_NATIVE_LIGHT
+    if (waterShade != 0) vertexColor.rgb *= float(waterShade - 1) / 254.0;
+    vertexColor *= sample_lightmap(Sampler2, nativeLight);
+    #else
     surfacePosition = pos;
-    terrainMaterial = UV2.x >> 8;
-    surfaceLight = clamp(vec2(UV2.x & 255, UV2.y) / 240.0, 0.0, 1.0);
+    terrainMaterial = ((UV2.x >> 8) & 255) | (waterShade != 0 ? 256 : 0);
+    surfaceLight = clamp(vec2(nativeLight) / 240.0, 0.0, 1.0);
+    #if defined(LUMIA_TRANSLUCENT) && !defined(OIT_ALPHA_ONLY)
+    bool nativeWater = waterShade != 0 && !lumiaWaterLighting();
+    bool nativeGlass = (terrainMaterial & 1) != 0 && !lumiaGlassRefraction();
+    if (nativeWater) vertexColor.rgb *= float(waterShade - 1) / 254.0;
+    if (nativeWater || nativeGlass) vertexColor.rgb *= sample_lightmap(Sampler2, nativeLight).rgb;
+    #endif
     #endif
     texCoord0 = UV0;
 

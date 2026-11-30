@@ -1,11 +1,6 @@
 #ifndef TOTEM_LUMIA_SCENE
 #define TOTEM_LUMIA_SCENE
-layout(std140) uniform LumiaEnvironment {
-    mat4 LumiaHeldLights;
-    mat4 LumiaDirections;
-    vec4 LumiaSky;
-    vec3 LumiaCameraInVolume;
-};
+#include <totem-lumen:lumia_optics.glsl>
 layout(std140) uniform LumiaSolarDisc {
     mat4 LumiaOrbit;
 };
@@ -968,19 +963,11 @@ bool lumiaActorsBeyondProbes(vec3 origin, int skipActors) {
     return true;
 }
 
-vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity, float metal) {
-    vec3 n = normal * inversesqrt(max(dot(normal, normal), 1e-8));
-    vec3 pos = cameraRelative + LumiaCameraInVolume;
-    vec3 origin = pos + n * 0.03;
+vec3 lumiaDiffuseSurface(vec3 base, vec3 pos, vec3 origin, vec3 n, int skipActors) {
     vec3 sun = LumiaDirections[0].xyz;
     vec3 hitNormal;
     int actorHit;
     vec3 transmission;
-    int skipActors = 0;
-    #if defined(LUMIA_ENTITY) || defined(LUMIA_ITEM)
-    // Skip the receiver’s own posed model, including numerical offsets at its surface.
-    skipActors = lumiaContainingActors(pos, .3);
-    #endif
 #ifdef LUMIA_LOW_DAYLIGHT
     // One visibility ray per source; avoid instantiating the filtered daylight
     // probe loops in the native Vulkan/Metal pipeline on the Low preset.
@@ -1083,7 +1070,20 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     vec4 surfaceVoxel = lumiaVoxel(surfaceCell, lumiaTile(surfaceCell >> 4));
     int surfaceTag = int(round(surfaceVoxel.a * 255.0));
     vec3 selfEmission = surfaceTag >= 80 && surfaceTag <= 96 ? vec3(0) : surfaceVoxel.rgb;
-    vec3 color = base * (diffuse + selfEmission);
+    return base * (diffuse + selfEmission);
+}
+
+vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity, float metal, bool nativeLit) {
+    vec3 n = normal * inversesqrt(max(dot(normal, normal), 1e-8));
+    vec3 pos = cameraRelative + LumiaCameraInVolume;
+    vec3 origin = pos + n * 0.03;
+    int skipActors = 0;
+    #if defined(LUMIA_ENTITY) || defined(LUMIA_ITEM)
+    // Skip the receiver’s own posed model, including numerical offsets at its surface.
+    skipActors = lumiaContainingActors(pos, .3);
+    #endif
+    vec3 color = base;
+    if (!nativeLit) color = lumiaDiffuseSurface(base, pos, origin, n, skipActors);
 #ifndef LUMIA_NO_REFLECTIONS
     if (reflectivity > 0.0 || metal > 0.0) {
         vec3 incident = cameraRelative * inversesqrt(max(dot(cameraRelative, cameraRelative), 1e-8));
@@ -1102,6 +1102,10 @@ vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, flo
     }
 #endif
     return color;
+}
+
+vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity, float metal) {
+    return lumiaShade(base, cameraRelative, normal, lightUv01, reflectivity, metal, false);
 }
 
 vec3 lumiaShade(vec3 base, vec3 cameraRelative, vec3 normal, vec2 lightUv01, float reflectivity) {

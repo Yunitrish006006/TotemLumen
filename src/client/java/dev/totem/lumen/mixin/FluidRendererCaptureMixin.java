@@ -3,9 +3,11 @@ package dev.totem.lumen.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.totem.lumen.integration.FluidRenderGeometryCapture;
-import dev.totem.lumen.integration.LumiaPipelines;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import dev.totem.lumen.render.RendererSettings;
-import net.minecraft.world.level.CardinalLighting;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.core.BlockPos;
@@ -14,15 +16,31 @@ import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Captures Minecraft 26.3's renderer-resolved fluid faces without reimplementing fluid heights. */
 @Mixin(FluidRenderer.class)
 public abstract class FluidRendererCaptureMixin {
-    @ModifyExpressionValue(method = "tesselate", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/block/BlockAndTintGetter;cardinalLighting()Lnet/minecraft/world/level/CardinalLighting;"))
-    private CardinalLighting totemLumen$fluidLight(CardinalLighting light) {
-        return RendererSettings.lumiaEnabled() ? LumiaPipelines.NEUTRAL_CARDINAL : light;
+    // Minecraft scales the tint immediately before emitting each face. Keep its
+    // directional shade with water vertices so lighting can change without remeshing.
+    @ModifyArg(method = "tesselate", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/ARGB;scaleRGB(IF)I"), index = 1, require = 3)
+    private float totemLumen$fluidShade(float shade, @Local(argsOnly = true) FluidState fluid,
+            @Share("waterShade") LocalIntRef waterShade) {
+        if (!RendererSettings.lumiaEnabled()) return shade;
+        if (fluid.is(FluidTags.WATER)) {
+            waterShade.set(1 + Math.round(Math.clamp(shade, 0f, 1f) * 254f));
+        }
+        return 1f;
+    }
+
+    @ModifyArg(method = "tesselate", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/block/FluidRenderer;addFace(Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFFFFFFFFFFFFFFFFFIIZ)V"),
+            index = 22, require = 3)
+    private int totemLumen$tagWater(int light, @Share("waterShade") LocalIntRef waterShade) {
+        // The native sky light occupies bits 16..23. Zero in the high byte is ordinary terrain.
+        return light | (waterShade.get() << 24);
     }
 
     @Inject(method = "tesselate", at = @At("HEAD"))
