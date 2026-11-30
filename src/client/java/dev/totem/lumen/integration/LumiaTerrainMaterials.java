@@ -39,6 +39,13 @@ public final class LumiaTerrainMaterials {
         }
     }
 
+    public static int waterLight(int light, int shade, float y0, float y1, float y2, float y3) {
+        // Certify the whole quad before interpolation. A triangle of a sloping
+        // quad can still produce a perfectly horizontal derivative normal.
+        int plane = shade != 0 && y0 == y1 && y0 == y2 && y0 == y3 ? 1 << 15 : 0;
+        return light | (shade << 24) | plane;
+    }
+
     private static int metalTag(Block block) {
         // These three material properties are block-wide, including resource pack overrides.
         var material = MinecraftMaterialResolver.resolve(block.defaultBlockState());

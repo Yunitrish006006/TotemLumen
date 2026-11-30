@@ -3,6 +3,7 @@ package dev.totem.lumen.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.totem.lumen.integration.FluidRenderGeometryCapture;
+import dev.totem.lumen.integration.LumiaTerrainMaterials;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
@@ -45,11 +46,7 @@ public abstract class FluidRendererCaptureMixin {
             float x3, float y3, float z3, float u3, float v3,
             int color, int light, boolean addBackFace, @Share("waterShade") LocalIntRef waterShade) {
         // The native sky light occupies bits 16..23. Zero in the high byte is ordinary terrain.
-        int shade = waterShade.get();
-        // Certify the whole emitted quad before interpolation. Even a triangle of a
-        // sloping quad can appear perfectly horizontal from fragment derivatives.
-        int meshPlane = shade != 0 && y0 == y1 && y0 == y2 && y0 == y3 ? 0x8000 : 0;
-        return light | (shade << 24) | meshPlane;
+        return LumiaTerrainMaterials.waterLight(light, waterShade.get(), y0, y1, y2, y3);
     }
 
     @Inject(method = "tesselate", at = @At("HEAD"))
