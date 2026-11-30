@@ -167,6 +167,7 @@ final class LumiaProbeCache {
         view = null;
         texture = null;
         previousVolume = null;
+        editedFrom = null;
         previousPipeline = null;
         planes.update(null, 0, 0, 0, 0, 0, 0);
         dirty = true;

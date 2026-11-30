@@ -38,8 +38,6 @@ public final class LumiaScene {
     private static long glassRevision = -1, panelRevision = -1;
     private static final LumiaVoxelAtlas atlas = new LumiaVoxelAtlas();
     private static final LumiaEmptyCubes emptyCubes = new LumiaEmptyCubes();
-    private static final int[] lastEmitterBounds = new int[RasterDirectLights.MAX_LIGHTS];
-    private static final LumiaEmitterClearance emitterClearance = new LumiaEmitterClearance();
     private static final LumiaEmitterMasks emitterMasks = new LumiaEmitterMasks();
     private static final LumiaSkyClearance skyClearance = new LumiaSkyClearance();
     private static final LumiaSunClock sunClock = new LumiaSunClock();
@@ -235,22 +233,10 @@ public final class LumiaScene {
         }
         if (lightsMoved) {
             var selected = RasterDirectLights.select(volume, x + .5, y + .5, z + .5);
-            boolean paletteChanged = !selected.equals(lastLights);
-            if (paletteChanged || lastVolume != volume) {
-                for (int i = 0; i < selected.size(); i++) {
-                    var light = selected.get(i);
-                    int bounds = emitterClearance.packed(volume, light);
-                    if (!paletteChanged && bounds == lastEmitterBounds[i]) continue;
-                    lastEmitterBounds[i] = bounds;
-                    metadataChanged = true;
-                    lightPixels.setPixelABGR(i * 2, 0, (light.positionTexel() & 0xffffff) | (bounds << 24));
-                    lightPixels.setPixelABGR(i * 2 + 1, 0, (light.abgr() & 0xffffff) | ((bounds >>> 8) << 24));
-                }
-            }
-            if (paletteChanged) {
-                for (int i = selected.size(); i < RasterDirectLights.MAX_LIGHTS; i++) {
-                    lightPixels.setPixelABGR(i * 2, 0, 0);
-                    lightPixels.setPixelABGR(i * 2 + 1, 0, 0);
+            if (!selected.equals(lastLights)) {
+                for (int i = 0; i < RasterDirectLights.MAX_LIGHTS; i++) {
+                    lightPixels.setPixelABGR(i * 2, 0, i < selected.size() ? selected.get(i).positionTexel() : 0);
+                    lightPixels.setPixelABGR(i * 2 + 1, 0, i < selected.size() ? selected.get(i).abgr() : 0);
                 }
                 emitterMasks.rebuild(selected);
                 for (int row = 0; row < LumiaEmitterMasks.HEIGHT; row++) {
