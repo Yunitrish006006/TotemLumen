@@ -24,6 +24,7 @@ public final class RasterLightingScene {
         Arrays.fill(sectionPixels, RasterLightingVolume.AIR);
         AIR = new RasterLightingVolume.Section(sectionPixels);
     }
+    static final LumiaPanelMasks panelMasks = new LumiaPanelMasks();
     private static ClientLevel level;
     private static RasterLightingWindow window;
     private static long epoch, extracted;
@@ -65,7 +66,9 @@ public final class RasterLightingScene {
         // Camera entity can be detached from the player (spectator). No mutable reference escapes.
         var camera = client.getCameraEntity();
         if (camera == null) return;
-        if (refreshRequested) {
+        boolean modelsChanged = RendererSettings.lumiaEnabled()
+                && panelMasks.observeModels(client.getModelManager().getBlockStateModelSet());
+        if (refreshRequested || modelsChanged) {
             refreshRequested = false;
             clear();
         }
@@ -101,7 +104,7 @@ public final class RasterLightingScene {
         var section = chunk.getSections()[sectionIndex];
         if (section.hasOnlyAir()) return AIR;
         int[] pixels = sectionPixels;
-        short[] shapes = null;
+        int[] shapes = null;
         boolean lumia = RendererSettings.lumiaEnabled();
         var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
         HashMap<BlockState, Long> resolved = new HashMap<>();
@@ -116,8 +119,8 @@ public final class RasterLightingScene {
                 pos.set(window.sectionX(slot) * 16 + lx, window.sectionY(slot) * 16 + ly, window.sectionZ(slot) * 16 + lz);
                 int mapColor = state.getMapColor(level, pos).id;
                 if (shape != 0) {
-                    if (shapes == null) shapes = new short[4096];
-                    shapes[index] = (short) ((mapColor << 8) | shape);
+                    if (shapes == null) shapes = new int[4096];
+                    shapes[index] = (mapColor << 8) | shape;
                 } else {
                     int base = tag == RasterLightingVolume.LUMIA_LOWERED_TAG_BASE ? tag : 192;
                     packed = (packed & 0xffffff) | ((base + mapColor) << 24);
@@ -145,6 +148,7 @@ public final class RasterLightingScene {
         }
         int shape = LumiaVoxelShape.code(state, RendererSettings.detailedBlockShapes());
         if (shape == 0) return Integer.toUnsignedLong(LumiaGlassMaterials.voxel(state, packed));
+        if (shape >= 221 && shape <= 226) shape |= panelMasks.id(state, shape) << 16;
         return ((long) shape << 32) | ((long) RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | (packed & 0xffffff);
     }
 }

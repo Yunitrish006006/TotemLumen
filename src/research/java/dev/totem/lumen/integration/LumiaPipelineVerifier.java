@@ -35,6 +35,7 @@ public final class LumiaPipelineVerifier {
         // Exercise the superset including the opt-in opaque material draw paths in this verifier JVM.
         System.setProperty("totem.lumen.rasterMaterialCapture", "true");
         LumiaMixinVerifier.verify();
+        LumiaPanelMaskVerifier.verify();
         LumiaPreparationVerifier.verify();
         var candidates = new LinkedHashSet<>(RenderPipelines.requiredPipelines());
         candidates.addAll(RenderPipelines.optionalPipelines());

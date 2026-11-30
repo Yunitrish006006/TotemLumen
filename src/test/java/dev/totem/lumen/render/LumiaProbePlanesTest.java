@@ -109,7 +109,7 @@ class LumiaProbePlanesTest {
         var solid = new int[4096];
         java.util.Arrays.fill(solid, 0xff000000);
         var slabs = new int[4096];
-        var shapes = new short[4096];
+        var shapes = new int[4096];
         for (int i = 0; i < 256; i++) {
             slabs[i] = LUMIA_SHAPED_TAG << 24;
             shapes[i] = 57;

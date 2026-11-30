@@ -34,7 +34,8 @@ public final class LumiaScene {
     private static final int MAPPING_START = PALETTE_START + 64;
     private static final int GLASS_START = MAPPING_START + RasterLightingVolume.SLOTS;
     private static final int METADATA_WIDTH = GLASS_START + LumiaGlassMaterials.TABLE_TEXELS;
-    private static long glassRevision = -1;
+    private static final int PANEL_START_Y = 1 + RasterLightingVolume.SIDE;
+    private static long glassRevision = -1, panelRevision = -1;
     private static final LumiaVoxelAtlas atlas = new LumiaVoxelAtlas();
     private static final LumiaEmptyCubes emptyCubes = new LumiaEmptyCubes();
     private static final LumiaEmitterMasks emitterMasks = new LumiaEmitterMasks();
@@ -45,7 +46,7 @@ public final class LumiaScene {
     private static GpuDevice device;
     private static GpuTexture voxels, lights;
     private static GpuTextureView voxelView, lightView;
-    private static NativeImage tile, lightPixels, skyPixels, maskPixels;
+    private static NativeImage tile, lightPixels, skyPixels, maskPixels, panelPixels;
     private static GpuBufferSlice environment, actors, solarDisc;
     private static final Matrix4f orbit = new Matrix4f(), identity = new Matrix4f();
     private static final Vector4f zero4 = new Vector4f();
@@ -175,9 +176,15 @@ public final class LumiaScene {
     private static void updateTextures(RasterLightingVolume volume, Vector3f offset, long revision) {
         int x = (int)Math.floor(offset.x), y = (int)Math.floor(offset.y), z = (int)Math.floor(offset.z);
         boolean lightsMoved = lastVolume != volume || lastX != x || lastY != y || lastZ != z;
-        if (!lightsMoved && atlas.isComplete(volume) && glassRevision == revision) return;
+        var panels = RasterLightingScene.panelMasks;
+        if (!lightsMoved && atlas.isComplete(volume) && glassRevision == revision && panelRevision == panels.revision()) return;
 
         var encoder = device.createCommandEncoder();
+        if (panelRevision != panels.revision()) {
+            panels.write(panelPixels);
+            encoder.writeToTexture(lights, panelPixels, 0, 0, 0, PANEL_START_Y);
+            panelRevision = panels.revision();
+        }
         boolean mappingChanged = atlas.update(volume, (slot, section) -> {
             emptyCubes.prepare(section);
             for (int i = 0; i < 4096; i++) {
@@ -253,10 +260,11 @@ public final class LumiaScene {
         voxelView = gpu.createTextureView(voxels);
         tile = new NativeImage(16, 256, false);
         lights = gpu.createTexture("Lumia emitters and reflection colours", flags,
-                GpuFormat.RGBA8_UNORM, METADATA_WIDTH, 1 + RasterLightingVolume.SIDE, 1, 1);
+                GpuFormat.RGBA8_UNORM, Math.max(METADATA_WIDTH, LumiaPanelMasks.WIDTH), PANEL_START_Y + LumiaPanelMasks.HEIGHT, 1, 1);
         lightView = gpu.createTextureView(lights);
         skyPixels = new NativeImage(RasterLightingVolume.SIDE, RasterLightingVolume.SIDE, false);
         maskPixels = new NativeImage(LumiaEmitterMasks.WIDTH, LumiaEmitterMasks.HEIGHT, false);
+        panelPixels = new NativeImage(LumiaPanelMasks.WIDTH, LumiaPanelMasks.HEIGHT, true);
         lightPixels = new NativeImage(METADATA_WIDTH, 1, false);
         for (int i = 0; i < 64; i++) {
             var color = MapColor.byId(i);
@@ -269,7 +277,7 @@ public final class LumiaScene {
         probes.close();
         actorAtlas.close();
         sunClock.reset();
-        glassRevision = -1;
+        glassRevision = panelRevision = -1;
         environment = actors = solarDisc = null;
         lastSunAngle = Float.NaN;
         if (voxelView != null) voxelView.close();
@@ -280,9 +288,10 @@ public final class LumiaScene {
         if (lightPixels != null) lightPixels.close();
         if (skyPixels != null) skyPixels.close();
         if (maskPixels != null) maskPixels.close();
+        if (panelPixels != null) panelPixels.close();
         voxelView = lightView = null;
         voxels = lights = null;
-        tile = lightPixels = skyPixels = maskPixels = null;
+        tile = lightPixels = skyPixels = maskPixels = panelPixels = null;
         device = null;
         lastVolume = null;
         lastLights = null;
