@@ -50,6 +50,9 @@ void main() {
 #ifdef LUMIA_PROBE_READ
     lumiaMeshPlane = (terrainMaterial & 128) != 0;
     lumiaWaterReceiver = (terrainMaterial & 256) != 0;
+    #if defined(LUMIA_TRANSLUCENT) && !defined(OIT_ALPHA_ONLY)
+    lumiaWaterLayer = (terrainMaterial >> 9) - 1;
+    #endif
 #endif
     bool glassFace = false;
     #ifdef LUMIA_TRANSLUCENT
