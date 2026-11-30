@@ -35,6 +35,14 @@ public final class CachedPipelinePreparation {
         return currentDevice(cache) ? status : Status.IDLE;
     }
 
+    /** Counts cache hits and installed pipelines. The pending native future is still outstanding. */
+    public record Progress(int completed, int total) {}
+
+    public Progress progress() {
+        if (status() != Status.PREPARING) return null;
+        return new Progress(variantCount - remaining.size() - (active == null ? 0 : 1), variantCount);
+    }
+
     public boolean installed(RenderPipeline pipeline) {
         return currentDevice(cache) && ((LumiaPipelineCacheAccessor) cache).totemLumen$compiled().get(pipeline) != null;
     }

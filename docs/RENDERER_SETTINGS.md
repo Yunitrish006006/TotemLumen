@@ -216,18 +216,9 @@ Apple M4 cold-run measurements showed why the unified base is necessary: the old
 
 ### Compile progress HUD
 
-While compilation is active, a compact top-left HUD shows the current real pipeline stage and an overall 0–100% staged progress value. The percentage is deliberately stage-based because shaderc/Vulkan/MoltenVK do not expose a trustworthy intra-pipeline percentage callback.
+With beta rendering enabled, the title screen and the visible in-world HUD show background shader preparation for each compiling profile, including while Minecraft Vanilla is presenting the world. Each Lumia and Raster Ray bar counts installed or already cached pipelines against the batch total. Optional Lumia actor variants have their own bar and can prepare after the main profile becomes available.
 
-Current staged weights:
-
-- 0–10%: renderer/Vulkan backend discovery and interop;
-- 20%: bootstrap pipeline compiling;
-- 30%: unified full lighting / materials / player-and-entity ray tracing compiling;
-- 85%: unified full lighting is ready and Totem presentation can become active;
-- +15% when the independent reflection pipeline finishes;
-- 100%: all staged compilation has finished; the HUD disappears automatically.
-
-A manual **Recompile Renderer Pipelines** resets the visible staged progress and the HUD appears again.
+Totem Lumen shows stage-based progress for Vulkan backend discovery, bootstrap, full lighting, reflections and presentation. The driver provides no percentage within a single pipeline compile. Each bar disappears when its batch finishes or fails. Video Settings shows each profile's readiness or failure.
 
 ## Render profile
 

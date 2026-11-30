@@ -46,7 +46,7 @@ public final class RasterPreparationHud {
         failed = true;
     }
 
-    public static void draw(GuiGraphicsExtractor g) {
+    public static void draw(GuiGraphicsExtractor g, int offset) {
         var client = Minecraft.getInstance();
         if (!RendererSettings.rasterLightingEnabled() || client.level == null || client.gui.hud.isHidden()
                 || RasterMaterialCapture.rawPreviewRequested()) return;
@@ -62,11 +62,11 @@ public final class RasterPreparationHud {
         String time = tenths / 10 + "." + tenths % 10 + "s";
         int width = Math.max(148, client.font.width(detail) + 4);
         var font = client.font;
-        g.fill(4, 4, 12 + width, 34, (int)(156 * opacity) << 24);
-        g.text(font, title, 8, 7, alpha << 24 | (failed ? 0xffaaaa : 0xffffff), false);
-        if (!failed && finished == 0) g.text(font, time, 8 + width - font.width(time), 7, alpha << 24 | 0xcccccc, false);
-        g.text(font, detail, 8, 18, alpha << 24 | 0xe0e0e0, false);
-        g.fill(8, 29, 8 + width, 31, alpha << 24 | 0x474747);
+        g.fill(4, offset + 4, 12 + width, offset + 34, (int)(156 * opacity) << 24);
+        g.text(font, title, 8, offset + 7, alpha << 24 | (failed ? 0xffaaaa : 0xffffff), false);
+        if (!failed && finished == 0) g.text(font, time, 8 + width - font.width(time), offset + 7, alpha << 24 | 0xcccccc, false);
+        g.text(font, detail, 8, offset + 18, alpha << 24 | 0xe0e0e0, false);
+        g.fill(8, offset + 29, 8 + width, offset + 31, alpha << 24 | 0x474747);
         if (!failed) {
             int left = 0, right;
             if (stage == Stage.SECTIONS || stage == Stage.READY || stage == Stage.FRAME) {
@@ -75,11 +75,11 @@ public final class RasterPreparationHud {
                 right = (int) Math.round(width * fill);
             } else {
                 int span = width - 24;
-                int offset = (int)((now - started) / 7_000_000L % (2 * span));
-                left = span - Math.abs(span - offset);
+                int cycleOffset = (int)((now - started) / 7_000_000L % (2 * span));
+                left = span - Math.abs(span - cycleOffset);
                 right = left + 24;
             }
-            g.fill(8 + left, 29, 8 + right, 31, alpha << 24 | 0xdadada);
+            g.fill(8 + left, offset + 29, 8 + right, offset + 31, alpha << 24 | 0xdadada);
         }
         previous = now;
     }

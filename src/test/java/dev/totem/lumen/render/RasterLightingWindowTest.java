@@ -51,6 +51,27 @@ class RasterLightingWindowTest {
         assertNull(moved.section(RasterLightingVolume.slot(2,3,3)));
     }
 
+    @Test void editsAcrossASectionBoundaryPublishOnlyCompletePayloadsAndSurviveRebase() {
+        var window = new RasterLightingWindow(0, 0, 0, 1, null);
+        var closed = new RasterLightingVolume.Section(new int[4096]);
+        // Door halves at y=15 and y=16, with most of the scene still missing.
+        for (int sy = 0; sy < 2; sy++) {
+            window.put(RasterLightingVolume.slot(1, sy, 0), closed);
+            window.markEdited(1, sy, 0);
+        }
+        var before = window.snapshot();
+        window = new RasterLightingWindow(16, 0, 0, 2, window);
+        var open = new RasterLightingVolume.Section(new int[4096]);
+        for (int sy = 1; sy >= 0; sy--) {
+            int slot = RasterLightingVolume.slot(0, sy, 0);
+            assertSame(closed, window.snapshot().section(slot));
+            assertEquals(slot, window.next());
+            window.put(slot, open);
+            assertSame(open, window.snapshot().section(slot));
+            assertSame(closed, before.section(RasterLightingVolume.slot(1, sy, 0)));
+        }
+    }
+
     @Test void initialCapturePrioritizesCameraAndResidentRefreshCannotStarve() {
         var empty = new RasterLightingWindow(-48,-48,-48,1,null);
         assertEquals(RasterLightingVolume.slot(3,3,3), empty.next());

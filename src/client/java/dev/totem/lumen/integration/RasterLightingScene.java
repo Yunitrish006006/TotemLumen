@@ -45,7 +45,7 @@ public final class RasterLightingScene {
 
     public static void onBlockChanged(ClientLevel changedLevel, net.minecraft.core.BlockPos pos) {
         if (!active() || level != changedLevel || window == null) return;
-        if (window.invalidate(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4)) snapshot = window.snapshot();
+        window.markEdited(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
     }
 
     /** On unload, discard stale occluders immediately; reload is captured under the normal budget. */
@@ -143,7 +143,7 @@ public final class RasterLightingScene {
         if (LumiaVoxelShape.hasLoweredTop(state)) {
             return ((long) RasterLightingVolume.LUMIA_LOWERED_TAG_BASE << 24) | (packed & 0xffffff);
         }
-        int shape = RendererSettings.detailedBlockShapes() ? LumiaVoxelShape.code(state) : 0;
+        int shape = LumiaVoxelShape.code(state, RendererSettings.detailedBlockShapes());
         if (shape == 0) return Integer.toUnsignedLong(LumiaGlassMaterials.voxel(state, packed));
         return ((long) shape << 32) | ((long) RasterLightingVolume.LUMIA_SHAPED_TAG << 24) | (packed & 0xffffff);
     }
