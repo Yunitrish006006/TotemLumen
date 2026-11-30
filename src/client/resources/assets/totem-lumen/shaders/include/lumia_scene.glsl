@@ -304,6 +304,53 @@ bool lumiaActorTriangle(vec3 origin, vec3 ray, vec3 a, vec3 b, vec3 c, inout flo
     return true;
 }
 
+bool lumiaTraceQuadRange(vec3 origin, vec3 direction, int first, int end, bool anyHit,
+                         inout float limit, inout vec3 nearestNormal) {
+    bool found = false;
+    for (int quad = first; quad < end; ++quad) {
+        ivec2 texel = ivec2(4 * (quad % 128), quad / 128);
+        vec3 a = texelFetch(LumiaActorQuads, texel, 0).xyz;
+        vec3 b = texelFetch(LumiaActorQuads, texel + ivec2(1,0), 0).xyz;
+        vec3 c = texelFetch(LumiaActorQuads, texel + ivec2(2,0), 0).xyz;
+        vec3 d = texelFetch(LumiaActorQuads, texel + ivec2(3,0), 0).xyz;
+        bool hit = lumiaActorTriangle(origin, direction, a, b, c, limit, nearestNormal);
+        if (lumiaActorTriangle(origin, direction, a, c, d, limit, nearestNormal) || hit) {
+            if (anyHit) return true;
+            found = true;
+        }
+    }
+    return found;
+}
+
+vec4 lumiaActorNodeTexel(int index) {
+    return texelFetch(LumiaActorQuads, ivec2(index % 512, index / 512), 0);
+}
+
+bool lumiaNextActorLeaf(vec3 origin, vec3 divisor, bvec3 parallel, float limit,
+                        int stop, inout int node, out int leaf) {
+    while (node < stop) {
+        vec4 low = lumiaActorNodeTexel(node);
+        vec4 high = lumiaActorNodeTexel(node + 1);
+        vec3 a = (low.xyz - origin) / divisor, b = (high.xyz - origin) / divisor;
+        vec3 entry = mix(min(a, b), vec3(-1e30), parallel);
+        vec3 exitAt = mix(max(a, b), vec3(1e30), parallel);
+        bool outside = (parallel.x && (origin.x < low.x || origin.x > high.x))
+                    || (parallel.y && (origin.y < low.y || origin.y > high.y))
+                    || (parallel.z && (origin.z < low.z || origin.z > high.z));
+        if (outside || max(0.0, max(entry.x, max(entry.y, entry.z)))
+                        > min(limit, min(exitAt.x, min(exitAt.y, exitAt.z)))) {
+            node = int(low.w);
+            continue;
+        }
+        node += 2;
+        if (high.w >= 0.0) {
+            leaf = int(high.w);
+            return true;
+        }
+    }
+    return false;
+}
+
 int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipActors, bool anyHit, out vec3 nearestNormal) {
     int nearest = -1;
     nearestNormal = vec3(0);
@@ -311,18 +358,30 @@ int lumiaTraceActors(vec3 origin, vec3 direction, inout float limit, int skipAct
         if ((skipActors & (1 << i)) != 0 || !lumiaActorBounds(i, origin, direction, limit, vec3(0))) continue;
         int first = i == 0 ? 0 : int(LumiaInvRadii[i - 1].w);
         int end = int(LumiaInvRadii[i].w);
-        for (int quad = first; quad < end; ++quad) {
-            ivec2 texel = ivec2(4 * (quad % 128), quad / 128);
-            vec3 a = texelFetch(LumiaActorQuads, texel, 0).xyz;
-            vec3 b = texelFetch(LumiaActorQuads, texel + ivec2(1,0), 0).xyz;
-            vec3 c = texelFetch(LumiaActorQuads, texel + ivec2(2,0), 0).xyz;
-            vec3 d = texelFetch(LumiaActorQuads, texel + ivec2(3,0), 0).xyz;
-            bool hit = lumiaActorTriangle(origin, direction, a, b, c, limit, nearestNormal);
-            if (lumiaActorTriangle(origin, direction, a, c, d, limit, nearestNormal) || hit) {
+        int node = 0, stop = 0;
+        bvec3 parallel;
+        vec3 divisor;
+        if (end - first > 16) {
+            // The outer actor AABB has already passed. Start at the root's first child.
+            int root = int(lumiaActorNodeTexel(4 * first).w);
+            node = root + 2;
+            stop = int(lumiaActorNodeTexel(root).w);
+            parallel = equal(direction, vec3(0));
+            divisor = mix(direction, vec3(1), parallel);
+        }
+        do {
+            int start = first, leafEnd = end;
+            if (node < stop) {
+                int leaf;
+                if (!lumiaNextActorLeaf(origin, divisor, parallel, limit, stop, node, leaf)) break;
+                start = first + leaf;
+                leafEnd = min(start + 8, end);
+            }
+            if (lumiaTraceQuadRange(origin, direction, start, leafEnd, anyHit, limit, nearestNormal)) {
                 if (anyHit) return i;
                 nearest = i;
             }
-        }
+        } while (node < stop);
     }
     return nearest;
 }

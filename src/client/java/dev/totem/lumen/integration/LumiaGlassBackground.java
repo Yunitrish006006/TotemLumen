@@ -22,6 +22,9 @@ public final class LumiaGlassBackground {
     private static GpuTexture color, depth;
     private static GpuTextureView colorView, depthView;
     private static boolean captured, failureLogged;
+    private static long attachmentCopies;
+
+    public static long attachmentCopies() { return attachmentCopies; }
 
     private LumiaGlassBackground() {}
 
@@ -31,10 +34,11 @@ public final class LumiaGlassBackground {
 
     public static void endTransparency() { captured = false; }
 
-    public static void bind(RenderPass pass) {
+    public static void bind(RenderPass pass, boolean glassFree) {
+        // Vulkan still requires both descriptors. The compiled mesh proves neither is sampled.
         var samplers = RenderSystem.getSamplerCache();
-        pass.setUniform(COLOR, colorView, samplers.getClampToEdge(FilterMode.LINEAR));
-        pass.setUniform(DEPTH, depthView, samplers.getClampToEdge(FilterMode.NEAREST));
+        pass.setUniform(COLOR, glassFree ? LumiaScene.lightTextureView() : colorView, samplers.getClampToEdge(FilterMode.LINEAR));
+        pass.setUniform(DEPTH, glassFree ? LumiaScene.lightTextureView() : depthView, samplers.getClampToEdge(FilterMode.NEAREST));
     }
 
     public static void capture(RenderTarget target) {
@@ -65,7 +69,9 @@ public final class LumiaGlassBackground {
             // VulkanCommandEncoder inserts a memory barrier after each image copy.
             var encoder = gpu.createCommandEncoder();
             encoder.copyTextureToTexture(srcColor, color, 0, 0, 0, 0, 0, width, height);
+            attachmentCopies++;
             encoder.copyTextureToTexture(srcDepth, depth, 0, 0, 0, 0, 0, width, height);
+            attachmentCopies++;
             captured = true;
             failureLogged = false;
         } catch (RuntimeException ex) {

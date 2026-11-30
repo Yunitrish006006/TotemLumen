@@ -6,6 +6,7 @@ import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.*;
 import dev.totem.lumen.render.LumiaProbePlanes;
+import dev.totem.lumen.render.LumiaProbeUpdate;
 import dev.totem.lumen.render.RasterLightingVolume;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -21,13 +22,17 @@ final class LumiaProbeCache {
             .withUniform("LumiaProbes", UniformType.COMBINED_IMAGE_SAMPLER).build();
     private static final RenderPipeline DETAILED = pipeline(false), SIMPLE = pipeline(true);
     private final LumiaProbePlanes planes = new LumiaProbePlanes();
+    // Retain the original full-atlas shader pass for paired developer measurements.
+    private static final boolean FULL_REFRESH = Boolean.getBoolean("totem.lumen.lumia.fullProbeRefresh");
+    private static long updatedTexels, referenceTexels;
+    private final LumiaProbeUpdate.Published published = new LumiaProbeUpdate.Published();
     private final Vector4f previousSky = new Vector4f();
     private final Vector3f previousSun = new Vector3f();
     private RasterLightingVolume previousVolume;
-    private GpuTexture texture;
-    private GpuTextureView view;
+    private GpuTexture texture, spareTexture;
+    private GpuTextureView view, spareView;
     private CompiledRenderPipeline previousPipeline;
-    private boolean dirty = true, simple;
+    private boolean dirty = true, moved, simple;
 
     private static RenderPipeline pipeline(boolean simple) {
         var builder = RenderPipeline.builder()
@@ -47,17 +52,17 @@ final class LumiaProbeCache {
     boolean preparePlanes(RasterLightingVolume volume, Vector3f offset, Matrix4f rotation, Matrix4f directions,
                           boolean simpleShapes, boolean sceneChanged) {
         // The negative third row of the view matrix is camera forward in world space.
-        boolean moved = planes.update(volume, offset.x, offset.y, offset.z,
+        moved |= planes.update(volume, offset.x, offset.y, offset.z,
                 -rotation.m02(), -rotation.m12(), -rotation.m22());
         for (int i = 0; i < 4; i++) {
             directions.set(1, i, planes.planes[i]);
             directions.set(2, i, planes.baseX[i]);
             directions.set(3, i, planes.baseZ[i]);
         }
-        dirty |= moved || sceneChanged || previousVolume != volume || simple != simpleShapes;
+        dirty |= sceneChanged || previousVolume != volume || simple != simpleShapes;
         previousVolume = volume;
         simple = simpleShapes;
-        return dirty;
+        return moved || dirty;
     }
 
     void updateLighting(Vector4f sky, Vector4f sun) {
@@ -66,28 +71,87 @@ final class LumiaProbeCache {
         previousSun.set(sun.x, sun.y, sun.z);
     }
 
+    static long updatedTexels() { return updatedTexels; }
+    static long referenceTexels() { return referenceTexels; }
+
+    private static GpuTexture createAtlas(GpuDevice gpu) {
+        return gpu.createTexture("Lumia daylight probes", GpuTexture.USAGE_RENDER_ATTACHMENT
+                        | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST,
+                GpuFormat.RGBA32_FLOAT, 260, 520, 1, 1);
+    }
+
     void draw(GpuDevice gpu) {
         if (texture == null) {
-            texture = gpu.createTexture("Lumia daylight probes", GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
-                    GpuFormat.RGBA32_FLOAT, 260, 520, 1, 1);
+            texture = createAtlas(gpu);
             view = gpu.createTextureView(texture);
         }
         var pipeline = RenderSystem.getCompiledPipeline(pipelineFor(simple));
-        if (!dirty && previousPipeline == pipeline) return;
+        boolean full = dirty || previousPipeline != pipeline;
+        if (!full && !moved) return;
+        long activeSamples = 0;
+        for (float key : planes.planes) if (key != 0) activeSamples += LumiaProbeUpdate.SAMPLES_PER_PLANE;
+        referenceTexels += activeSamples;
+        if (full || FULL_REFRESH) {
+            var encoder = gpu.createCommandEncoder();
+            try (var pass = encoder.createRenderPass(() -> "Lumia daylight probes", view, Optional.empty())) {
+                pass.setPipeline(pipeline);
+                LumiaScene.bind(pass);
+                pass.draw(3, 1, 0, 0);
+            }
+            encoder.submit();
+            updatedTexels += activeSamples;
+        } else {
+            drawChanges(gpu, pipeline, new LumiaProbeUpdate(published, planes));
+        }
+        published.record(planes);
+        previousPipeline = pipeline;
+        dirty = moved = false;
+    }
+
+    private void drawChanges(GpuDevice gpu, CompiledRenderPipeline pipeline, LumiaProbeUpdate update) {
+        if (update.copies.isEmpty() && update.redraws.isEmpty()) return;
         var encoder = gpu.createCommandEncoder();
-        try (var pass = encoder.createRenderPass(() -> "Lumia daylight probes", view, Optional.empty())) {
-            pass.setPipeline(pipeline);
-            LumiaScene.bind(pass);
-            pass.draw(3, 1, 0, 0);
+        if (update.swapAtlas) {
+            if (spareTexture == null) {
+                spareTexture = createAtlas(gpu);
+                spareView = gpu.createTextureView(spareTexture);
+            }
+            for (var copy : update.copies) {
+                var r = copy.destination();
+                encoder.copyTextureToTexture(texture, spareTexture, 0, r.x(), r.y(), copy.sourceX(), copy.sourceY(),
+                        r.width(), r.height());
+            }
+        }
+        if (!update.redraws.isEmpty()) {
+            var target = update.swapAtlas ? spareView : view;
+            try (var pass = encoder.createRenderPass(() -> "Lumia daylight probe strips", target, Optional.empty())) {
+                pass.setPipeline(pipeline);
+                LumiaScene.bind(pass);
+                for (var r : update.redraws) {
+                    pass.enableScissor(r.x(), r.y(), r.width(), r.height());
+                    pass.draw(3, 1, 0, 0);
+                    updatedTexels += (long) r.width() * r.height();
+                }
+            }
         }
         encoder.submit();
-        previousPipeline = pipeline;
-        dirty = false;
+        if (update.swapAtlas) {
+            var oldTexture = texture;
+            texture = spareTexture;
+            spareTexture = oldTexture;
+            var oldView = view;
+            view = spareView;
+            spareView = oldView;
+        }
     }
 
     void invalidate() { dirty = true; }
 
     void close() {
+        if (spareView != null) spareView.close();
+        if (spareTexture != null) spareTexture.close();
+        spareTexture = null;
+        spareView = null;
         if (view != null) view.close();
         if (texture != null) texture.close();
         view = null;

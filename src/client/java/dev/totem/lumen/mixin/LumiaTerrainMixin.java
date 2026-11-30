@@ -7,6 +7,8 @@ import com.mojang.renderpearl.api.pipeline.PolygonMode;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.integration.LumiaGlassBackground;
+import dev.totem.lumen.integration.LumiaGlassDemand;
+import dev.totem.lumen.integration.LumiaGlassShaders;
 import dev.totem.lumen.integration.LumiaPipelines;
 import dev.totem.lumen.integration.LumiaScene;
 import dev.totem.lumen.render.RendererSettings;
@@ -14,12 +16,17 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(ChunkSectionsToRender.class)
-abstract class LumiaTerrainMixin {
+abstract class LumiaTerrainMixin implements LumiaGlassDemand.Batch {
+    @Unique private boolean totemLumen$glassFree;
+    @Override public boolean totemLumen$glassFree() { return totemLumen$glassFree && LumiaGlassShaders.active(); }
+    @Override public void totemLumen$setGlassFree(boolean value) { totemLumen$glassFree = value; }
+
     @Shadow
     protected abstract void render(ChunkSectionLayer layer, RenderPass pass,
             GpuBuffer indices, IndexType indexType,
@@ -32,7 +39,7 @@ abstract class LumiaTerrainMixin {
         if (!active && !TotemLumenClient.hasLumiaTerrainMeshes()) return;
         ChunkSectionLayer layer = args.get(0);
         boolean shadedReady = active && LumiaScene.ready()
-                && (!layer.translucent() || LumiaGlassBackground.ready());
+                && (!layer.translucent() || totemLumen$glassFree() || LumiaGlassBackground.ready());
         RenderPipeline separate = args.get(4);
         RenderPipeline multi = args.get(5);
         if (separate == null) separate = layer.pipeline(false);
@@ -57,7 +64,7 @@ abstract class LumiaTerrainMixin {
         LumiaScene.bind(pass);
         if (shaded.getShaderDefines().flags().contains("LUMIA_PROBE_READ")) LumiaScene.bindProbes(pass);
         if (layer.translucent() && !shaded.getShaderDefines().flags().contains("OIT_ALPHA_ONLY")) {
-            LumiaGlassBackground.bind(pass);
+            LumiaGlassBackground.bind(pass, totemLumen$glassFree());
         }
     }
 }

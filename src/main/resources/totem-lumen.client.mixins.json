@@ -39,6 +39,8 @@
     "LumiaPipelineCacheLifecycleMixin",
     "LumiaPipelineCacheAccessor",
     "LumiaGlassBackgroundMixin",
+    "LumiaCompiledGlassMixin",
+    "LumiaGlassShaderMixin",
     "RasterMaterialCaptureMixin",
     "RasterMaterialLayersInvoker",
     "SceneExtractionBridgeBlockEntityMixin",

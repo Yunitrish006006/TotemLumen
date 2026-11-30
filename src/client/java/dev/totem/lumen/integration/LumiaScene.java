@@ -61,6 +61,8 @@ public final class LumiaScene {
     public static BindGroupLayout layout() { return LAYOUT; }
     public static boolean ready() { return environment != null && RendererSettings.lumiaEnabled(); }
 
+    static GpuTextureView lightTextureView() { return lightView; }
+
     public static boolean failed() { return failed; }
 
     public static void bind(RenderPass pass) {

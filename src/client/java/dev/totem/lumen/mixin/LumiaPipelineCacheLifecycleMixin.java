@@ -2,6 +2,7 @@ package dev.totem.lumen.mixin;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.totem.lumen.integration.LumiaGlassShaders;
 import dev.totem.lumen.integration.LumiaPreparation;
 import dev.totem.lumen.integration.RasterLightingRenderer;
 import dev.totem.lumen.render.RendererBootstrap;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class LumiaPipelineCacheLifecycleMixin {
     @Inject(method = "setCurrentPipelineCache", at = @At("HEAD"))
     private static void totemLumen$replaceCache(PipelineCache next, CallbackInfoReturnable<PipelineCache> ci) {
+        LumiaGlassShaders.replaceCache(next);
         LumiaPreparation.replaceCache(next);
         RasterLightingRenderer.replaceCache(next);
         RendererBootstrap.replacePresentationCache(next);
@@ -22,6 +24,7 @@ abstract class LumiaPipelineCacheLifecycleMixin {
 
     @Inject(method = "shutdownRenderer", at = @At("HEAD"))
     private static void totemLumen$releaseCompiler(CallbackInfo ci) {
+        LumiaGlassShaders.replaceCache(null);
         LumiaPreparation.replaceCache(null);
         RasterLightingRenderer.replaceCache(null);
         RendererBootstrap.replacePresentationCache(null);
