@@ -2,22 +2,31 @@ package dev.totem.lumen.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import dev.totem.lumen.integration.LumiaGlassBackground;
+import dev.totem.lumen.integration.LumiaGlassDemand;
+import dev.totem.lumen.integration.LumiaGlassShaders;
 import dev.totem.lumen.integration.LumiaScene;
+import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LevelTargetBundle;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
+import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -26,6 +35,37 @@ import java.util.OptionalDouble;
 abstract class LumiaGlassBackgroundMixin {
     @Shadow @Final private LevelTargetBundle targets;
 
+    // Render-thread scratch for the native extractor shared by direct and indirect batches.
+    @Unique private boolean totemLumen$glassFree;
+
+    @Inject(method = "extractSectionDrawGroups", at = @At("HEAD"))
+    private void totemLumen$beginExtraction(CallbackInfoReturnable<Integer> ci) {
+        totemLumen$glassFree = LumiaGlassShaders.active() && RendererSettings.lumiaEnabled();
+    }
+
+    @ModifyExpressionValue(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;translucent()Z"))
+    private boolean totemLumen$inspectDraw(boolean translucent, @Local SectionMesh mesh) {
+        // Vanilla has already accepted this layer's draw and upload slice at this point.
+        if (translucent && totemLumen$glassFree) {
+            totemLumen$glassFree = mesh.getClass() == CompiledSectionMesh.class && LumiaGlassDemand.glassFree(mesh);
+        }
+        return translucent;
+    }
+
+    @Inject(method = {"prepareChunkRenders", "prepareChunkRendersIndirect"}, at = @At("HEAD"))
+    private void totemLumen$beginBatch(CallbackInfoReturnable<ChunkSectionsToRender> ci) {
+        totemLumen$glassFree = false;
+    }
+
+    @Inject(method = {"prepareChunkRenders", "prepareChunkRendersIndirect"}, at = @At("RETURN"))
+    private void totemLumen$finishBatch(CallbackInfoReturnable<ChunkSectionsToRender> ci) {
+        var chunks = ci.getReturnValue();
+        if (chunks instanceof ChunkSectionsToRender.DrawSeparate || chunks instanceof ChunkSectionsToRender.DrawIndirect) {
+            ((LumiaGlassDemand.Batch) chunks).totemLumen$setGlassFree(totemLumen$glassFree);
+        }
+    }
+
     // Classic normally draws into the still-open opaque pass. Run the same draw after
     // that pass closes so the two attachment copies are legal on Vulkan and MoltenVK.
     @WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
@@ -33,7 +73,7 @@ abstract class LumiaGlassBackgroundMixin {
     private void totemLumen$deferClassic(LevelRenderer renderer, ChunkSectionsToRender chunks,
             FeatureRenderDispatcher.PreparedFrame features, RenderPass opaquePass, Operation<Void> draw,
             @Share("lumiaClassic") LocalRef<Runnable> deferred) {
-        if (!LumiaScene.ready()) {
+        if (!LumiaScene.ready() || LumiaGlassDemand.glassFree(chunks)) {
             draw.call(renderer, chunks, features, opaquePass);
             return;
         }
@@ -61,6 +101,10 @@ abstract class LumiaGlassBackgroundMixin {
             target = "Lnet/minecraft/client/renderer/LevelRenderer;executeOit(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;)V"))
     private void totemLumen$captureBeforeOit(LevelRenderer renderer, ChunkSectionsToRender chunks,
             FeatureRenderDispatcher.PreparedFrame features, Operation<Void> draw) {
+        if (!LumiaScene.ready() || LumiaGlassDemand.glassFree(chunks)) {
+            draw.call(renderer, chunks, features);
+            return;
+        }
         LumiaGlassBackground.capture(targets.main.get());
         try {
             draw.call(renderer, chunks, features);

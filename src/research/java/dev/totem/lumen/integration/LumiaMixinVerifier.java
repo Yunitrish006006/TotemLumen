@@ -39,7 +39,7 @@ final class LumiaMixinVerifier {
         try (var config = new InputStreamReader(LumiaMixinVerifier.class.getResourceAsStream(
                 "/totem-lumen.client.mixins.json"), StandardCharsets.UTF_8)) {
             var mixins = JsonParser.parseReader(config).getAsJsonObject().getAsJsonArray("client");
-            for (String name : new String[]{"LumiaTerrainMixin", "LumiaPipelineCacheLifecycleMixin", "LumiaPipelineCacheAccessor", "LumiaGlassBackgroundMixin", "LumiaWorldDrawMixin",
+            for (String name : new String[]{"LumiaTerrainMixin", "LumiaPipelineCacheLifecycleMixin", "LumiaPipelineCacheAccessor", "LumiaGlassBackgroundMixin", "LumiaCompiledGlassMixin", "LumiaGlassShaderMixin", "LumiaWorldDrawMixin",
                     "LumiaActorDrawMixin", "LumiaShadowFeatureMixin", "LumiaParticleDrawMixin", "LumiaCloudDrawMixin", "LumiaWeatherDrawMixin", "LumiaSignGlowMixin"}) {
                 if (!mixins.contains(new com.google.gson.JsonPrimitive(name))) {
                     throw new AssertionError("Missing client mixin " + name);
@@ -98,12 +98,56 @@ final class LumiaMixinVerifier {
         if (!glow) throw new AssertionError("Missing glowing sign light constant");
 
         verifyGlassCaptureOrder(pass);
+        verifyGlassDemand();
+        verifyGlassShaderPacks();
 
         String terrain = "net/minecraft/client/renderer/chunk/ChunkSectionsToRender";
         call(method(ChunkSectionsToRender.class, "renderLayers"), terrain, "render",
                 "(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/commands/RenderPass;"
                 + "Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/pipeline/IndexType;"
                 + pipeline + pipeline + ")V");
+    }
+
+    private static void verifyGlassDemand() throws Exception {
+        String level = "net/minecraft/client/renderer/LevelRenderer";
+        String chunk = "net/minecraft/client/renderer/chunk/";
+        for (String name : new String[]{"prepareChunkRenders", "prepareChunkRendersIndirect"}) {
+            call(method(LevelRenderer.class, name), level, "extractSectionDrawGroups", "(ZLjava/util/List;Ljava/util/Map;)I");
+        }
+        var extraction = method(LevelRenderer.class, "extractSectionDrawGroups");
+        int slice = call(extraction, chunk + "SectionRenderDispatcher", "getRenderSectionSlice", "(L" + chunk
+                + "SectionMesh;L" + chunk + "ChunkSectionLayer;)L" + chunk + "SectionRenderDispatcher$RenderSectionBufferSlice;");
+        int classify = call(extraction, chunk + "ChunkSectionLayer", "translucent", "()Z");
+        int append = call(extraction, "net/minecraft/client/renderer/DynamicGpuData$IndexedDraw", "<init>", "(IIIII)V");
+        if (!(slice < classify && classify < append)) throw new AssertionError("Visible draw classification boundary changed");
+        var format = com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK;
+        int stride = format.getVertexSize();
+        int uv = format.getElement(com.mojang.blaze3d.vertex.DefaultVertexFormat.UV2_SEMANTIC_NAME).offset();
+        var vertices = java.nio.ByteBuffer.allocate(4 * stride + 3).order(java.nio.ByteOrder.nativeOrder());
+        vertices.position(3);
+        // Planar and metal tags leave the glass bit clear, including negative signed UV2 values.
+        vertices.putShort(vertices.position() + uv, (short) 0xfef0);
+        if (!LumiaGlassDemand.untagged(vertices, 4, stride, uv)) throw new AssertionError("Ordinary terrain needs copies");
+        vertices.putShort(vertices.position() + 3 * stride + uv, (short) 0x83f0);
+        if (LumiaGlassDemand.untagged(vertices, 4, stride, uv)) throw new AssertionError("Missed last glass vertex");
+        if (LumiaGlassDemand.untagged(vertices, 3, stride, uv) || LumiaGlassDemand.glassFree(new Object())) {
+            throw new AssertionError("Unknown draw skipped glass capture");
+        }
+    }
+
+    private static void verifyGlassShaderPacks() throws Exception {
+        method(ShaderManager.class, "loadConfigs",
+                "(Lnet/minecraft/server/packs/resources/ResourceManager;)Lnet/minecraft/client/renderer/ShaderManager$Configs;");
+        for (String changed : new String[]{"", "shaders/core/lumia_terrain.vsh", "shaders/core/lumia_terrain.fsh",
+                "shaders/include/lumia_glass.glsl", "shaders/include/lumia_scene.glsl", "shaders/include/oit_common.glsl"}) {
+            boolean matches = LumiaGlassShaders.matchesTerrain(id -> {
+                var file = "/assets/" + id.getNamespace() + "/" + id.getPath();
+                return java.util.Optional.of(new net.minecraft.server.packs.resources.Resource(null,
+                        () -> id.getPath().equals(changed) ? new java.io.ByteArrayInputStream(new byte[0])
+                                : LumiaMixinVerifier.class.getResourceAsStream(file)));
+            });
+            if (matches != changed.isEmpty()) throw new AssertionError("Incorrect refraction decision for shader override " + changed);
+        }
     }
 
     private static void verifyGlassCaptureOrder(String pass) throws Exception {

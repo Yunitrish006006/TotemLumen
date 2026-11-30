@@ -35,6 +35,10 @@ public final class CachedPipelinePreparation {
         return currentDevice(cache) ? status : Status.IDLE;
     }
 
+    public boolean installed(RenderPipeline pipeline) {
+        return currentDevice(cache) && ((LumiaPipelineCacheAccessor) cache).totemLumen$compiled().get(pipeline) != null;
+    }
+
     public void invalidate() {
         generation++;
         remaining.clear();

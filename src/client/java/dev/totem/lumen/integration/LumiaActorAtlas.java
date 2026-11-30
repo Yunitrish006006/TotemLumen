@@ -6,6 +6,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import dev.totem.lumen.gpu.PosedQuadBvh;
 import dev.totem.lumen.render.RasterLightingVolume;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -23,9 +24,13 @@ final class LumiaActorAtlas {
     static final int MAX_ACTORS = 4;
     private static final int QUADS_PER_ROW = 128;
     private static final int WIDTH = QUADS_PER_ROW * 4;
-    private static final int HEIGHT = MAX_ACTORS * LumiaEntityGeometry.MAX_QUADS / QUADS_PER_ROW;
+    private static final int HEIGHT = Math.ceilDiv(MAX_ACTORS * (4 * LumiaEntityGeometry.MAX_QUADS
+            + PosedQuadBvh.nodeTexels(LumiaEntityGeometry.MAX_QUADS)), WIDTH);
     private static final int BYTES_PER_TEXEL = 4 * Float.BYTES;
 
+    private final PosedQuadBvh[] trees = new PosedQuadBvh[MAX_ACTORS];
+    private final int[] endQuads = new int[MAX_ACTORS];
+    private int actorVariant;
     private GpuTexture texture;
     private GpuTextureView view;
     private ByteBuffer vertices;
@@ -37,6 +42,8 @@ final class LumiaActorAtlas {
         vertices = MemoryUtil.memCalloc(WIDTH * HEIGHT * BYTES_PER_TEXEL);
     }
 
+    int actorVariant() { return actorVariant; }
+
     GpuTextureView view() { return view; }
 
     GpuBufferSlice upload(GpuDevice gpu, List<EntityRenderState> states, RasterLightingVolume volume, float skyTop) {
@@ -45,6 +52,7 @@ final class LumiaActorAtlas {
         vertices.clear();
         int count = 0;
         int quads = 0;
+        int maxQuads = 0;
         for (var state : states) {
             var mesh = LumiaEntityGeometry.snapshot(state);
             if (mesh == null || mesh.quadCount() > LumiaEntityGeometry.MAX_QUADS) continue;
@@ -57,6 +65,8 @@ final class LumiaActorAtlas {
                         .putFloat(z + mesh.get(i + 2)).putFloat(0);
             }
             quads += mesh.quadCount();
+            maxQuads = Math.max(maxQuads, mesh.quadCount());
+            endQuads[count] = quads;
             int tint = state instanceof LivingEntityRenderState living && living.hasRedOverlay ? 0xce5252
                     : state instanceof LivingEntityRenderState living && living.isFullyFrozen ? 0xb7d9e8
                     : state instanceof SheepRenderState sheep && !sheep.isSheared ? sheep.getWoolColor() : 0x93887d;
@@ -69,8 +79,19 @@ final class LumiaActorAtlas {
                     inverseRadius(mesh.maxY - mesh.minY), inverseRadius(mesh.maxZ - mesh.minZ), quads));
             if (++count == MAX_ACTORS) break;
         }
+        actorVariant = LumiaPreparation.actorMode(maxQuads);
         if (quads > 0) {
-            int rows = Math.ceilDiv(quads, QUADS_PER_ROW);
+            int usedTexels = 4 * quads;
+            int first = 0;
+            for (int actor = 0; actorVariant == LumiaPipelines.DENSE_ACTORS && actor < count; actor++) {
+                int size = endQuads[actor] - first;
+                if (size > LumiaPipelines.DENSE_QUAD_THRESHOLD) {
+                    if (trees[actor] == null) trees[actor] = new PosedQuadBvh();
+                    usedTexels = trees[actor].refit(vertices, first, size, usedTexels);
+                }
+                first = endQuads[actor];
+            }
+            int rows = Math.ceilDiv(usedTexels, WIDTH);
             vertices.position(0).limit(rows * WIDTH * BYTES_PER_TEXEL);
             var encoder = gpu.createCommandEncoder();
             encoder.writeToTexture(texture, vertices, 0, 0, 0, 0, WIDTH, rows);
