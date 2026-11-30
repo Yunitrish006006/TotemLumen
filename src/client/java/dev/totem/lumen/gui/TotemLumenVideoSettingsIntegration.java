@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -84,10 +85,22 @@ public final class TotemLumenVideoSettingsIntegration {
                             () -> RendererSettings.setLocalLightQuality(
                                     RendererSettings.localLightQuality() == RendererSettings.LocalLightQuality.OFF
                                             ? RendererSettings.LocalLightQuality.FULL : RendererSettings.LocalLightQuality.OFF)));
+            Button glassReflections = booleanSettingButton("screen.totem-lumen.lumia.glass_reflections",
+                    RendererSettings::lumiaGlassReflections, RendererSettings::toggleLumiaGlassReflections);
+            Button waterReflections = settingButton(TotemLumenVideoSettingsScreen::waterReflectionsLabel,
+                    RendererSettings::toggleWaterReflections);
+            Runnable refreshReflections = () -> refreshReflectionControls(glassReflections, waterReflections);
             list.addSmall(settingButton(TotemLumenVideoSettingsScreen::reflectionsEnabledLabel,
-                            RendererSettings::toggleReflectionsEnabled),
+                            RendererSettings::toggleReflectionsEnabled, refreshReflections),
                     settingButton(TotemLumenVideoSettingsScreen::entityRayTracingLabel,
                             RendererSettings::toggleEntityRayTracing));
+            list.addSmall(booleanSettingButton("screen.totem-lumen.lumia.glass_refraction",
+                            RendererSettings::lumiaGlassRefraction, RendererSettings::toggleLumiaGlassRefraction),
+                    glassReflections);
+            list.addSmall(booleanSettingButton("screen.totem-lumen.lumia.water_lighting",
+                            RendererSettings::lumiaWaterLighting, RendererSettings::toggleLumiaWaterLighting),
+                    waterReflections);
+            refreshReflections.run();
             list.addBig(settingButton(() -> Component.translatable("screen.totem-lumen.lumia.block_shapes",
                             Component.translatable(RendererSettings.detailedBlockShapes()
                                     ? "screen.totem-lumen.lumia.block_shapes.model" : "screen.totem-lumen.lumia.block_shapes.cell")),
@@ -200,6 +213,11 @@ public final class TotemLumenVideoSettingsIntegration {
         refreshReflectionControls(reflectionControls);
     }
 
+    private static Button booleanSettingButton(String key, BooleanSupplier enabled, Runnable toggle) {
+        return settingButton(() -> Component.translatable(key,
+                Component.translatable(enabled.getAsBoolean() ? "options.on" : "options.off")), toggle);
+    }
+
     private static Button settingButton(Supplier<Component> labelSupplier, Runnable action) {
         return settingButton(labelSupplier, action, () -> {
         });
@@ -228,7 +246,7 @@ public final class TotemLumenVideoSettingsIntegration {
         return new RendererSettingSlider(0, 0, 150, 20, maximumIndex, currentIndex, applyIndex, label);
     }
 
-    private static void refreshReflectionControls(AbstractWidget[] controls) {
+    private static void refreshReflectionControls(AbstractWidget... controls) {
         boolean enabled = RendererSettings.reflectionsEnabled();
         for (AbstractWidget control : controls) {
             if (control != null) control.active = enabled;

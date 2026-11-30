@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
+import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.blockentity.AbstractSignRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.feature.QuadParticleFeatureRenderer;
@@ -35,11 +36,27 @@ import java.util.Arrays;
 final class LumiaMixinVerifier {
     private LumiaMixinVerifier() {}
 
+    private static void verifyFluidFaces() throws Exception {
+        var tesselate = method(FluidRenderer.class, "tesselate");
+        var events = new java.util.ArrayList<String>();
+        for (var instruction : tesselate.instructions) {
+            if (!(instruction instanceof MethodInsnNode call)) continue;
+            if (call.owner.equals("net/minecraft/util/ARGB") && call.name.equals("scaleRGB")
+                    && call.desc.equals("(IF)I")) events.add("shade");
+            if (call.owner.equals("net/minecraft/client/renderer/block/FluidRenderer") && call.name.equals("addFace")
+                    && call.desc.equals("(Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFFFFFFFFFFFFFFFFFIIZ)V"))
+                events.add("face");
+        }
+        if (!events.equals(java.util.List.of("shade", "face", "shade", "face", "shade", "face")))
+            throw new AssertionError("Water top, bottom and side no longer receive their own cardinal shade: " + events);
+    }
+
     static void verify() throws Exception {
+        verifyFluidFaces();
         try (var config = new InputStreamReader(LumiaMixinVerifier.class.getResourceAsStream(
                 "/totem-lumen.client.mixins.json"), StandardCharsets.UTF_8)) {
             var mixins = JsonParser.parseReader(config).getAsJsonObject().getAsJsonArray("client");
-            for (String name : new String[]{"LumiaTerrainMixin", "LumiaPipelineCacheLifecycleMixin", "LumiaPipelineCacheAccessor", "LumiaGlassBackgroundMixin", "LumiaCompiledGlassMixin", "LumiaGlassShaderMixin", "LumiaWorldDrawMixin",
+            for (String name : new String[]{"FluidRendererCaptureMixin", "LumiaTerrainMixin", "LumiaPipelineCacheLifecycleMixin", "LumiaPipelineCacheAccessor", "LumiaGlassBackgroundMixin", "LumiaCompiledGlassMixin", "LumiaGlassShaderMixin", "LumiaWorldDrawMixin",
                     "LumiaActorDrawMixin", "LumiaShadowFeatureMixin", "LumiaParticleDrawMixin", "LumiaCloudDrawMixin", "LumiaWeatherDrawMixin", "LumiaSignGlowMixin"}) {
                 if (!mixins.contains(new com.google.gson.JsonPrimitive(name))) {
                     throw new AssertionError("Missing client mixin " + name);
@@ -139,7 +156,8 @@ final class LumiaMixinVerifier {
         method(ShaderManager.class, "loadConfigs",
                 "(Lnet/minecraft/server/packs/resources/ResourceManager;)Lnet/minecraft/client/renderer/ShaderManager$Configs;");
         for (String changed : new String[]{"", "shaders/core/lumia_terrain.vsh", "shaders/core/lumia_terrain.fsh",
-                "shaders/include/lumia_glass.glsl", "shaders/include/lumia_scene.glsl", "shaders/include/oit_common.glsl"}) {
+                "shaders/include/lumia_glass.glsl", "shaders/include/lumia_scene.glsl", "shaders/include/lumia_optics.glsl",
+                "shaders/include/oit_common.glsl"}) {
             boolean matches = LumiaGlassShaders.matchesTerrain(id -> {
                 var file = "/assets/" + id.getNamespace() + "/" + id.getPath();
                 return java.util.Optional.of(new net.minecraft.server.packs.resources.Resource(null,

@@ -24,7 +24,9 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 @Mixin(ChunkSectionsToRender.class)
 abstract class LumiaTerrainMixin implements LumiaGlassDemand.Batch {
     @Unique private boolean totemLumen$glassFree;
-    @Override public boolean totemLumen$glassFree() { return totemLumen$glassFree && LumiaGlassShaders.active(); }
+    @Override public boolean totemLumen$glassFree() {
+        return LumiaGlassShaders.active() && (totemLumen$glassFree || LumiaScene.glassBackgroundDisabled());
+    }
     @Override public void totemLumen$setGlassFree(boolean value) { totemLumen$glassFree = value; }
 
     @Shadow

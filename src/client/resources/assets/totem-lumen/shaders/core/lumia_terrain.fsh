@@ -72,26 +72,32 @@ void main() {
     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
     #else
     #ifdef LUMIA_TRANSLUCENT
-    const float reflectivity = 0.12;
+    bool waterFace = (terrainMaterial & 256) != 0;
+    bool nativeLit = waterFace && !lumiaWaterLighting();
+    float reflectivity = waterFace && !lumiaWaterReflections() ? 0.0 : 0.12;
     #else
+    const bool nativeLit = false;
     const float reflectivity = 0.025;
     #endif
     // Glass markings and ordinary translucent surfaces share the diffuse shader.
     // Unmarked glass has only its optical layer and skips diffuse lighting entirely.
     float metal = float((terrainMaterial >> 1) & 63) / 63.0;
     #ifdef LUMIA_TRANSLUCENT
-    if (!glassFace || glass.markings > 0.0)
+    if (!glassFace || (lumiaGlassRefraction() && glass.markings > 0.0))
     #endif
         color.rgb = lumiaShade(color.rgb, surfacePosition, normal, surfaceLight,
-                glassFace ? 0.0 : reflectivity, glassFace ? 0.0 : metal);
+                glassFace ? 0.0 : reflectivity, glassFace ? 0.0 : metal, nativeLit);
     #ifdef LUMIA_TRANSLUCENT
-    if (glassFace) {
+    bool opticalGlass = glassFace && (lumiaGlassRefraction() || glass.fresnel > 0.0);
+    if (opticalGlass) {
         float fog = FogColor.a * total_fog_value(sphericalVertexDistance, cylindricalVertexDistance,
                 FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd);
         color.rgb = lumiaGlassColor(glass, color.rgb, surfacePosition, normal, incident, projected, orientation, fog);
     }
+    #else
+    const bool opticalGlass = false;
     #endif
     color = mix(FogColor * vec4(1, 1, 1, color.a), color, chunkVisibility);
-    fragColor = calculateFinalColor(color, !glassFace);
+    fragColor = calculateFinalColor(color, !opticalGlass);
     #endif
 }
