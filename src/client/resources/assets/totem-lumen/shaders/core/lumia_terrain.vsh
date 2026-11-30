@@ -56,6 +56,22 @@ void main() {
     terrainMaterial = ((UV2.x >> 8) & 255) | (waterShade != 0 ? 256 : 0);
     surfaceLight = clamp(vec2(nativeLight) / 240.0, 0.0, 1.0);
     #if defined(LUMIA_TRANSLUCENT) && !defined(OIT_ALPHA_ONLY)
+    #ifdef LUMIA_PROBE_READ
+    if ((terrainMaterial & 384) == 384) {
+        // Cancel the fractional camera translation before adding the mesh height.
+        // This matches the collector's section-local float addition exactly.
+        int sectionY = ChunkPosition.y - CameraBlockPos.y + int(round(LumiaCameraInVolume.y + CameraOffset.y));
+        float key = (float(sectionY) + Position.y) + 1.0;
+        if (key >= 1.0 && key <= 97.0) {
+            for (int i = 0; i < 4; ++i) {
+                if (key == LumiaDirections[1][i]) {
+                    terrainMaterial |= (i + 1) << 9;
+                    break;
+                }
+            }
+        }
+    }
+    #endif
     bool nativeWater = waterShade != 0 && !lumiaWaterLighting();
     bool nativeGlass = (terrainMaterial & 1) != 0 && !lumiaGlassRefraction();
     if (nativeWater) vertexColor.rgb *= float(waterShade - 1) / 254.0;

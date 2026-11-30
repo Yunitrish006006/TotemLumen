@@ -3,6 +3,7 @@ package dev.totem.lumen.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.totem.lumen.integration.FluidRenderGeometryCapture;
+import dev.totem.lumen.integration.LumiaTerrainMaterials;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
@@ -38,9 +39,14 @@ public abstract class FluidRendererCaptureMixin {
     @ModifyArg(method = "tesselate", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/block/FluidRenderer;addFace(Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFFFFFFFFFFFFFFFFFIIZ)V"),
             index = 22, require = 3)
-    private int totemLumen$tagWater(int light, @Share("waterShade") LocalIntRef waterShade) {
+    private int totemLumen$tagWater(VertexConsumer builder,
+            float x0, float y0, float z0, float u0, float v0,
+            float x1, float y1, float z1, float u1, float v1,
+            float x2, float y2, float z2, float u2, float v2,
+            float x3, float y3, float z3, float u3, float v3,
+            int color, int light, boolean addBackFace, @Share("waterShade") LocalIntRef waterShade) {
         // The native sky light occupies bits 16..23. Zero in the high byte is ordinary terrain.
-        return light | (waterShade.get() << 24);
+        return LumiaTerrainMaterials.waterLight(light, waterShade.get(), y0, y1, y2, y3);
     }
 
     @Inject(method = "tesselate", at = @At("HEAD"))

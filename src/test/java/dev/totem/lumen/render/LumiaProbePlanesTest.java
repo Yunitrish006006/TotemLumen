@@ -22,6 +22,39 @@ class LumiaProbePlanesTest {
         return new RasterLightingVolume(-80, -16, -32, 1, sections);
     }
 
+    @Test void fractionalWaterPlaneTracksMeshChangesWithoutMovingTheCamera() {
+        var planes = new LumiaProbePlanes();
+        var farm = view(false);
+        float water = 17f + .8878889f;
+        assertTrue(planes.update(farm, 38, 19, 43, 1, 0, 0, water, 16));
+        assertContains(planes, water);
+        assertContains(planes, 17f);
+        assertFalse(planes.update(farm, 38, 19, 43, 1, 0, 0, water, 16));
+        assertTrue(planes.update(farm, 38, 19, 43, 1, 0, 0, 0f, 0));
+        for (float plane : planes.planes) assertNotEquals(water, plane);
+        assertFalse(planes.update(farm, 38, 19, 43, 1, 0, 0, 17f, 16));
+    }
+
+    @Test void tinyPoolUsesOnlySpareCapacityWhenAllFourGroundPlanesArePopular() {
+        var sections = new Section[SLOTS];
+        for (int sx = 0; sx < SECTIONS; sx++) for (int sz = 0; sz < SECTIONS; sz++) {
+            int[] blocks = new int[4096];
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++)
+                blocks[index(x, 5 + x / 4, z)] = 0xff000000;
+            sections[slot(sx, 0, sz)] = new Section(blocks);
+        }
+        var volume = new RasterLightingVolume(0, 0, 0, 1, sections);
+        var planes = new LumiaProbePlanes();
+        float water = 9.887889f;
+        planes.update(volume, 48, 24, 48, 0, -1, 0);
+        float[] land = planes.planes.clone();
+        for (float plane : land) assertNotEquals(0f, plane);
+        assertFalse(planes.update(volume, 48, 24, 48, 0, -1, 0, water, 1));
+        assertArrayEquals(land, planes.planes);
+        assertTrue(planes.update(volume, 48, 24, 48, 0, -1, 0, water, 1024));
+        assertContains(planes, water);
+    }
+
     @Test void retainsRaisedAndLoweredFarmRowsAndOverheadPorch() {
         var planes = new LumiaProbePlanes();
         var farm = view(false);

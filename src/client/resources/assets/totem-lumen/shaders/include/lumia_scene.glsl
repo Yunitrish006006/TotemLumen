@@ -782,19 +782,27 @@ const vec3 lumiaProbeBias = vec3(.0007, .0009, .0011);
 
 #if defined(LUMIA_PROBE_READ) && !defined(LUMIA_PROBE_WRITE)
 bool lumiaMeshPlane = false;
+bool lumiaWaterReceiver = false;
+int lumiaWaterLayer = -1;
 // Signed key magnitude packs the axis (Y=0, X=128, Z=256) and plane coordinate + 1.
 int lumiaProbePlane(vec3 origin, vec3 n, vec3 axis, vec3 u, vec3 v, int skipActors) {
     float component = dot(n, axis);
     bool exact = abs(component) == 1.0 && all(equal(n, component * axis));
-    if (skipActors != 0 || (!exact && (!lumiaMeshPlane || abs(component) < .99999))) return -1;
+    // Water probes use the exact same normal and biased height as the live rays.
+    bool relaxed = lumiaMeshPlane && !lumiaWaterReceiver;
+    if (skipActors != 0 || (!exact && (!relaxed || abs(component) < .99999))) return -1;
+    if (lumiaWaterReceiver && axis.y == 1.0 && !lumiaMeshPlane) return -1;
     float axisOffset = axis.x * 128.0 + axis.z * 256.0;
     float coord = dot(origin, axis);
     float key = sign(component) * (axisOffset + (coord - .03 * component + 1.0));
     for (int j = 0; j < 4; ++j) {
         float plane = LumiaDirections[1][j];
-        if (plane == 0.0 || abs(plane - key) > (lumiaMeshPlane ? .0005 : .0001)) continue;
+        if (plane == 0.0 || abs(plane - key) > (relaxed ? .0005 : .0001)) continue;
+        // Solid receiver descriptors lie on the sixteenth-block lattice. A new
+        // off-lattice water descriptor cannot certify another material's receiver.
+        if (!lumiaWaterReceiver && fract(plane * 16.0) != 0.0) continue;
         float probeCoord = abs(plane) - axisOffset - 1.0 + .03 * component;
-        if (!lumiaMeshPlane && coord + dot(lumiaProbeBias, axis) != probeCoord + dot(lumiaProbeBias, axis)) continue;
+        if (!relaxed && coord + dot(lumiaProbeBias, axis) != probeCoord + dot(lumiaProbeBias, axis)) continue;
         vec2 base = vec2(LumiaDirections[2][j], LumiaDirections[3][j]);
         vec2 local = vec2(dot(origin, u), dot(origin, v)) - base;
         if (all(greaterThanEqual(local, vec2(0))) && all(lessThanEqual(local, vec2(32)))) return j;
@@ -819,12 +827,19 @@ bool lumiaCachedDaylight(vec3 origin, vec3 n, int skipActors, out vec3 directSun
     vec3 axis = an.y >= max(an.x,an.z) ? vec3(0,1,0) : (an.x >= an.z ? vec3(1,0,0) : vec3(0,0,1));
     vec3 u = axis.x > .5 ? vec3(0,1,0) : vec3(1,0,0);
     vec3 v = abs(cross(axis,u));
-    int layer = lumiaProbePlane(origin, n, axis, u, v, skipActors);
+    int layer = -1;
+    if (lumiaWaterLayer >= 0 && skipActors == 0 && n.y > .99999 && all(lessThan(abs(n.xz), vec2(.0001)))) {
+        // The projected four-block placement square must stay in the exact row
+        // inspected by clearPlacement, including derivative roundoff at its corners.
+        float row = floor(LumiaDirections[1][lumiaWaterLayer] - 1.0 + .03);
+        if (origin.y - .001 >= row && origin.y + .001 < row + 1.0) layer = lumiaWaterLayer;
+    }
+    if (layer < 0) layer = lumiaProbePlane(origin, n, axis, u, v, skipActors);
     if (layer < 0) return false;
     vec2 uv = vec2(dot(origin,u),dot(origin,v));
     vec2 base = vec2(LumiaDirections[2][layer], LumiaDirections[3][layer]);
     vec2 local = uv - base;
-    if (any(greaterThanEqual(local, vec2(32)))) return false;
+    if (any(lessThan(local, vec2(0))) || any(greaterThanEqual(local, vec2(32)))) return false;
     ivec2 d = ivec2(floor(uv * 4.0) - base * 4.0) + ivec2(0,130 * layer);
     ivec2 a = ivec2(floor(uv * .25) - base * .25) + ivec2(130,130 * layer);
     vec4 direct0 = texelFetch(LumiaProbes, d, 0), ambient0 = texelFetch(LumiaProbes, a, 0);

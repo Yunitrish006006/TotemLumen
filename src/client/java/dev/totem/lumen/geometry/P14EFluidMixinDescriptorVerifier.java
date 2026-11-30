@@ -2,6 +2,8 @@ package dev.totem.lumen.geometry;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.totem.lumen.mixin.FluidRendererCaptureMixin;
+import dev.totem.lumen.integration.LumiaTerrainMaterials;
+import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
@@ -52,6 +54,11 @@ public final class P14EFluidMixinDescriptorVerifier {
             throw new IllegalStateException("FluidRenderer.addFace must return void");
         }
         verifyAddFaceCallback(addFace);
+        var waterArgs = Arrays.copyOf(addFace, addFace.length + 1);
+        waterArgs[addFace.length] = LocalIntRef.class;
+        if (FluidRendererCaptureMixin.class.getDeclaredMethod("totemLumen$tagWater", waterArgs).getReturnType() != int.class)
+            throw new IllegalStateException("Water tagger must modify packed light");
+        verifyFlatWaterTag();
 
         Method getBuilder = FluidRenderer.Output.class.getDeclaredMethod("getBuilder", ChunkSectionLayer.class);
         if (getBuilder.getReturnType() != VertexConsumer.class) {
@@ -64,6 +71,21 @@ public final class P14EFluidMixinDescriptorVerifier {
                         + "tintSource=BlockState+BlockAndTintGetter+BlockPos->int, "
                         + "addFace=VertexConsumer+20F+II+Z, output=ChunkSectionLayer->VertexConsumer"
         );
+    }
+
+    private static void verifyFlatWaterTag() {
+        int nativeLight = 0x00f00050;
+        int shaded = 0xa5000000 | nativeLight;
+        float y = 2.887889f;
+        if (LumiaTerrainMaterials.waterLight(nativeLight, 0, y, y, y, y) != nativeLight
+                || LumiaTerrainMaterials.waterLight(nativeLight, 0xa5, y, y, y, y) != (shaded | 0x8000))
+            throw new AssertionError("Flat water tag changed shade or native lighting");
+        for (int i = 0; i < 4; i++) {
+            float[] ys = {y, y, y, y};
+            ys[i] = Math.nextUp(y);
+            if (LumiaTerrainMaterials.waterLight(nativeLight, 0xa5, ys[0], ys[1], ys[2], ys[3]) != shaded)
+                throw new AssertionError("Sloped water was certified at corner " + i);
+        }
     }
 
     private static void verifyTesselateCallback(String methodName) {

@@ -53,6 +53,7 @@ final class LumiaMixinVerifier {
 
     static void verify() throws Exception {
         verifyFluidFaces();
+        verifyWaterPlaneMesh();
         try (var config = new InputStreamReader(LumiaMixinVerifier.class.getResourceAsStream(
                 "/totem-lumen.client.mixins.json"), StandardCharsets.UTF_8)) {
             var mixins = JsonParser.parseReader(config).getAsJsonObject().getAsJsonArray("client");
@@ -123,6 +124,44 @@ final class LumiaMixinVerifier {
                 "(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/commands/RenderPass;"
                 + "Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/pipeline/IndexType;"
                 + pipeline + pipeline + ")V");
+    }
+
+    private static void verifyWaterPlaneMesh() {
+        var format = com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK;
+        int stride = format.getVertexSize();
+        int position = format.getElement(com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_SEMANTIC_NAME).offset();
+        int uv = format.getElement(com.mojang.blaze3d.vertex.DefaultVertexFormat.UV2_SEMANTIC_NAME).offset();
+        var vertices = java.nio.ByteBuffer.allocate(4 * stride + 3).order(java.nio.ByteOrder.nativeOrder());
+        vertices.position(3);
+        float level = 2.887889f;
+        for (int i = 0; i < 4; i++) {
+            int p = vertices.position() + i * stride;
+            vertices.putFloat(p + position, i >= 2 ? 1f : 0f);
+            vertices.putFloat(p + position + 4, level);
+            vertices.putFloat(p + position + 8, i == 1 || i == 2 ? 1f : 0f);
+            vertices.putShort(p + uv + 2, (short) 0xfff0);
+        }
+        var votes = new it.unimi.dsi.fastutil.floats.Float2IntOpenHashMap();
+        var top = LumiaWaterPlanes.capture(vertices, 4, stride, position, uv);
+        LumiaWaterPlanes.addVotes(top, -4, 48, 0, votes);
+        if (!votes.isEmpty()) throw new AssertionError("Outside water voted inside the footprint");
+        LumiaWaterPlanes.addVotes(top, 0, 48, 0, votes);
+        if (LumiaWaterPlanes.bestHeight(votes, 60) != 48f + level || LumiaWaterPlanes.bestHeight(votes, 50) != -1)
+            throw new AssertionError("Lost native water height or selected its underside");
+        vertices.putFloat(3 + 3 * stride + position + 4, Math.nextUp(level));
+        if (LumiaWaterPlanes.capture(vertices, 4, stride, position, uv).length != 0)
+            throw new AssertionError("Tilted water entered the flat receiver cache");
+        vertices.putFloat(3 + 3 * stride + position + 4, level);
+        vertices.putShort(3 + stride + uv + 2, (short) 240);
+        if (LumiaWaterPlanes.capture(vertices, 4, stride, position, uv).length != 0)
+            throw new AssertionError("A partly untagged quad entered the water cache");
+        vertices.putShort(3 + stride + uv + 2, (short) 0xfff0);
+        for (int i = 0; i < 4; i++) {
+            int p = vertices.position() + i * stride + position;
+            vertices.putFloat(p, 1f - vertices.getFloat(p));
+        }
+        if (LumiaWaterPlanes.capture(vertices, 4, stride, position, uv).length != 0)
+            throw new AssertionError("Downward back face entered the water cache");
     }
 
     private static void verifyGlassDemand() throws Exception {
