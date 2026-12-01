@@ -23,12 +23,11 @@ public final class PackedRgbLight {
 
     /** 將三個尚未乘上 A 的色頻與強度 A 各自限制在 0～15，再打包為一個光值。強度為零或三色皆為零時回傳 0。 */
     public static char packRgba(int red, int green, int blue, int alpha) {
-        int boundedAlpha = clamp(alpha);
-        if (boundedAlpha == 0 || (red <= 0 && green <= 0 && blue <= 0)) {
+        if (alpha <= 0 || (red <= 0 && green <= 0 && blue <= 0)) {
             return 0;
         }
         return (char) (clamp(red) | (clamp(green) << 4)
-                | (clamp(blue) << 8) | (boundedAlpha << 12));
+                | (clamp(blue) << 8) | (clamp(alpha) << 12));
     }
 
     /**
