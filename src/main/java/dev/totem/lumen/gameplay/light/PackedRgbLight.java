@@ -2,17 +2,24 @@ package dev.totem.lumen.gameplay.light;
 
 /** 將一格遊戲光照存成 16 位元；由低位到高位依序為 R、G、B、A，各佔 4 位元。RGB 保存色彩比例，A 保存光照強度。 */
 public final class PackedRgbLight {
+    // 常數
     public static final int MAX_CHANNEL = 15;
     public static final int MASK = 0xF;
 
-    /** 限制此工具類別的實例化；呼叫端直接使用靜態方法處理光值。 */
-    private PackedRgbLight() {
-    }
+    // 共用工具
 
     /** 將單一數值限制在 4 位元可表示的 0～15，低於下限取 0，高於上限取 15。 */
     private static int clamp(int value) {
         return Math.max(0, Math.min(MAX_CHANNEL, value));
     }
+
+    // 建構子
+
+    /** 限制此工具類別的實例化；呼叫端直接使用靜態方法處理光值。 */
+    private PackedRgbLight() {
+    }
+
+    // 光值編碼
 
     /** 將三個尚未乘上 A 的色頻與強度 A 各自限制在 0～15，再打包為一個光值。強度為零或三色皆為零時回傳 0。 */
     public static char packRgba(int red, int green, int blue, int alpha) {
@@ -22,46 +29,6 @@ public final class PackedRgbLight {
         }
         return (char) (clamp(red) | (clamp(green) << 4)
                 | (clamp(blue) << 8) | (boundedAlpha << 12));
-    }
-
-    /** 讀出儲存的紅色色頻（0～15），供需要原始色彩比例的運算使用。 */
-    public static int hueRed(int packed) {
-        return packed & MASK;
-    }
-
-    /** 讀出儲存的綠色色頻（0～15），供需要原始色彩比例的運算使用。 */
-    public static int hueGreen(int packed) {
-        return (packed >>> 4) & MASK;
-    }
-
-    /** 讀出儲存的藍色色頻（0～15），供需要原始色彩比例的運算使用。 */
-    public static int hueBlue(int packed) {
-        return (packed >>> 8) & MASK;
-    }
-
-    /** 從最高 4 位元讀出光照強度 A（0～15），供衰減與亮度換算使用。 */
-    public static int alpha(int packed) {
-        return (packed >>> 12) & MASK;
-    }
-
-    /** 回傳套用光照強度後的紅光亮度，將「紅色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
-    public static int red(int packed) {
-        return (hueRed(packed) * alpha(packed) + 7) / 15;
-    }
-
-    /** 回傳套用光照強度後的綠光亮度，將「綠色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
-    public static int green(int packed) {
-        return (hueGreen(packed) * alpha(packed) + 7) / 15;
-    }
-
-    /** 回傳套用光照強度後的藍光亮度，將「藍色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
-    public static int blue(int packed) {
-        return (hueBlue(packed) * alpha(packed) + 7) / 15;
-    }
-
-    /** 直接回傳封裝的光照強度 A，等同 {@link #alpha(int)}。即使三色的實際亮度都比 A 小，仍回傳 A。 */
-    public static int maxChannel(int packed) {
-        return alpha(packed);
     }
 
     /**
@@ -95,6 +62,50 @@ public final class PackedRgbLight {
                 intensity
         );
     }
+
+    // 色頻與強度讀取
+
+    /** 讀出儲存的紅色色頻（0～15），供需要原始色彩比例的運算使用。 */
+    public static int hueRed(int packed) {
+        return packed & MASK;
+    }
+
+    /** 讀出儲存的綠色色頻（0～15），供需要原始色彩比例的運算使用。 */
+    public static int hueGreen(int packed) {
+        return (packed >>> 4) & MASK;
+    }
+
+    /** 讀出儲存的藍色色頻（0～15），供需要原始色彩比例的運算使用。 */
+    public static int hueBlue(int packed) {
+        return (packed >>> 8) & MASK;
+    }
+
+    /** 從最高 4 位元讀出光照強度 A（0～15），供衰減與亮度換算使用。 */
+    public static int alpha(int packed) {
+        return (packed >>> 12) & MASK;
+    }
+
+    /** 直接回傳封裝的光照強度 A，等同 {@link #alpha(int)}。即使三色的實際亮度都比 A 小，仍回傳 A。 */
+    public static int maxChannel(int packed) {
+        return alpha(packed);
+    }
+
+    /** 回傳套用光照強度後的紅光亮度，將「紅色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
+    public static int red(int packed) {
+        return (hueRed(packed) * alpha(packed) + 7) / 15;
+    }
+
+    /** 回傳套用光照強度後的綠光亮度，將「綠色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
+    public static int green(int packed) {
+        return (hueGreen(packed) * alpha(packed) + 7) / 15;
+    }
+
+    /** 回傳套用光照強度後的藍光亮度，將「藍色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
+    public static int blue(int packed) {
+        return (hueBlue(packed) * alpha(packed) + 7) / 15;
+    }
+
+    // 光照運算
 
     /**
      * 合併兩個打包光值：每個色頻分別選取較大的「色頻 × A」乘積，輸出 A 取兩者中較大的強度。
