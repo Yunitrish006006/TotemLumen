@@ -46,6 +46,7 @@ public final class BlockTextureColor {
     private BlockTextureColor() {}
 
     public static EmissionColor forBlock(String id) {
+        // 先查隨模組打包的色表，缺少時才取樣原始材質並快取。專用伺服器即使沒有材質檔，也能採用預設色。
         return colors.computeIfAbsent(id, key -> {
             try {
                 var block = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(key));

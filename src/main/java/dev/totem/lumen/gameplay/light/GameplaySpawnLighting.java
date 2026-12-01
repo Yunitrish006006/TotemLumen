@@ -18,6 +18,7 @@ public final class GameplaySpawnLighting {
             EntityType<?> entityType
     ) {
         ServerGameplayLightEngine engine = ServerGameplayLightingManager.engine(level);
+        // 區段尚在重建，舊光值可能讓剛放下火把的位置仍被判為黑暗。這次先拒絕生成。
         if (!engine.isStable(pos)) {
             // Conservative convergence rule: a stale-dark value must never allow a natural hostile
             // spawn immediately after an authoritative light-source/occlusion change.
@@ -45,6 +46,7 @@ public final class GameplaySpawnLighting {
             );
         }
 
+        // 生物對方塊光、維度環境光的感受分別換算後取較亮者，再交給該維度的生成門檻檢查。
         int effectiveBlock = Math.max(blockBrightness, environmentBrightness);
         var dimensionType = level.dimensionType();
         if (effectiveBlock > dimensionType.monsterSpawnBlockLightLimit()) {

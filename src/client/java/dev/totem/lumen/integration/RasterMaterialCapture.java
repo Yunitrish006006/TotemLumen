@@ -54,6 +54,7 @@ public final class RasterMaterialCapture {
     /** Borrowed for this frame only. Never consume a prior frame after a skipped/failed capture. */
     public record Frame(GpuTextureView color, GpuTextureView depth) { }
 
+    // 材質預覽的顏色與深度必須來自同一幀、同一裝置與相同尺寸。用舊的捕捉結果著色會把材質貼到別的表面。
     public static Frame lightingFrame(GpuDevice gpu, int width, int height) {
         if (!lightingPreviewRequested() || !enabled() || !capturedThisFrame || device != gpu
                 || color == null || color.getWidth(0) != width || color.getHeight(0) != height) return null;

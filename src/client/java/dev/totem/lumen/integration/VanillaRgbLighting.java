@@ -284,6 +284,7 @@ public final class VanillaRgbLighting {
         out[0] = 0.0f;
         out[1] = 0.0f;
         out[2] = 0.0f;
+        // 頂點可以落在兩個方塊之間。依三軸距離混合鄰近八格的 RGB，表面跨過方塊邊界時亮度才能平順變化。
         if (light.interpolationSectionEmpty(baseX, baseY, baseZ)) return;
         for (int dy = 0; dy <= 1; dy++) {
             float weightY = dy == 0 ? 1.0f - fractionY : fractionY;

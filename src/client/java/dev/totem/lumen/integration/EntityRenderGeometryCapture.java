@@ -83,6 +83,7 @@ public final class EntityRenderGeometryCapture {
         if ((!context.hadModelSubmission && !context.hadItemSubmission)
                 || context.positions.isEmpty()) return;
 
+        // 把這次提交的頂點與 UV 複製成一份姿勢快照，同時記下世界位置。之後實體移動或模型重用時，光追仍能讀到這次的姿勢。
         DynamicEntitySnapshot snapshot = new DynamicEntitySnapshot(
                 context.instanceId,
                 context.dimensionId,

@@ -9,6 +9,7 @@ final class PackedServerPos {
     }
 
     static long pack(int x, int y, int z) {
+        // 佇列用一個 long 存一個位置。X、Z 各占 26 位元，Y 占 12 位元；解碼時用算術右移還原各軸的負數。
         return ((long) x & XZ_MASK) << 38
                 | ((long) z & XZ_MASK) << 12
                 | ((long) y & Y_MASK);

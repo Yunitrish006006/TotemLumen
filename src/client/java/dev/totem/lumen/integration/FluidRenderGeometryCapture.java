@@ -77,6 +77,7 @@ public final class FluidRenderGeometryCapture {
             doubleSided[i] = face.doubleSided;
         }
 
+        // 同一格水或岩漿的面要一起交給場景。頂點高度決定水面斜率，雙面旗標決定光線從下方是否也能命中。
         FluidGeometrySnapshot snapshot = new FluidGeometrySnapshot(
                 capture.dimensionId,
                 capture.fluidTypeId,

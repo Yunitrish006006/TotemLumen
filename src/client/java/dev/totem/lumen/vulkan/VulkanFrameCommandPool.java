@@ -64,6 +64,7 @@ public final class VulkanFrameCommandPool implements AutoCloseable {
 
     public synchronized void recycleAfterFence(VkCommandBuffer commandBuffer, Runnable afterRecycle) {
         ensureOpen();
+        // GPU 可能還在執行這份命令，所以等 Minecraft 的 fence 完成，再 reset 並放回池中供下一幀使用。
         inFlight++;
         RenderSystem.queueFencedTask(() -> {
             recycleCompleted(commandBuffer);

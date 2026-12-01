@@ -24,6 +24,7 @@ public record LightingWorldRule(float emissionR, float emissionG, float emission
     }
 
     public int gameplayStrengthOr(int blockStateEmission) {
+        // 資料包省略強度時沿用當前方塊狀態的亮度。明寫 0 則代表這筆規則會讓遊戲光值歸零。
         return gameplayStrength == USE_BLOCK_STATE ? blockStateEmission : gameplayStrength;
     }
 

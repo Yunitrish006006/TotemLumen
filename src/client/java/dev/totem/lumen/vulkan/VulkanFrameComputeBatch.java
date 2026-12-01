@@ -65,6 +65,7 @@ public final class VulkanFrameComputeBatch {
         if (result != VK10.VK_SUCCESS) {
             throw new IllegalStateException("vkEndCommandBuffer failed with VkResult " + result);
         }
+        // 把 compute 排入 Minecraft 本幀的圖形佇列，讓後面的世界合成依序讀到輸出。完成回呼另等 GPU fence。
         encoder.execute(commandBuffer);
         commandPool.recycleAfterFence(commandBuffer, afterGpuCompletion);
         finished = true;

@@ -48,6 +48,7 @@ public final class TotemLumenVideoSettingsIntegration {
         ));
     }
 
+    // 依選取的繪圖模式組裝畫質控制項，將操作交給 RendererSettings，選單上可調整的效果才能對應到實際的繪製路徑。
     public static void addQualityControls(
             VideoSettingsScreen screen,
             OptionsList list

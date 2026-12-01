@@ -34,6 +34,7 @@ public final class SceneUpdateQueue {
     public boolean offer(SceneUpdate update) {
         while (true) {
             int current = pending.get();
+            // 先替這筆更新預留名額，佇列滿了就回報丟棄次數，避免擷取速度超過消化速度時持續佔用記憶體。
             if (current >= maxPending) {
                 dropped.incrementAndGet();
                 return false;

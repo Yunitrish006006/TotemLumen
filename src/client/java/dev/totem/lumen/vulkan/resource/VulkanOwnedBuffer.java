@@ -190,6 +190,7 @@ public final class VulkanOwnedBuffer implements AutoCloseable {
             return;
         }
         closed = true;
+        // close 會立即回收模組配置的 buffer 與記憶體；呼叫端須先確認 GPU 已用完，裝置和配置器仍由 Minecraft 管理。
         Vma.vmaDestroyBuffer(vma, vkBuffer, allocation);
     }
 

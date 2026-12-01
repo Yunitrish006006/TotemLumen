@@ -211,6 +211,7 @@ public final class P16MultipassReflection {
         if (program == null || scene == null) return;
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
+            // 主光照先寫入共用場景緩衝區。反射 pass 會從同一塊記憶體讀取並寫回結果，必須先讓前一個 dispatch 的寫入可見。
             VkBufferMemoryBarrier.Buffer baseToReflection = VkBufferMemoryBarrier.calloc(1, stack);
             baseToReflection.get(0)
                     .sType$Default()

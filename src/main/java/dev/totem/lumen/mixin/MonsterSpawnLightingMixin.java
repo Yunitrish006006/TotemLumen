@@ -27,6 +27,7 @@ abstract class MonsterSpawnLightingMixin {
             RandomSource random,
             CallbackInfoReturnable<Boolean> cir
     ) {
+        // 內層的亮度判定沒有傳入怪物種類。先暫存這次生成的種類，讓感光規則能查到它，返回時再清除。
         SpawnLightContext.push(entityType);
     }
 

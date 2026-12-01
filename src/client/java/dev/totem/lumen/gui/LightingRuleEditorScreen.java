@@ -61,6 +61,7 @@ public final class LightingRuleEditorScreen extends Screen {
         return new RuleSlider(left, y, panelWidth, min, max, initial, label, setter);
     }
 
+    // 按下確認會把這一條修改交回預覽頁的草稿清單，讓玩家可以一起檢查多條規則後再寫入資料包。
     private void stage() {
         try {
             parent.stage(new LightingRuleDraft(entry, red, green, blue, strength));

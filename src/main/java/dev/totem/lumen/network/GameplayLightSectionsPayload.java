@@ -40,6 +40,7 @@ public record GameplayLightSectionsPayload(
     }
 
     private void write(RegistryFriendlyByteBuf buffer) {
+        // 每包屬於同一維度、同一版光場，內含整個 16³ 區段的光值。末尾的 fullSync 決定收件端是否先清掉舊資料。
         buffer.writeIdentifier(dimension);
         buffer.writeVarLong(revision);
         buffer.writeVarInt(sections.size());

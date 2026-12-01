@@ -21,6 +21,7 @@ public final class VulkanCapabilityProbe {
             VK12.vkGetPhysicalDeviceProperties(device.vkDevice().getPhysicalDevice(), properties);
             VkPhysicalDeviceLimits limits = properties.limits();
 
+            // compute 命令會排進 Minecraft 的圖形佇列，必須查這個 queue family 的旗標。下方另記錄可選的硬體光追擴充。
             boolean graphicsSupportsCompute = queueFamilySupportsCompute(
                     stack, device, backendInfo.graphicsQueueFamily()
             );

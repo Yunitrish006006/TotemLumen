@@ -26,6 +26,7 @@ public final class P13EnvironmentCapture {
         TotemLumenClient.LOGGER.info("P13 environment capture registered");
     }
 
+    // 在讀得到遊戲世界的階段擷取環境狀態，後續的光照運算才能和這一幀的世界時間對齊。
     private static void capture(ClientLevel level) {
         if (!RendererSettings.rendererEnabled()) {
             return;

@@ -40,6 +40,7 @@ abstract class LumiaTerrainMixin implements LumiaGlassDemand.Batch {
         boolean active = RendererSettings.lumiaEnabled();
         if (!active && !TotemLumenClient.hasLumiaTerrainMeshes()) return;
         ChunkSectionLayer layer = args.get(0);
+        // 透明地形有時還要取樣不透明背景。先確認這批幾何需要的資源就緒，再替換原生單次與多重繪製用的管線。
         boolean shadedReady = active && LumiaScene.ready()
                 && (!layer.translucent() || totemLumen$glassFree() || LumiaGlassBackground.ready());
         RenderPipeline separate = args.get(4);

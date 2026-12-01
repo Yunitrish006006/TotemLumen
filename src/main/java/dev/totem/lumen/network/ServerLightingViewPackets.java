@@ -109,6 +109,7 @@ public final class ServerLightingViewPackets {
         }
     }
 
+    // 請求記錄版本、分類、頁碼、搜尋字與資料包。回覆帶回這組條件，畫面才能辨認較早發出的查詢。
     public record PageRequest(long revision, int category, int page, String query, String packId)
             implements CustomPacketPayload {
         public static final Type<PageRequest> TYPE = new Type<>(

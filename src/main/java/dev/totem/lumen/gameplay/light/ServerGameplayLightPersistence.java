@@ -60,6 +60,7 @@ final class ServerGameplayLightPersistence {
                 if (input.readInt() != MAGIC) {
                     return Optional.empty();
                 }
+                // 格式、求解器或規則一旦改變，舊數值就可能有不同意義。略過這份快取，讓區塊從現況重建。
                 int formatVersion = input.readInt();
                 int solverVersion = input.readInt();
                 int savedRulesHash = input.readInt();
@@ -144,6 +145,7 @@ final class ServerGameplayLightPersistence {
         }
 
         Path path = cachePath(level);
+        // 先把整份快取寫完並關閉，再取代舊檔；下次啟動才不會讀到只寫了一半的壓縮資料。
         Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
         try {
             Files.createDirectories(path.getParent());

@@ -61,6 +61,7 @@ public final class ClientHeldLightState {
         boolean lumia = RendererSettings.lumiaEnabled();
         List<Light> result = new ArrayList<>();
         // Older modded servers still own their equipment list. An empty snapshot can mean disabled.
+        // 先確認伺服器允許手持光，再決定能否從附近實體的裝備取得光源。舊版伺服器送來的空清單也可能表示停用。
         Boolean policy = enabled;
         boolean vanilla = payload == null && client.getConnection() != null
                 && !ClientPlayNetworking.canSend(ServerLightingViewPackets.PageRequest.TYPE);

@@ -37,6 +37,7 @@ public final class ServerGameplayLightingManager {
 
     public static void onLevelLoaded(ServerLevel level) {
         ServerGameplayLightEngine engine = engine(level);
+        // 快取依維度載入，避免主世界和地獄的同座標共用資料。區塊載入後還會再掃描核對。
         ServerGameplayLightPersistence.load(level).ifPresent(engine::installWarmState);
     }
 
@@ -98,6 +99,7 @@ public final class ServerGameplayLightingManager {
                 break;
             }
 
+            // 各維度分的是同一個 tick 剩餘的工作量與時間。增加活躍維度時，整台伺服器的預算仍由同一處控制。
             int workShare = Math.max(1, remainingWork / remainingEngines);
             long timeShare = Math.max(1L, remainingTime / remainingEngines);
             int consumed = candidate.tick(workShare, timeShare);
@@ -115,6 +117,7 @@ public final class ServerGameplayLightingManager {
         ServerGameplayLightEngine engine = engine(level);
         List<ServerGameplayLightEngine.SectionSnapshot> sections = engine.snapshotSections();
         long revision = engine.fieldRevision();
+        // 第一包要求用戶端清除舊場，後續同版本的包接著補區段。空世界也要送清除通知。
         if (sections.isEmpty()) {
             sendPacket(player, level, revision, List.of(), true);
             return;

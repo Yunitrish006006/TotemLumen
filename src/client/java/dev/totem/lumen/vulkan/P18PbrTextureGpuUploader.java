@@ -44,6 +44,7 @@ public final class P18PbrTextureGpuUploader {
     public static synchronized boolean packIfDirty(ByteBuffer buffer) {
         long textureRevision = LabPbrTextureRegistry.revision();
         long surfaceRevision = BlockSurfaceSetRegistry.revision();
+        // 表面對應表和紋理內容會分別更新，任一版本變動都要重打包，避免面上的 handle 指到舊貼圖。
         if (textureRevision == lastPackedTextureRevision
                 && surfaceRevision == lastPackedSurfaceRevision) {
             return false;

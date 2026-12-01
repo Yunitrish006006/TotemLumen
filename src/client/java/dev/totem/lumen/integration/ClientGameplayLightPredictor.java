@@ -176,6 +176,7 @@ public final class ClientGameplayLightPredictor {
         // removed before it has entered `sources`; derive the old value from the actual client
         // block state as well, otherwise the stale propagated field is never scheduled for a
         // rebuild and the light remains visible.
+        // 掃描可能還沒記下剛被挖掉的火把，因此也從舊方塊算一次光值；漏掉這步會讓預測光留在地形上。
         char oldSource = sources.getOrDefault(key, sourceFor(oldState));
         char nextSource = sourceFor(newState);
         boolean sourceChanged = oldSource != nextSource;
@@ -416,6 +417,7 @@ public final class ClientGameplayLightPredictor {
                 remaining -= primeTravelCorridor(player, start + TIME_BUDGET_NANOS / 2);
             }
         }
+        // 讓即時傳播、區塊掃描與校正輪流取得工作量。每 tick 同時限制步數與耗時，避免第一次走進亮區時卡住一整幀。
         while (remaining > 0 && System.nanoTime() - start < TIME_BUDGET_NANOS) {
             int used;
             var ready = nextPropagationQueue();
@@ -1250,6 +1252,7 @@ public final class ClientGameplayLightPredictor {
         return result;
     }
 
+    // 分批重建期間玩家仍可能編輯方塊。比對開工時的區塊狀態，呼叫端才能放棄使用過時輸入算出的結果。
     private static boolean chunkInputsCurrent(Map<ChunkKey, ChunkInputStamp> snapshot) {
         for (Map.Entry<ChunkKey, ChunkInputStamp> entry : snapshot.entrySet()) {
             ChunkKey key = entry.getKey();

@@ -61,6 +61,7 @@ public final class DimensionLightingRulesReloadListener extends SimpleReloadList
 
     @Override
     protected void apply(Prepared prepared, SharedState state) {
+        // 生怪時用維度識別碼查環境光。保留每個資料包的原始規則，玩家才能在預覽中看出覆寫差異。
         currentRules = prepared.rules();
         currentPackRules = prepared.packRules();
         TotemLumen.LOGGER.info("Loaded {} server dimension-lighting rule(s)", prepared.rules().size());

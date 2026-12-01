@@ -58,6 +58,7 @@ public final class LabPbrTextureRegistry {
     private LabPbrTextureRegistry() {
     }
 
+    // 模型擷取時只登記用到的 sprite；實際讀取貼圖交給 tick 的佇列，避免每次處理模型面都去查資源包。
     public static void observeSprite(String spriteId) {
         if (spriteId == null || spriteId.isBlank()) return;
         int handle = PbrTextureHandleRegistry.handleFor(spriteId);

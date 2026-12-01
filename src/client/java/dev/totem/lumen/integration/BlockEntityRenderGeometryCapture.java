@@ -40,6 +40,7 @@ public final class BlockEntityRenderGeometryCapture {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
 
+        // 記住這次方塊實體提交的起始變換。取出子模型頂點時用它的反矩陣消掉外層變換，箱蓋等活動零件才能和靜態方塊對齊。
         Matrix4f base = new Matrix4f(poseStack.last().pose());
         float determinant = base.determinant();
         if (!Float.isFinite(determinant) || Math.abs(determinant) < 1.0e-8f) return;

@@ -67,6 +67,7 @@ public final class TotemLumen implements ModInitializer {
                 ServerLightingViewPackets.PageRequest.TYPE, ServerLightingViewPackets.PageRequest.CODEC);
         ServerLightingViewService.register();
 
+        // 伺服器分別載入方塊光源、生物感光與維度環境三種規則。這些資料在專用伺服器也必須能獨立讀取。
         ResourceLoader serverData = ResourceLoader.get(PackType.SERVER_DATA);
         ServerLifecycleEvents.SERVER_STARTING.register(server -> ServerLightingConfigStore.loadInitial());
         ServerLightingCommands.register();
@@ -96,6 +97,7 @@ public final class TotemLumen implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(ServerGameplayLightingManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(ServerHeldLightManager::tick);
 
+        // 玩家中途加入時要先收到目前規則與所在維度的光場，才能從後續的增量更新接著算。
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) -> {
             if (ServerPlayNetworking.canSend(listener, LightingWorldRulesPayload.TYPE)) {
                 sender.sendPacket(new LightingWorldRulesPayload(

@@ -89,6 +89,7 @@ public final class MinecraftBlockModelMeshResolver {
         boolean hadStaticGeometry = false;
         boolean registryCapacityFallback = false;
 
+        // 直接取目前模型、位置與方塊狀態產生的四邊形，才能保留資源包的外形與面材質。六個標準立方體面可以改存較小的表面代碼。
         EmittedModelQuads model = emitModelQuads(state, level, pos);
         if (model.positions().length > 0) {
             hadStaticGeometry = true;
@@ -271,6 +272,7 @@ public final class MinecraftBlockModelMeshResolver {
         }
     }
 
+    // 模型帶的是整張 atlas 的 UV。把它換回單張 sprite 的座標，後續取樣獨立的材質貼圖時才會對到同一個像素。
     private static float normalizeSpriteUv(float atlasUv, float minimum, float span) {
         float local = (atlasUv - minimum) / span;
         if (Math.abs(local) < 0.000001f) return 0.0f;

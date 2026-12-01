@@ -115,6 +115,7 @@ public final class LumiaScene {
             boolean changed = !atlas.isComplete(volume) || materialChanged;
             boolean residentEdit = lastVolume != null && lastVolume != volume && atlas.isComplete(lastVolume)
                     && lastVolume.epoch == volume.epoch;
+            // 先把本幀的區段映射與材質傳給 GPU，再用同一個視窗原點換算實體和手持光的位置；座標系不同會讓陰影偏離物體。
             updateTextures(volume, offset, revision);
 
             var frame = client.gameRenderer.gameRenderState().levelRenderState;
@@ -164,6 +165,7 @@ public final class LumiaScene {
             directions.setColumn(0, sun);
             if (useProbes) probes.updateLighting(sky, sun);
             environment = RenderSystem.getDynamicUniforms().writeTransform(held, sky, offset, directions);
+            // 探針記錄目前天空與太陽下的取樣。切到不使用探針的品質時讓快取失效，切回來才會重新計算。
             if (useProbes) probes.draw(gpu, orbit);
             else probes.invalidate();
             if (!logged) {

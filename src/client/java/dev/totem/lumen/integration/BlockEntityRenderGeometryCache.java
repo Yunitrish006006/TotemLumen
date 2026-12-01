@@ -58,6 +58,7 @@ public final class BlockEntityRenderGeometryCache {
                     entry.staticPositions = null;
                     needsSectionRefresh = true;
                 } else if (entry.staticPositions != null) {
+                    // 合併靜態外形與新姿勢後更新既有網格。沿用同一個 mesh ID，箱蓋每次轉動時就不必重建整個區段。
                     BlockModelMeshRegistry.DynamicUpsertResult result = BlockModelMeshRegistry.upsertDynamic(
                             key,
                             concatenate(entry.staticPositions, entry.supplementalPositions)

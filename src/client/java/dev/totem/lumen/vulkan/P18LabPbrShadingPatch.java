@@ -15,6 +15,7 @@ final class P18LabPbrShadingPatch {
     }
 
     static String apply(String source) {
+        // 命中確定後再依 UV 取樣材質包的法線、粗糙度與發光等資料，讓光照和反射對同一表面使用一致的材質。
         String environmentMarker = "vec3 p13EnvironmentSurfaceRadiance(\n";
         if (!source.contains(environmentMarker)) {
             throw new IllegalStateException("P18C shader marker missing: environment surface radiance");

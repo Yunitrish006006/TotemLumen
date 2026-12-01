@@ -64,6 +64,7 @@ public final class EffectiveLightingRules {
                 }
             }
         }
+        // 管理員可以只改顏色或只改強度。未指定的欄位繼承既有規則，並記下這筆覆寫的來源供預覽查詢。
         for (Map.Entry<Identifier, ServerLightingConfig.BlockOverride> entry
                 : config.blockOverrides().entrySet()) {
             Identifier id = entry.getKey();

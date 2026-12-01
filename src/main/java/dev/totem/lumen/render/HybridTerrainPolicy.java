@@ -11,6 +11,7 @@ public final class HybridTerrainPolicy {
 
     public static int outputRows(int renderHeight, boolean hybrid) {
         if (renderHeight <= 0) throw new IllegalArgumentException("Non-positive render height");
+        // 混合模式把光追顏色與命中深度分別存到輸出圖的兩半，因此高度要加倍；合成 shader 會依此排列讀回同一條光線的兩筆資料。
         return Math.multiplyExact(renderHeight, hybrid ? 2 : 1);
     }
 

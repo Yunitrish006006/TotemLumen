@@ -179,6 +179,7 @@ public final class RasterLightingRenderer {
             // uploads catch up. Submit copies only; native world rendering remains the fallback.
             boolean complete = prepared == uploaded.length;
             RasterPreparationHud.sections(prepared, uploaded.length);
+            // 視窗的 slot 會重用。新區段尚未傳完時先送出複製命令，讓這一幀繼續顯示原生畫面，以免沿用上一區的遮光物。
             if (pendingUploads) { encoder.submit(); ready = false; return; }
             operation = Stage.FRAME;
             if (complete) RasterPreparationHud.stage(operation);
@@ -207,6 +208,7 @@ public final class RasterLightingRenderer {
                     selectedLights = lights;
                 }
             }
+            // 一般模式先複製 Minecraft 的畫面，合成時才有獨立的底色可以讀。材質預覽則用剛擷取的顏色和配對深度。
             if (!materialPreview) encoder.copyTextureToTexture(color, sceneCopy, 0, 0, 0, 0, 0, w, h);
             Matrix4f inverse = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix).invert();
             Matrix4f metadata = new Matrix4f().zero().setColumn(0, new Vector4f(RasterLightingVolume.RAY_DISTANCE,

@@ -39,6 +39,7 @@ public final class LumiaVoxelAtlas {
                     pending = true;
                 }
             }
+            // 只有對應的區段已傳到這個實體圖塊，才發布非零索引。相機跨區塊時，讀取端才不會把上一區的資料當成新區。
             int entry = section != null && section == resident[tile] ? tile + 1 : 0;
             changed |= mapping[slot] != entry;
             mapping[slot] = entry;

@@ -53,12 +53,14 @@ public final class RgbLightAttenuation {
     }
 
     public static int attenuationLoss(int alpha, int dampening) {
+        // 光每走一格至少衰減一級，遮光方塊可讓損耗更大。這個下限也限制了區段重建需要讀取的範圍。
         int loss = Math.max(1, dampening);
         if (alpha % 5 == 3) loss++;
         return loss;
     }
 
     public static int roundedAttenuationLoss(int alpha, float previousDistance, float nextDistance) {
+        // 圓形光場以起點到前、後兩格的距離差估計損耗，整數邊界的取整方式會改變光圈形狀。
         int loss = Math.max(1,
                 (int) Math.floor(nextDistance + 0.0001f)
                         - (int) Math.floor(previousDistance + 0.0001f));

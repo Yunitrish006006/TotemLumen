@@ -129,6 +129,7 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
                         exception
                 );
             }
+            // 上方的 loaded 決定世界真正採用的規則；此處另外保留各資料包的版本，讓預覽能解釋覆寫來源。
             for (Resource layer : state.resourceManager().getResourceStack(resourceId)) {
                 try (Reader reader = layer.openAsReader()) {
                     byPack.computeIfAbsent(layer.sourcePackId(), ignored -> new LinkedHashMap<>())

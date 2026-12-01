@@ -5,6 +5,7 @@ package dev.totem.lumen.gpu;
  * Changes to these values are format changes and must be made deliberately.
  */
 public final class GpuSceneAbi {
+    // 區段有 4096 個體素，各用一個 32 位元整數。下方材質表的欄位偏移則以 byte 計，與 shader 內以 word 定址的單位不同。
     public static final int MATERIAL_ID_BYTES = Integer.BYTES;
     public static final int SECTION_VOXELS = 16 * 16 * 16;
     public static final int SECTION_VOXEL_BYTES = SECTION_VOXELS * MATERIAL_ID_BYTES;

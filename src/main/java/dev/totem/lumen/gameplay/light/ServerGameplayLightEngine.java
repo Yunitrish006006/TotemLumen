@@ -146,6 +146,7 @@ public final class ServerGameplayLightEngine {
             ServerSectionKey key = iterator.next();
             // Core/halo rebuilds are staged off-field. Still publish only sections whose output
             // core is no longer dirty so a client never observes an obsolete revision.
+            // 一般重建中的區段等到提交才送；從磁碟載入的暫用值可先送出，待現場掃描完成再校正。
             if (dirtySections.containsKey(key) && !provisionalWarmSections.contains(key)) {
                 continue;
             }
@@ -341,6 +342,7 @@ public final class ServerGameplayLightEngine {
         int previousDampening = oldState.getLightDampening();
         int nextDampening = newState.getLightDampening();
 
+        // 光源本身與途中遮擋都會改變鄰格亮度。即使新舊方塊都不發光，也要比對遮光量才能處理放牆、拆牆。
         updateIndexedSource(ServerBlockKey.from(pos), nextSource, nextEmitter);
         if (previousSource != nextSource
                 || previousEmitter != nextEmitter
@@ -406,6 +408,7 @@ public final class ServerGameplayLightEngine {
         boolean scanTurn = true;
 
         while (remaining > 0 && System.nanoTime() - start < timeBudgetNanos) {
+            // 把掃描與重建拆成可續跑的小段，讓大量新區塊載入時，已有光源的更新仍有機會前進。
             int slice = Math.min(WORK_SLICE, remaining);
             int consumed = 0;
 
@@ -543,6 +546,7 @@ public final class ServerGameplayLightEngine {
     private void finishActiveRebuild() {
         LightRebuildTask finished = activeRebuild;
         ServerSectionKey anchor = finished.anchor;
+        // 一個重建可能跨越數個 tick。若期間有區塊卸載或再次編輯，捨棄這次結果並排回佇列，避免舊光覆蓋新狀態。
         boolean inputsCurrent = finished.inputsCurrent();
         boolean changed = false;
         if (inputsCurrent) {
@@ -1074,6 +1078,7 @@ public final class ServerGameplayLightEngine {
                 return;
             }
             mutablePos.set(x, y, z);
+            // 把來源的光穿過目的方塊，再逐色取較亮值。只有暫存光場真的改變才繼續往外傳。
             int candidate = GameplayLightSource.attenuate(fromPacked, level.getBlockState(mutablePos));
             if (candidate != 0 && setStagedMax(x, y, z, candidate)) {
                 queue.add(PackedServerPos.pack(x, y, z), candidate);
@@ -1106,6 +1111,7 @@ public final class ServerGameplayLightEngine {
             return chunkInputsCurrent(inputSnapshot);
         }
 
+        // 外圍一圈只提供鄰近光源的輸入。每份工作只寫回自己的核心區段，重疊的工作才不會互相覆寫。
         boolean publishCore() {
             boolean changed = false;
             int minY = Math.max(level.getMinY(), anchor.minBlockY());

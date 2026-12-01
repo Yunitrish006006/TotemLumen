@@ -18,6 +18,7 @@ public final class LumiaTerrainMaterials {
     }
 
     public static void tagTerrain(MutableQuadView quad, BlockState state) {
+        // 藉由頂點光照欄位的高位元，讓地形 shader 辨認玻璃、金屬與平面。重新編碼時要一併核對 lumia_terrain.vsh 的解碼。
         int glass = LumiaGlassMaterials.id(state);
         int tag;
         if (glass >= 0) {

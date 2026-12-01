@@ -42,6 +42,7 @@ vec4 calculateFinalColor(vec4 color, bool applyAtmosphere) {
     return apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
 }
 
+// Minecraft 已決定本像素屬於哪個地形面。從原生貼圖與頂點資料解出表面材質，再把光照送到目前的透明或不透明階段。
 void main() {
     vec4 color = (UseRgss == 1 ? sampleRGSS(Sampler0, texCoord0, 1.0f / TextureSize) : sampleNearest(Sampler0, texCoord0, 1.0f / TextureSize)) * vertexColor;
     vec3 area = cross(dFdx(surfacePosition), dFdy(surfacePosition));

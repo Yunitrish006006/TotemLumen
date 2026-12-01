@@ -61,6 +61,7 @@ public final class HybridTerrainRenderer {
         }
         // Reconstruct relative to the current camera to avoid introducing additional far-world
         // precision loss. Reproject into the camera belonging to the queued RT color/depth pair.
+        // 先用本幀相機把深度還原成位置，再交給 shader 投影到產生光追結果的相機。這兩個時間點的視角可能不同。
         Matrix4f inverse = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix).invert();
         Matrix4f metadata = new Matrix4f();
         metadata.setColumn(0, new Vector4f(basis[0][0], basis[0][1], basis[0][2],

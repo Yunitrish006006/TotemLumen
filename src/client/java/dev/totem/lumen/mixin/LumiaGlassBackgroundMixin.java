@@ -78,6 +78,7 @@ abstract class LumiaGlassBackgroundMixin {
             return;
         }
         var target = targets.main.get();
+        // 等不透明 pass 關閉後才複製顏色與深度。玻璃折射因此能讀取它後面的場景，也能避免在附件仍被寫入時複製它。
         deferred.set(() -> {
             LumiaGlassBackground.capture(target);
             try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(

@@ -41,6 +41,7 @@ public final class LumiaPreparation {
     static int actorMode(int maxQuads, int baseQuality) {
         if (maxQuads > 0 && maxQuads <= LumiaPipelines.DENSE_QUAD_THRESHOLD) return 0;
         int mode = maxQuads == 0 ? LumiaPipelines.NO_ACTORS : LumiaPipelines.DENSE_ACTORS;
+        // 先要求適合目前投影實體數量與面數的版本；這裡只回傳已安裝的模式，讓背景編譯期間仍有通用地形管線可用。
         requestedActorMode = mode;
         int quality = baseQuality | mode;
         var solid = ChunkSectionLayer.SOLID;

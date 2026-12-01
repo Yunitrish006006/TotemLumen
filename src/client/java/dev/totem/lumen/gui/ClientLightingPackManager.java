@@ -38,6 +38,7 @@ public final class ClientLightingPackManager {
 
     private ClientLightingPackManager() {}
 
+    // 資料包放在世界目錄。只有持有單機伺服器的客戶端能在這裡管理它，遠端連線透過封包查看伺服器公布的規則。
     public static boolean canManage(Minecraft client) {
         return client.hasSingleplayerServer() && client.getSingleplayerServer() != null;
     }
@@ -249,6 +250,7 @@ public final class ClientLightingPackManager {
                 transaction = Files.createTempDirectory(datapacks.getParent(), ".totem-lumen-edit-");
                 Path staging = transaction.resolve("staging");
                 Path backup = transaction.resolve("backup");
+                // 先在暫存目錄完成整批修改，再保留原包並換入新版；如果伺服器重載失敗，仍能還原原先可用的內容。
                 copyPackForEdit(original, staging, name, batch);
                 installEditedPack(original, staging, backup);
                 installed = true;

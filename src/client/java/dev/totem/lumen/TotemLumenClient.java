@@ -120,6 +120,7 @@ public final class TotemLumenClient implements ClientModInitializer {
         RendererBootstrap.initialize();
         // Register the environment capture first so its END_EXTRACTION callback runs before the
         // scene bridge constructs the immutable FrameSnapshot for the same frame.
+        // 環境擷取要先註冊。場景擷取在同一次事件稍後建立幀快照時，才能取到這一幀的環境資料。
         P13EnvironmentCapture.initialize();
         SceneExtractionBridge.initialize();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {

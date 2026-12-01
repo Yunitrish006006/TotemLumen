@@ -50,6 +50,7 @@ public final class P17DynamicEntityGpuUploader {
         if (state.revision() == lastPackedRevision
                 && materialRevision == lastPackedMaterialRevision) return false;
 
+        // 姿勢和材質各有版本。移動只需更新幾何，材質改動才重寫材質資料；兩者都可能改變像素命中的表面。
         boolean materialPayloadDirty = materialRevision != lastPackedMaterialRevision;
         packState(buffer, state, materialPayloadDirty);
         invalidateHistoryRead(buffer);

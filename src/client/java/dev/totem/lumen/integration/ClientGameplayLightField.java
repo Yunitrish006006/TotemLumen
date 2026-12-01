@@ -58,6 +58,7 @@ public final class ClientGameplayLightField {
     public static synchronized void apply(GameplayLightSectionsPayload payload) {
         String dimension = payload.dimension().toString();
         long previousRevision = SERVER_REVISIONS.getOrDefault(dimension, -1L);
+        // 完整同步可以分成多包並共用版本號，只丟棄更舊的版本；若擋掉相同版本，後續區段就收不到了。
         if (payload.revision() < previousRevision) {
             return;
         }
@@ -85,6 +86,7 @@ public final class ClientGameplayLightField {
         }
         for (GameplayLightSectionsPayload.Section section : payload.sections()) {
             Key key = new Key(dimension, section.x(), section.y(), section.z());
+            // 伺服器已算完這個區段。撤下暫時預測時保留舊值，與封包中的新值逐一比對，才能找出哪些網格要重畫。
             authoritativeSections.add(key);
             speculativeSections.remove(key);
             char[] previous = LOCAL_SECTIONS.remove(key);

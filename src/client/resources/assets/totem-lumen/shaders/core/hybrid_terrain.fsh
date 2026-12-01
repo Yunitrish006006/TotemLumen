@@ -34,6 +34,7 @@ void main() {
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) discard;
     ivec2 extent = textureSize(TotemSampler, 0) / ivec2(1, 2);
     ivec2 pixel = ivec2(uv * vec2(extent));
+    // 把重投影的位置跟光追當時記錄的距離比對。玩家轉頭或移動後，落在同一像素的物體可能已經換了。
     float tracedDistance = rayDepth(pixel, extent);
     if (isnan(tracedDistance) || isinf(tracedDistance) || tracedDistance <= 0.0) discard;
     // Never paint a ray miss, a different foreground surface, or a disoccluded background.

@@ -13,6 +13,7 @@ public final class SectionCoordinates {
     }
 
     public static int blockToSection(int blockCoordinate) {
+        // 每個 section 沿一軸佔 16 格。−1 到 −16 都在第 −1 區；若用整數除法，−1 會落進第 0 區，區塊邊界的更新就會送錯地方。
         return Math.floorDiv(blockCoordinate, SECTION_SIZE);
     }
 
@@ -27,6 +28,7 @@ public final class SectionCoordinates {
             int blockZ,
             Consumer<SectionKey> consumer
     ) {
+        // 相鄰方塊的表面也可能需要重建。先算編輯點前後各一格落在哪些 section，再逐區通知；在三軸交界，最多會碰到八區。
         int minSectionX = blockToSection(blockX - 1);
         int maxSectionX = blockToSection(blockX + 1);
         int minSectionY = blockToSection(blockY - 1);
