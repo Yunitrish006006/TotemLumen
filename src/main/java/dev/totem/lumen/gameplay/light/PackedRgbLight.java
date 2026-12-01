@@ -14,15 +14,16 @@ public final class PackedRgbLight {
         blue = clamp(blue);
         // 只有輸入缺少 A 時，才用最亮的實際色頻推算強度。
         int intensity = Math.max(red, Math.max(green, blue));
-        return intensity == 0 ? 0 : packEffectiveChannels(red, green, blue, intensity);
+        return intensity == 0 ? 0 : packProducts(red * MAX_CHANNEL, green * MAX_CHANNEL, blue * MAX_CHANNEL, intensity);
     }
 
-    // RGB 已含強度。依指定的 A 換回色彩比例，讀取時才能還原同一組實際亮度。
-    private static char packEffectiveChannels(int red, int green, int blue, int intensity) {
+    // 乘積介於 0 到 225；寫回 4 位元色頻時才除以輸出 A，加上半個除數以四捨五入。
+    private static char packProducts(int redProduct, int greenProduct, int blueProduct, int intensity) {
+        int half = intensity / 2;
         return packRgba(
-                Math.round(red * 15.0f / intensity),
-                Math.round(green * 15.0f / intensity),
-                Math.round(blue * 15.0f / intensity),
+                (redProduct + half) / intensity,
+                (greenProduct + half) / intensity,
+                (blueProduct + half) / intensity,
                 intensity
         );
     }
@@ -87,15 +88,15 @@ public final class PackedRgbLight {
     public static char componentMax(int left, int right) {
         if (left == 0) return (char) right;
         if (right == 0 || left == right) return (char) left;
-        // 兩格都有光才混合。A 沿用較強的輸入；逐色比較的是兩道光各自實際照出的亮度。
+        // 兩格都有光才混合。A 沿用較強的輸入；逐色直接比較「色頻 × A」，避免把不同的亮度先捨入成同一級。
         int leftIntensity = alpha(left);
         int rightIntensity = alpha(right);
-        int leftRed = red(left);
-        int leftGreen = green(left);
-        int leftBlue = blue(left);
-        int rightRed = red(right);
-        int rightGreen = green(right);
-        int rightBlue = blue(right);
+        int leftRed = hueRed(left) * leftIntensity;
+        int leftGreen = hueGreen(left) * leftIntensity;
+        int leftBlue = hueBlue(left) * leftIntensity;
+        int rightRed = hueRed(right) * rightIntensity;
+        int rightGreen = hueGreen(right) * rightIntensity;
+        int rightBlue = hueBlue(right) * rightIntensity;
         if (leftIntensity >= rightIntensity
                 && leftRed >= rightRed && leftGreen >= rightGreen && leftBlue >= rightBlue) {
             return (char) left;
@@ -104,7 +105,7 @@ public final class PackedRgbLight {
                 && rightRed >= leftRed && rightGreen >= leftGreen && rightBlue >= leftBlue) {
             return (char) right;
         }
-        return packEffectiveChannels(
+        return packProducts(
                 Math.max(leftRed, rightRed),
                 Math.max(leftGreen, rightGreen),
                 Math.max(leftBlue, rightBlue),

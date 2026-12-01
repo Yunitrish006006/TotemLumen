@@ -62,6 +62,15 @@ final class PackedRgbLightTest {
     }
 
     @Test
+    void comparesExactProductsAndRoundsOnlyWhenPackingTheMixedCell() {
+        char first = PackedRgbLight.packRgba(13, 0, 2, 11);
+        char second = PackedRgbLight.packRgba(8, 8, 0, 3);
+        char expected = PackedRgbLight.packRgba(13, 2, 2, 11);
+        assertEquals(expected, PackedRgbLight.componentMax(first, second));
+        assertEquals(expected, PackedRgbLight.componentMax(second, first));
+    }
+
+    @Test
     void propagationRetainsStoredIntensityUntilLightsMeet() {
         char red = PackedRgbLight.packRgba(5, 0, 0, 12);
         char propagated = PackedRgbLight.attenuate(red, 1);
