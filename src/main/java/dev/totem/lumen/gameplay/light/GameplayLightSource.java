@@ -12,6 +12,7 @@ public final class GameplayLightSource {
     }
 
     public static char packedFor(BlockState state, LightingWorldRule rule) {
+        // 先看當前方塊狀態是否發光，再套用規則。熄滅的燈即使有自訂顏色也應輸出零。
         int vanillaEmission = state.getLightEmission();
         if (vanillaEmission <= 0) {
             return 0;

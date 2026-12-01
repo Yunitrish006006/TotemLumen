@@ -46,6 +46,7 @@ final class LumiaActorAtlas {
 
     GpuTextureView view() { return view; }
 
+    // 將實體頂點轉到體素視窗的相對座標，並附上各實體的包圍範圍與頂點索引。陰影射線可先篩掉碰不到的實體。
     GpuBufferSlice upload(GpuDevice gpu, List<EntityRenderState> states, RasterLightingVolume volume, float skyTop) {
         var centers = new Matrix4f().zero();
         var inverseRadii = new Matrix4f().zero();

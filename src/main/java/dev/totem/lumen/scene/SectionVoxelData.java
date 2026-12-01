@@ -39,6 +39,7 @@ public final class SectionVoxelData {
         if ((geometryCode & ~GEOMETRY_MASK) != 0) {
             throw new IllegalArgumentException("geometryCode must fit in 16 bits: " + geometryCode);
         }
+        // 高 16 位放幾何、低 16 位放材質。舊資料只有材質值，高位自然為零，因此仍會走原來的完整方塊路徑。
         return (geometryCode << GEOMETRY_SHIFT) | (materialId & MATERIAL_MASK);
     }
 

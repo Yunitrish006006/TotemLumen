@@ -37,6 +37,7 @@ public final class GpuSectionSlotAllocator {
             return remove(key, snapshot.revision());
         }
 
+        // 同一區段更新時沿用原來的 slot，只提高版本。如此只需覆寫這個區段，其餘區段的 GPU 位址仍然有效。
         if (current != null) {
             if (snapshot.revision() <= current.revision()) {
                 return new Change(ChangeKind.IGNORED, key, current.slot(), snapshot.revision());

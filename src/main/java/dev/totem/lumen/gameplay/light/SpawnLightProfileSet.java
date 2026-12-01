@@ -31,6 +31,7 @@ public final class SpawnLightProfileSet {
 
     public GameplayLightSensitivity sensitivityFor(EntityType<?> entityType) {
         GameplayLightSensitivity result = GameplayLightSensitivity.DEFAULT;
+        // 一種怪物可能命中多條規則。按排序套用到最後一筆，才能保留優先級與同級時的固定結果。
         for (Entry entry : ordered) {
             if (entry.profile().matches(entityType)) {
                 result = entry.profile().sensitivity();

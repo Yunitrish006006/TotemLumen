@@ -137,6 +137,7 @@ public final class VanillaRgbOverlayRenderer {
             pendingRevision = revision;
             pendingSinceNanos = now;
         }
+        // 連續收到光值修正時先合併網格更新；急需顯示的變化可以提早上傳，避免每一包都建立新的頂點緩衝區。
         boolean revisionStable = pendingSinceNanos != Long.MIN_VALUE
                 && now - pendingSinceNanos >= UPLOAD_DEBOUNCE_NANOS;
         boolean immediateUpload = ClientGameplayLightField.consumeImmediateUploadRequest();

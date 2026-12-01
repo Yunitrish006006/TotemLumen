@@ -29,6 +29,7 @@ public final class ServerLightingCommands {
                                         if (changed) {
                                             boolean rulesChanged = !beforeRules.equals(
                                                     EffectiveLightingRules.current().rules().rules());
+                                            // 只改每 tick 的預算也會更新預覽，但光源規則真的改變時才需要重建光場並通知用戶端。
                                             if (rulesChanged) {
                                                 ServerGameplayLightingManager.refreshWorldRules(source.getServer());
                                                 TotemLumen.broadcastLightingRules(source.getServer());

@@ -25,6 +25,7 @@ public abstract class LumiaCloudDrawMixin {
     @Inject(method = DRAW, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lcom/mojang/renderpearl/api/commands/RenderPass;setPipeline(Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;)V"))
     private void totemLumen$bindCloudScene(RenderPass pass, RenderPipeline selected, CallbackInfo ci) {
+        // 雲有自己的原生 draw。選到 Lumia 管線時要補綁當幀的光照資料，讓雲跟地形使用相同的日照。
         if (selected instanceof LumiaPipelines) LumiaScene.bind(pass);
     }
 }

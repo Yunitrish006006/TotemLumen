@@ -22,6 +22,7 @@ public final class DefaultEmissionColors {
     private DefaultEmissionColors() {
     }
 
+    // 缺少方塊專屬規則時，由方塊 ID 選出預設色；發光強度由呼叫端另行套用。
     public static EmissionColor forBlock(String sourceId, int emission) {
         if (emission <= 0) {
             return EmissionColor.BLACK;

@@ -25,6 +25,7 @@ final class ServerLightSection {
         return values[index(localX, localY, localZ)];
     }
 
+    // 維護非零格數，最後一格熄滅時即可回收整個區段，不必每次都掃描 4096 格。
     boolean set(int localX, int localY, int localZ, int packed) {
         int index = index(localX, localY, localZ);
         char next = (char) packed;
@@ -52,6 +53,7 @@ final class ServerLightSection {
     }
 
     static int index(int x, int y, int z) {
+        // 區段中的 X 變化最快、接著是 Z、Y。封包和存檔直接複製此陣列，讀寫兩端必須使用相同順序。
         return ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
     }
 }

@@ -71,6 +71,7 @@ public final class SpawnLightProfilesReloadListener extends SimpleReloadListener
 
     @Override
     protected void apply(Prepared prepared, SharedState state) {
+        // 遊戲判定查已生效的感光規則，預覽另按包列出個別版本。重載時兩份資料需來自同一批輸入。
         currentProfiles = prepared.profiles();
         currentDefaultIds = prepared.defaultIds();
         currentPackProfiles = prepared.packProfiles();

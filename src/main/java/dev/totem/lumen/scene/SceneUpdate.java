@@ -11,6 +11,7 @@ public sealed interface SceneUpdate
         SceneUpdate.ChunkLoaded, SceneUpdate.ChunkUnloaded,
         SceneUpdate.BlockChanged, SceneUpdate.SectionRebuilt {
 
+    // 各種世界事件共用同一組流水號，讓 RayScene 能在套用前辨認重複或較晚抵達的舊事件。
     long sequence();
 
     record LevelChanged(long sequence, String dimensionId) implements SceneUpdate {

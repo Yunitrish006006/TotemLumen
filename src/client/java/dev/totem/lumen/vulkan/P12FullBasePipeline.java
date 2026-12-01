@@ -265,6 +265,7 @@ public final class P12FullBasePipeline {
 
     /** Builds the single production lighting source, including dynamic-entity nearest-hit tracing. */
     static String buildSourceForVerification() {
+        // 把實體加入同一次最近命中比較，再以勝出的表面求流體光學效果，避免水面和實體各自決定誰在前方。
         String entityAwareGeometry = P17ShaderIntegration.apply(buildGeometrySourceForVerification());
         return P14EFluidOpticsPatch.apply(entityAwareGeometry);
     }

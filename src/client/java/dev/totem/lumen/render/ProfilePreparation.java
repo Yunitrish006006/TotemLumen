@@ -10,6 +10,7 @@ public final class ProfilePreparation {
 
     private ProfilePreparation() {}
 
+    // 視訊選單和模式切換共用這個查詢；各模式各自回報準備進度，玩家可先使用已就緒的模式。
     public static Status status(RenderProfile profile) {
         return switch (profile) {
             case MINECRAFT_PURE, MINECRAFT_RGB -> Status.READY;

@@ -4,6 +4,7 @@ layout(set = 0, binding = 0, std430) buffer SceneBuffer {
     uint data[];
 } scene;
 
+// 此表以 32 位元 word 定址。區段查找表、體素、光源與材質共用 scene.data，起點須與 Java 的場景打包程式一致。
 const uint LOOKUP_BASE = 96u;
 const uint LOOKUP_CAPACITY = 256u;
 const uint LOOKUP_MASK = 255u;
@@ -59,6 +60,7 @@ uint sectionHash(ivec3 coord) {
     return h;
 }
 
+// 每桶比對完整區段座標，碰撞就往下一桶。CPU 存入 slot + 1，才能用 0 表示查找到空桶。
 int findSectionSlot(ivec3 sectionCoord) {
     uint start = sectionHash(sectionCoord) & LOOKUP_MASK;
     for (uint probe = 0u; probe < LOOKUP_CAPACITY; probe++) {
@@ -101,6 +103,7 @@ uint materialAt(ivec3 voxel) {
     return scene.data[voxelBase + index];
 }
 
+// 沿著射線逐次跨過最近的體素邊界（DDA）。命中時保留體素、入射面法線與距離，供主畫面和次級光線共用。
 HitResult traceRayLimited(vec3 origin, vec3 direction, float maxDistance) {
     HitResult result;
     result.hit = 0u;
@@ -366,6 +369,7 @@ vec3 secondarySurfaceRadiance(HitResult hit, vec3 rayOrigin, vec3 rayDirection) 
     return materialColor(hit.materialId) * lighting + emitted;
 }
 
+// 從命中表面的上半球取樣一條次級光線，用下一個命中表面的亮度估計這次反彈帶回來的光。
 vec3 oneBounceIndirectRgb(
         HitResult primaryHit,
         vec3 primaryOrigin,
@@ -568,6 +572,7 @@ uint giCurrentColor(
     return packRgba(direct + localContribution + indirect, 255u);
 }
 
+// 將本幀的世界命中點投影回上一幀的相機，找出可能對應的歷史像素；之後還要核對是否為同一表面。
 bool reprojectToPrevious(vec3 worldPoint, uint width, uint height, out uvec2 previousPixel) {
     if (scene.data[26] == 0u) return false;
 
@@ -671,6 +676,7 @@ bool historyMatches(uint historyBase, HitResult hit) {
             && scene.data[historyBase + 4u] == historyNormalKey(hit.normal);
 }
 
+// 只混合材質、法線與體素位置相近的鄰近歷史像素，避免牆面兩側或物體邊緣的亮度互相滲入。
 vec3 spatialHistoryRgb(
         uvec2 centerPixel,
         uint width,
@@ -838,6 +844,7 @@ uint debugColor(HitResult hit, vec3 primaryOrigin, vec3 primaryDirection) {
     return softShadowColor(hit, primaryOrigin, primaryDirection);
 }
 
+// 每個 invocation 負責一個像素，從像素中心和相機基底產生主射線。最後翻轉輸出列，讓世界合成時上下方向正確。
 void main() {
     uvec2 pixel = gl_GlobalInvocationID.xy;
     uint width = scene.data[4];

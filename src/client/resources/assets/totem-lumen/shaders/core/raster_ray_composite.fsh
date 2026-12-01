@@ -43,6 +43,7 @@ void main() {
         float slopeY = continuousSlope(distance, distanceAt(texCoord - vec2(0, pixel.y)), distanceAt(texCoord + vec2(0, pixel.y)));
         // A low-resolution sample is up to half a footprint away on a continuous plane.
         // Constant radial tolerance alone rejects alternating rows on oblique floors.
+        // 低解析度光照的一個像素涵蓋多個畫面像素。以附近深度的變化量調整容許誤差，讓斜面連續、輪廓兩側的表面分開。
         float tolerance = max(0.08, distance * 0.01) + 0.5 * dot(vec2(slopeX, slopeY), footprint);
         if (distance < TextureMat[0].x && lighting.a > 0.0
                 && abs(lighting.a - distance) <= tolerance) illumination = lighting.rgb;

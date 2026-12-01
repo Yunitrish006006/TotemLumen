@@ -29,6 +29,7 @@ public abstract class LumiaActorDrawMixin {
             target = "Lcom/mojang/renderpearl/api/commands/RenderPass;setPipeline(Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;)V"))
     private void totemLumen$bindScene(StagedVertexBuffer.ExecuteInfo geometry, RenderPass pass,
             RenderPipeline pipeline, CallbackInfo ci, @Share("lumia") LocalBooleanRef selected) {
+        // 只有已替換成 Lumia 材質的 draw 會讀取它的場景資料；在這個 pass 綁定，才能讓模型取到本幀光照。
         if (selected.get()) LumiaScene.bind(pass);
     }
 }

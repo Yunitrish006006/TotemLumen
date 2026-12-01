@@ -20,6 +20,7 @@ public final class ResidentSectionSelector {
     private ResidentSectionSelector() {
     }
 
+    // 可上傳的區段數受 GPU 容量限制。以本幀相機和已駐留區段排序，讓畫面附近需要的幾何優先取得位置。
     public static List<SectionSnapshot> select(
             Collection<SectionSnapshot> snapshots,
             FrameSnapshot frame,

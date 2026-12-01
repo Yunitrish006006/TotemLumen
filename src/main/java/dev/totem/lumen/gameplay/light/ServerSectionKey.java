@@ -9,6 +9,7 @@ public record ServerSectionKey(int x, int y, int z) {
     }
 
     public static ServerSectionKey fromBlock(int x, int y, int z) {
+        // 負座標必須向下取整，例如方塊 −1 在區段 −1。否則原點兩側的光源索引與卸載範圍會錯位。
         return new ServerSectionKey(Math.floorDiv(x, 16), Math.floorDiv(y, 16), Math.floorDiv(z, 16));
     }
 

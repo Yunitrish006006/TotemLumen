@@ -21,6 +21,7 @@ final class P12GiShaderPatch {
     }
 
     static String apply(String source) {
+        // 把維度與日夜環境帶入著色，分開本幀的直接光與要跨幀累積的間接光，避免直接光也被歷史平均。
         String marker = "uint currentTemporalSampleColor(";
         if (!source.contains(marker)) {
             throw new IllegalStateException("P12/P13 shader patch marker missing: currentTemporalSampleColor");

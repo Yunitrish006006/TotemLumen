@@ -21,6 +21,7 @@ public abstract class P5RendererResourcesMixin {
             )
     )
     private static int totemLumen$appendGeometryStorage(int pixelBaseWord, int pixelCount) {
+        // 原本配置只算到像素區尾端；後面依固定順序預留模型、實體、流體及材質空間。各 uploader 計算起點時依賴此順序。
         int existingWords = Math.addExact(pixelBaseWord, pixelCount);
         int withP14 = Math.addExact(existingWords, P14ModelMeshGpuLayout.MAX_STORAGE_WORDS);
         int withP17 = Math.addExact(withP14, GpuDynamicEntityScene.MAX_STORAGE_WORDS);

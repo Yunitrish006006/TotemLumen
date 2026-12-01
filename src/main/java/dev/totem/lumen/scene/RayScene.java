@@ -28,6 +28,7 @@ public final class RayScene {
     }
 
     public void apply(SceneUpdate update) {
+        // 先比事件順序，再按維度套用。切換世界會清除舊場景，因此較舊的載入事件不能把已清掉的區段補回來。
         if (update.sequence() <= lastAppliedSequence) {
             return;
         }
@@ -71,6 +72,7 @@ public final class RayScene {
                 SectionSnapshot snapshot = rebuilt.snapshot();
                 SectionKey key = snapshot.key();
                 if (key.dimensionId().equals(activeDimension)) {
+                    // 最後一個方塊被挖掉時也會送來快照；此處刪除舊幾何，之後上傳 GPU 才不會留下看得見的殘影。
                     if (snapshot.voxels().isAllAir()) {
                         sections.remove(key);
                     } else {

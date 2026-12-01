@@ -21,6 +21,7 @@ public interface NetherRgbSectionRefresh {
                                 SectionPos.asLong(section.x(), section.y(), section.z()))) return;
             }
         }
+        // 光值已經更新後，仍要通知地形網格重新取樣，新的顏色才會出現在玩家看到的方塊上。
         client.level.setSectionRangeDirty(section.x(), section.y(), section.z(), section.x(), section.y(), section.z());
     }
 }

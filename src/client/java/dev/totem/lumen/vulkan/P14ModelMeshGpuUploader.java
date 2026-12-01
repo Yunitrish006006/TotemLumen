@@ -41,6 +41,7 @@ public final class P14ModelMeshGpuUploader {
         int capacityWidth = buffer.getInt(51 * Integer.BYTES);
         int capacityHeight = buffer.getInt(52 * Integer.BYTES);
         int pixelCount = Math.multiplyExact(capacityWidth, capacityHeight);
+        // 模型描述表緊接像素區，後面才是四邊形資料；解析度改變時要用緩衝區容量重新計算起點。
         int modelBaseWord = Math.addExact(pixelBaseWord, pixelCount);
         int descriptorBaseWord = modelBaseWord;
         int quadBaseWord = Math.addExact(descriptorBaseWord, P14ModelMeshGpuLayout.MESH_DESCRIPTOR_WORDS);

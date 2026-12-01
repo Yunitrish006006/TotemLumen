@@ -59,6 +59,7 @@ public record HeldLightsPayload(Identifier dimension, List<Source> sources) impl
         return TYPE;
     }
 
+    // 以實體 ID 和手別識別光源，位置由遊戲既有的實體追蹤提供，因此玩家移動時仍能讓光跟著手走。
     public record Source(int entityId, char packed, InteractionHand hand) {
         public Source {
             if (entityId < 0 || packed == 0 || hand == null) {

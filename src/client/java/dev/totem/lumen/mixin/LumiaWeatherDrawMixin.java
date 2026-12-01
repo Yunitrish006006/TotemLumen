@@ -26,6 +26,7 @@ public abstract class LumiaWeatherDrawMixin {
     @Inject(method = DRAW, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lcom/mojang/renderpearl/api/commands/RenderPass;setPipeline(Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;)V"))
     private void totemLumen$bindWeatherScene(WeatherRenderState state, RenderPass pass, RenderPipeline selected, CallbackInfo ci) {
+        // 降水使用獨立的繪製流程；在這個 pass 綁定 Lumia 環境，雨雪材質才讀得到本幀場景。
         if (selected instanceof LumiaPipelines) LumiaScene.bind(pass);
     }
 }

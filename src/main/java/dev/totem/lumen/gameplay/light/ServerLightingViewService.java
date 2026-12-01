@@ -109,6 +109,7 @@ public final class ServerLightingViewService {
         if (last != null && now - last < MIN_REQUEST_INTERVAL_NANOS) return;
         LAST_REQUEST_NANOS.put(player.getUUID(), now);
         long revision = EffectiveLightingRules.current().revision();
+        // 預覽可能在玩家翻頁時遇上規則重載。先回傳最新摘要，讓畫面以同一版規則重新查詢頁面。
         if (request.revision() != revision) {
             sendSummary(player);
             return;

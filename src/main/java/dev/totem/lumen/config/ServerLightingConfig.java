@@ -36,6 +36,7 @@ public record ServerLightingConfig(SpawnMode spawnMode, int workBudget, long tim
 
     public enum SpawnMode { RGB, VANILLA }
 
+    // null 表示這一欄沿用原規則，強度 0 則是明確關閉。解讀 JSON 時要保留兩者的差異。
     public record BlockOverride(EmissionColor color, Integer gameplayStrength) {
         public BlockOverride {
             if (color == null && gameplayStrength == null) {

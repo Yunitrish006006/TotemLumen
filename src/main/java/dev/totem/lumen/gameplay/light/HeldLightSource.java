@@ -13,6 +13,7 @@ public final class HeldLightSource {
     }
 
     public static char packedFor(ItemStack stack) {
+        // 先把手持物品對應到發光方塊狀態，再共用放置方塊的顏色規則，使同一支火把前後得到一致的光色。
         BlockState state = emittingState(stack);
         if (state == null) return 0;
         return GameplayLightSource.packedFor(state,

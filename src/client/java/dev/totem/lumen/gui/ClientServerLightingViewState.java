@@ -21,6 +21,7 @@ public final class ClientServerLightingViewState {
         summary = next;
     }
 
+    // 玩家可能在回覆到達前換頁或改搜尋條件。只接受對得上目前查詢的結果，才不會把舊頁顯示在新的清單裡。
     public static void apply(ServerLightingViewPackets.Page next) {
         if (summary == null || next.revision() != summary.revision() || pending == null
                 || pending.category() != next.category() || pending.page() != next.page()

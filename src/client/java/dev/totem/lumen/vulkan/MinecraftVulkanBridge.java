@@ -22,6 +22,7 @@ public final class MinecraftVulkanBridge {
             return null;
         }
 
+        // 裝置由 Minecraft 建立並負責關閉。這裡只借用目前後端，尚未就緒時由呼叫端延後初始化。
         var backend = ((GpuDeviceAccessor) gpuDevice).totemLumen$getBackend();
         return backend instanceof VulkanDevice vulkanDevice ? vulkanDevice : null;
     }

@@ -20,6 +20,7 @@ abstract class LevelBlockChangeMixin {
             BlockState newState,
             CallbackInfo ci
     ) {
+        // 同一個方塊在兩端都可能更新。只有伺服器的舊、新狀態能觸發影響生怪的光場重建。
         if ((Object) this instanceof ServerLevel serverLevel) {
             ServerGameplayLightingManager.onBlockChanged(serverLevel, pos, oldState, newState);
         }

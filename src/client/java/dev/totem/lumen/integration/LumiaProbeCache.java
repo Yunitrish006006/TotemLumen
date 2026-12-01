@@ -50,6 +50,7 @@ final class LumiaProbeCache {
     static RenderPipeline pipelineFor(boolean simple) { return simple ? SIMPLE : DETAILED; }
     GpuTextureView view() { return view; }
 
+    // 將相機方向、水面與光照視窗轉成探針平面的位置。平面移動後，同一張貼圖的格點會代表不同的世界座標。
     boolean preparePlanes(RasterLightingVolume volume, Vector3f offset, Matrix4f rotation, Matrix4f directions,
                           boolean simpleShapes, boolean sceneChanged, boolean residentEdit) {
         // The negative third row of the view matrix is camera forward in world space.

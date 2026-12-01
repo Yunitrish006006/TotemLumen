@@ -40,6 +40,7 @@ public final class VulkanResourceScope implements AutoCloseable {
         closed = true;
 
         RuntimeException failure = null;
+        // 先釋放最後建立的相依物件。一項釋放失敗時繼續清理其餘資源，最後再一併回報例外。
         while (!resources.isEmpty()) {
             try {
                 resources.pop().close();

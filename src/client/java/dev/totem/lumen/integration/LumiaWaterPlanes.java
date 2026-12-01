@@ -35,6 +35,7 @@ public final class LumiaWaterPlanes {
 
     private LumiaWaterPlanes() {}
 
+    // 從完成的地形網格找出可用的平坦水面並保留其高度，讓探針能對準原生水面實際繪製的位置。
     public static long[] capture(MeshData mesh) {
         var state = mesh.drawState();
         var format = state.format();

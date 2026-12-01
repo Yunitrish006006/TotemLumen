@@ -963,6 +963,7 @@ vec3 lumiaReadGrid(ivec2 texel, vec2 fraction, vec3 first) {
     return sum;
 }
 
+// 嘗試以已發布的平面探針重建表面的直接日照與環境光；回傳值告訴呼叫端，這個位置是否可用快取。
 bool lumiaCachedDaylight(vec3 origin, vec3 n, int skipActors, out vec3 directSun, out vec3 ambient) {
     vec3 an = abs(n);
     vec3 axis = an.y >= max(an.x,an.z) ? vec3(0,1,0) : (an.x >= an.z ? vec3(1,0,0) : vec3(0,0,1));

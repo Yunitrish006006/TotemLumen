@@ -15,6 +15,7 @@ public final class GpuSectionPacker {
                 .allocate(GpuSceneAbi.SECTION_VOXEL_BYTES)
                 .order(ByteOrder.LITTLE_ENDIAN);
 
+        // 依快照中的體素順序逐格寫入小端序整數。改順序會讓 shader 在正確座標讀到別格的材質。
         int[] materialIds = voxels.copyMaterialIds();
         for (int materialId : materialIds) {
             if (materialId < 0) {

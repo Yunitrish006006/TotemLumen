@@ -23,6 +23,7 @@ vec4 voxel(ivec3 cell) {
 }
 
 // Only secondary world-space rays. Unknown/out-of-volume cells return neutral (no occlusion).
+// 光線從已由深度重建的表面出發，在近景體素中取樣。這裡的工作量隨次級光線數變化。
 vec4 secondary(vec3 origin, vec3 direction) {
     ivec3 cell = ivec3(floor(origin));
     ivec3 stepDirection = ivec3(sign(direction));

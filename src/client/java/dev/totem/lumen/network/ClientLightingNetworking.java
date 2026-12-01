@@ -41,6 +41,7 @@ public final class ClientLightingNetworking {
                 FluidRenderGeometryCache.setActiveDimension(dimensionId);
             }
         });
+        // 離線時清除這次連線的光源、規則與預測。這個回呼可能在網路執行緒上執行，GPU 資源由用戶端生命週期回呼回收。
         ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> {
             // This callback can run on Netty. Raster scene/GPU cleanup belongs to the
             // client tick/level-change/CLIENT_STOPPING hooks, never this network callback.
@@ -58,6 +59,7 @@ public final class ClientLightingNetworking {
     }
 
     private static void applyWorldRules(LightingWorldRulesPayload payload) {
+        // 伺服器規則改變後，舊材質快照與預測光值可能已經過期；通知正在使用對應資料的繪圖路徑重算。
         if (ClientLightingWorldRules.apply(payload.rules(), payload.tuning())) {
             SceneExtractionBridge.refreshLightingWorldRules();
             if (RasterLightingScene.active()) {

@@ -51,6 +51,7 @@ public final class ClientHeldLightField {
         invalidated.clear();
     }
 
+    // 手裡的物品即使沒換，沿途的牆也可能改變手持光能照到的範圍；區塊變更時要讓快取重新核對遮擋。
     public static void chunkChanged(ClientLevel world, int chunkX, int chunkZ) {
         if (world != level) return;
         for (Seed seed : sources.keySet()) {

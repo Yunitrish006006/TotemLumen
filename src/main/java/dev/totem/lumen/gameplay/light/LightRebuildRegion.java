@@ -14,6 +14,7 @@ record LightRebuildRegion(
     static final int MAX_PROPAGATION_DISTANCE = PackedRgbLight.MAX_CHANNEL;
 
     static LightRebuildRegion around(ServerLevel level, ServerSectionKey anchor) {
+        // 區段外的光源也可能照進來，讀取範圍因此多出最大傳播距離。垂直範圍還要裁到目前維度的建築高度。
         int minY = Math.max(level.getMinY(), anchor.minBlockY() - MAX_PROPAGATION_DISTANCE);
         int maxY = Math.min(level.getMaxY() - 1, anchor.maxBlockY() + MAX_PROPAGATION_DISTANCE);
         return new LightRebuildRegion(

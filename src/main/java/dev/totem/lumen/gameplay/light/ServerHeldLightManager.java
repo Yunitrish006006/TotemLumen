@@ -45,6 +45,7 @@ public final class ServerHeldLightManager {
                         HeldLightSource.packedFor(player.getOffhandItem()));
                 if (sources.size() == HeldLightsPayload.MAX_SOURCES) break;
             }
+            // 近的玩家優先占用有限名額；選定後再依實體與手別排序，避免兩人走動交換遠近就被當作裝備改變。
             sources.sort(Comparator.comparingInt(HeldLightsPayload.Source::entityId)
                     .thenComparing(HeldLightsPayload.Source::hand));
             HeldLightsPayload payload = new HeldLightsPayload(recipient.level().dimension().identifier(), sources);

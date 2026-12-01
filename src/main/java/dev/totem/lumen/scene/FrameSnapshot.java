@@ -19,6 +19,7 @@ public record FrameSnapshot(
         float fovDegrees,
         boolean detachedCamera
 ) {
+    // 擷取時把相機姿態存成數值。後續錄製這一幀的指令時，相機即使已經移動，仍可使用同一個視角。
     public FrameSnapshot {
         frameIndex = EnvironmentFrameState.packFrameIndex(frameIndex, dimensionId);
     }

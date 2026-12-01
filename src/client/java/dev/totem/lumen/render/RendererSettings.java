@@ -306,6 +306,7 @@ public final class RendererSettings {
 
     public static RenderProfile renderProfile() {
         RenderProfile preferred = renderProfile;
+        // 玩家上次選的是偏好模式。管線還在準備時用原生模式畫出世界，保留偏好值，等準備完成便能切回。
         if (!ProfilePreparation.ready(preferred)) {
             return RenderProfile.MINECRAFT_PURE;
         }
@@ -625,6 +626,7 @@ public final class RendererSettings {
         return reflectionDistance;
     }
 
+    // 設定生效時同時增加版本並存檔，讓依賴設定的快取能偵測變化，也讓重開遊戲後能還原選擇。
     private static void changed() {
         REVISION.incrementAndGet();
         save();

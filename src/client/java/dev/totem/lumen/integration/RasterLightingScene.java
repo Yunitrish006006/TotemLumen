@@ -82,6 +82,7 @@ public final class RasterLightingScene {
             TotemLumenClient.LOGGER.info("Local lighting window moved: retainedSections={}, capacity={}",
                     window.retainedSections(), RasterLightingVolume.SLOTS);
         }
+        // 相機附近的視窗分批擷取，每個 tick 同時限制區段數與耗時，讓重建工作能隨著玩家移動逐步追上。
         long started = System.nanoTime();
         for (int n = 0; n < RasterLightingWindow.SECTIONS_PER_TICK; n++) {
             int slot = window.next();
@@ -98,6 +99,7 @@ public final class RasterLightingScene {
 
     private static RasterLightingVolume.Section captureSection(int slot) {
         var chunk = level.getChunkSource().getChunk(window.sectionX(slot), window.sectionZ(slot), ChunkStatus.FULL, false);
+        // 未載入的 chunk 仍可能有牆；已載入且全空的 section 才能確定是空氣。這兩種結果在遮擋與更新時要能區分。
         if (chunk == null) return UNKNOWN;
         int sectionIndex = chunk.getSectionIndexFromSectionY(window.sectionY(slot));
         if (sectionIndex < 0 || sectionIndex >= chunk.getSections().length) return AIR;

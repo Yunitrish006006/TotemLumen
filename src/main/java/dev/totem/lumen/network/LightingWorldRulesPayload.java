@@ -40,6 +40,7 @@ public record LightingWorldRulesPayload(LightingWorldRuleSet rules, LightingTuni
 
     private void write(RegistryFriendlyByteBuf buffer) {
         List<Map.Entry<Identifier, LightingWorldRule>> entries = new ArrayList<>(rules.rules().entrySet());
+        // 固定依方塊 ID 排列，讓同一組規則每次都寫成相同順序，隨包附上控制亮度與衰減的倍率。
         entries.sort(Comparator.comparing(entry -> entry.getKey().toString()));
 
         buffer.writeVarInt(entries.size());

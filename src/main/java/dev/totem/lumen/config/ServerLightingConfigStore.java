@@ -56,6 +56,7 @@ public final class ServerLightingConfigStore {
 
     /** Parses fully before replacing the live snapshot; a failed reload keeps the prior value. */
     public static boolean reload() throws IOException {
+        // 先讀檔並組合出完整的新規則，再換掉使用中的設定。解析失敗時，玩家仍沿用上一版。
         ServerLightingConfig candidate = read(path());
         if (candidate.equals(current)) return false;
         EffectiveLightingRules.Snapshot effective = EffectiveLightingRules.compose(

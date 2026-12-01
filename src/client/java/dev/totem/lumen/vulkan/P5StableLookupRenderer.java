@@ -183,6 +183,7 @@ public final class P5StableLookupRenderer {
 
     private static boolean historyCompatible(DebugMode current, DebugMode previous) {
         if (current == null || previous == null) return false;
+        // 直接光的時間累積與空間降噪共用歷史；純間接光與最終合成各自儲存不同的亮度，切換時要分開。
         boolean currentDirectTemporal = current == DebugMode.TEMPORAL_HISTORY || current == DebugMode.SPATIAL_DENOISE;
         boolean previousDirectTemporal = previous == DebugMode.TEMPORAL_HISTORY || previous == DebugMode.SPATIAL_DENOISE;
         if (currentDirectTemporal && previousDirectTemporal) return true;
@@ -196,6 +197,7 @@ public final class P5StableLookupRenderer {
         }
         if (!P5WorldDebugComposite.ready() || inFlight || resetRequested) return;
 
+        // 抽取階段交出這一幀的相機與維度。先核對場景、幀號和區段數，避免重複提交或畫出前一個世界。
         FrameSnapshot frame = SceneExtractionBridge.latestFrame();
         if (frame == null || !frame.dimensionId().equals(SceneExtractionBridge.scene().activeDimension())) return;
         if (frame.frameIndex() == lastSubmittedFrame) return;
@@ -319,6 +321,7 @@ public final class P5StableLookupRenderer {
                 && lastCompletedFrame != null
                 && !fullSceneUpload
                 && frame.dimensionId().equals(lastCompletedFrame.dimensionId());
+        // 兩份歷史緩衝區輪流讀寫；這一幀寫到另一份，同時保留上一個已完成的結果供重投影取樣。
         int historyWriteIndex = historyReadIndex < 0 ? 0 : 1 - historyReadIndex;
 
         ByteBuffer upload = r.upload.mappedView();
@@ -544,6 +547,7 @@ public final class P5StableLookupRenderer {
     ) {
         inFlight = false;
         ready = true;
+        // GPU 完成後才公布這份相機、模式和歷史索引；提早切換會讓下一幀讀到還在寫入的結果。
         lastCompletedFrame = submittedFrame;
         lastCompletedMode = submittedMode;
         if (usesTemporalHistory(submittedMode)) {
@@ -1170,6 +1174,7 @@ public final class P5StableLookupRenderer {
                 );
             }
 
+            // 先讓上傳與先前的 shader 寫入對 compute 可見，運算完成後再讓複製指令讀取像素。缺少任一方向的同步都可能顯示舊值。
             VkBufferMemoryBarrier.Buffer uploadToCompute = VkBufferMemoryBarrier.calloc(1, stack);
             uploadToCompute.get(0)
                     .sType$Default()
@@ -1275,6 +1280,7 @@ public final class P5StableLookupRenderer {
     }
 
     private static void destroyResourcesIfSafe() {
+        // 世界切換或尺寸改變都可能要求重建。仍有命令在飛行時保留整組資源，等完成回呼後再解除場景綁定與釋放。
         if (resources == null || inFlight) return;
         Resources old = resources;
         resources = null;

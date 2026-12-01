@@ -20,6 +20,7 @@ final class ClientRgbVisualLightSource {
     static char packedFor(BlockState state) {
         String sourceId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
+        // 從同步規則算出光源色，再調亮客戶端顯示用的強度。這個值只送往畫面，生怪仍由伺服器的光場判定。
         return brighten(GameplayLightSource.packedFor(state, rule));
     }
 

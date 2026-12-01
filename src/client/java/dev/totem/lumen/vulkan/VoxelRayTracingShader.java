@@ -27,6 +27,7 @@ final class VoxelRayTracingShader {
     }
 
     static String applySurfaceLighting(String source) {
+        // 這些步驟依序改寫同一份 GLSL；後面的幾何、品質與材質處理會尋找前一步產生的函式。主光照與反射共用這個順序。
         source = P12GiShaderPatch.apply(source);
         source = P13EndBrightnessPatch.apply(source);
         source = P14GeometryShaderPatch.apply(source);

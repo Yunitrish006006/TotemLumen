@@ -10,6 +10,7 @@ final class RgbPropagationQueue {
 
     void add(long position, int light) {
         ensureCapacity(size + 1);
+        // 位置和光值用同一個索引一起排隊。環狀索引依賴容量是 2 的次方，擴容時要保留兩個陣列的配對與順序。
         int index = (head + size) & (positions.length - 1);
         positions[index] = position;
         packed[index] = light;
@@ -19,6 +20,7 @@ final class RgbPropagationQueue {
     long remove() {
         if (size == 0) throw new IllegalStateException("queue is empty");
         int index = head;
+        // remove 傳回位置，packed() 取得剛取出的光值；下一次 remove 會覆寫這個值。
         currentPacked = packed[index];
         long position = positions[index];
         head = (head + 1) & (positions.length - 1);

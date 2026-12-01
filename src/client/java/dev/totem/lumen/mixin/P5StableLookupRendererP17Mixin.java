@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class P5StableLookupRendererP17Mixin {
     @Inject(method = "recordCommands", at = @At("HEAD"))
     private static void totemLumen$beginP17Dispatch(CallbackInfo ci) {
+        // 錄製開始先選定本次使用的程式，讓管線、layout 和 descriptor 都來自同一份，避免背景編譯完成時混用兩套資源。
         P17EnhancedBasePipeline.beginDispatch();
     }
 

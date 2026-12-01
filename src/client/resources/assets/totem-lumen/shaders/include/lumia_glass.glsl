@@ -20,6 +20,7 @@ LumiaGlass lumiaGlassMaterial(int bits, float textureAlpha, vec3 incident, vec3 
         glass.transmission = vec3(1);
         return glass;
     }
+    // 同一染色在薄玻璃片與整塊玻璃內走過的距離不同。用材質標記選厚度與光學參數，才能分別計算吸收與折射。
     bool pane = (bits & 2) != 0;
     int dye = (bits >> 2) & 31;
     int entry = 344 + 2 * (clamp(dye, 0, 16) + (pane ? 17 : 0));

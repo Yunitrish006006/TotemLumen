@@ -41,6 +41,7 @@ public final class GpuSectionLookupTable {
         for (int probe = 0; probe < capacity; probe++) {
             int bucket = (start + probe) & mask;
             int base = bucket * WORDS_PER_BUCKET;
+            // 查找表把 slot 編成「編號加一」，讓 0 可以表示空桶。shader 查詢必須採用相同的雜湊與碰撞探查順序。
             int slotPlusOne = words[base + 3];
             if (slotPlusOne == 0) {
                 words[base] = sectionX;

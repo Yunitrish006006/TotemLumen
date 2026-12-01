@@ -32,6 +32,7 @@ class SectionCoordinatesTest {
     void negativeCoordinatesUseFloorDivision() {
         assertEquals(-1, SectionCoordinates.blockToSection(-1));
         assertEquals(-1, SectionCoordinates.blockToSection(-16));
+        // −16 是上一區的第一格，再往負方向一步就要跨到第 −2 區；這個案例能抓到邊界差一格的錯誤。
         assertEquals(-2, SectionCoordinates.blockToSection(-17));
         assertEquals(0, SectionCoordinates.blockToSection(0));
     }

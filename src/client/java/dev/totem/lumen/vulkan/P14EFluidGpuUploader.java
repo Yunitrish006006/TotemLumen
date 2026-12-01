@@ -45,6 +45,7 @@ public final class P14EFluidGpuUploader {
 
         FluidSceneSelector.Selection selection = select(state);
         lastObservedRevision = state.revision();
+        // 快取版本也會因遠方流體而改變；只有本次駐留區段的流體表面真的不同，才需重傳並停用舊幀歷史。
         if (selection.fluids().equals(lastPackedFluids)) {
             return false;
         }

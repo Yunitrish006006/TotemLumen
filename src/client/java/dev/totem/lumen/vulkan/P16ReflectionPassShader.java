@@ -17,6 +17,7 @@ final class P16ReflectionPassShader {
     static String build() {
         String transformed = VoxelRayTracingShader.applySurfaceLighting(VoxelRayTracingShader.SOURCE);
 
+        // 從主光照組好的原始碼取出共用的命中與材質函式。反射光線看到的幾何應與主畫面一致。
         String geometry = span(
                 transformed,
                 "int floorDiv16(int value) {",

@@ -95,6 +95,7 @@ public final class LumiaPipelines extends RenderPipeline {
         return List.copyOf(variants);
     }
 
+    // 依原生 draw 的地形層與透明階段挑選 Lumia shader。尤其是 OIT 的覆寫管線，仍須保留它在透明合成中的用途。
     static RenderPipeline drawVariant(RenderPipeline source, int quality) {
         if (nativeTerrain(source)) {
             if (source.getPolygonMode() == PolygonMode.WIREFRAME) return nativeGlassFallback(source);

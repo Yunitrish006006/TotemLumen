@@ -9,6 +9,7 @@ public final class PackedRgbLight {
     }
 
     public static char pack(int red, int green, int blue) {
+        // 最亮的色頻決定強度，其餘色頻換成相對比例。傳播時因此只需降低強度，就能保留原本的色相。
         int maximum = Math.max(clamp(red), Math.max(clamp(green), clamp(blue)));
         if (maximum == 0) {
             return 0;
@@ -81,6 +82,7 @@ public final class PackedRgbLight {
     public static char componentMax(int left, int right) {
         if (left == 0) return (char) right;
         if (right == 0) return (char) left;
+        // 光源重疊時逐色比較實際亮度。例如同強度的紅光和藍光相遇，兩種色頻都要留下。
         int red = Math.max(red(left), red(right));
         int green = Math.max(green(left), green(right));
         int blue = Math.max(blue(left), blue(right));

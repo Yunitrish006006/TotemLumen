@@ -154,6 +154,7 @@ public abstract class P5StableLookupRendererMixin {
             int groupCountZ
     ) {
         VK10.vkCmdDispatch(commandBuffer, groupCountX, groupCountY, groupCountZ);
+        // Mixin 在主光照 dispatch 後接上獨立反射 pass。追讀實際 GPU 命令順序時要把這個注入點算進去。
         P16MultipassReflection.recordAfterBaseDispatch(
                 commandBuffer,
                 groupCountX,

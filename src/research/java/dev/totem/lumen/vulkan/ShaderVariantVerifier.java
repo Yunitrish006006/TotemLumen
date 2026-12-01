@@ -14,11 +14,12 @@ public final class ShaderVariantVerifier {
         require(LumenShaderVariant.select("baseline", full) == full, "Baseline changed");
         String fullCandidateHash = LumenShaderVariant.hash(LumenShaderVariant.select(candidate, full));
         String reflectionCandidateHash = LumenShaderVariant.hash(LumenShaderVariant.select(candidate, reflection));
+        // 指紋涵蓋組裝後的完整原始碼，GLSL 裡的註解也會計入。
         require(fullCandidateHash.equals(
-                "e47b4720bb29066a8f80f5d908048ebbb5970ca06180c161155f98e2ec610bc7"),
+                "987c477e1dc394bcde845f97bd197bcd57a79886f28c43f5a5cc966622663eae"),
                 "Full candidate drift: " + fullCandidateHash);
         require(reflectionCandidateHash.equals(
-                "6e47724f8f1a95cbcfdb4fab30d09b0aa8c0d48d811ef87636afd6888b1134b9"),
+                "9d28460690a6deb83f4a67acf6f2c6c84b2818e6170c0061f79433545ccc7b3e"),
                 "Reflection candidate drift: " + reflectionCandidateHash);
         rejects(() -> LumenShaderVariant.select("typo", full));
         rejects(() -> LumenShaderVariant.select(candidate, "missing anchors"));

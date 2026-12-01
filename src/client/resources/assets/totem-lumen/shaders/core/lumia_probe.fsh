@@ -34,6 +34,7 @@ void main() {
         return;
     }
     vec2 base = vec2(LumiaDirections[2][layer], LumiaDirections[3][layer]);
+    // 直接日照用密集的格點保留陰影邊緣，環境光用較疏的格點。讀取端重建世界位置時也要使用相同間距。
     float spacing = direct ? .25 : 4.0;
     vec2 horizontal = base + vec2(index) * spacing;
     float axisOffset = 128.0 * floor(abs(key) / 128.0);

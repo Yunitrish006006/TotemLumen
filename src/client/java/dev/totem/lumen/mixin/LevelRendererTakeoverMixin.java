@@ -44,6 +44,7 @@ public abstract class LevelRendererTakeoverMixin {
             return;
         }
 
+        // 完整 Totem 畫面就緒後，先畫到 Minecraft 的世界目標再取消原版世界繪製。HUD 仍走之後的階段，因此 F1 只會隱藏介面。
         P5StableLookupRenderer.presentToWorldTarget();
         ci.cancel();
     }

@@ -14,6 +14,7 @@ final class P15GlassTransmissionPatch {
     }
 
     static String apply(String source) {
+        // 光線穿過玻璃時累積透光顏色，再沿原方向找後面的表面。因此玻璃會同時改變遮蔽強度和穿透光的色調。
         String skyVisibilityMarker = "float p13SkyVisibility(vec3 hitPoint, vec3 normal) {";
         if (!source.contains(skyVisibilityMarker)) {
             throw new IllegalStateException("P15 glass patch marker missing: P13 sky visibility");

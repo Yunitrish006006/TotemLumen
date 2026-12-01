@@ -45,6 +45,7 @@ void main() {
 
     sphericalVertexDistance = fog_spherical_distance(pos);
     cylindricalVertexDistance = fog_cylindrical_distance(pos);
+    // UV2 同時攜帶 Minecraft 亮度與 Lumia 的材質標記。先遮掉高位元才可取樣原生 lightmap，否則材質編號會改變亮度。
     ivec2 nativeLight = UV2 & ivec2(255);
     int waterShade = (UV2.y >> 8) & 255;
     vertexColor = Color;

@@ -64,6 +64,7 @@ void main() {
     float n2 = dot(n,n);
     n = n2 > 1e-12 ? n * inversesqrt(n2) : vec3(0.0, 1.0, 0.0);
     if (dot(n, relativePos) > 0.0) n = -n;
+    // 到這裡已有原生貼圖、染色和朝向。把它們送進共用光照後，才疊上發光、附魔與霧效，維持各種模型的顯示順序。
     vec3 radiance = lumiaShade(base.rgb, relativePos, n, lightUv, 0.035);
 #if defined(LUMIA_ITEM) || defined(LUMIA_TEXT)
     // Luminous item models and glow-ink glyphs carry an extra packed-light flag.

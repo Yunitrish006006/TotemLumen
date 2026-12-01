@@ -12,6 +12,7 @@ public final class VulkanDeferredDestruction {
     private VulkanDeferredDestruction() {}
 
     static void retire(VulkanDevice device, Runnable destroy) {
+        // 背景編譯器只交出待釋放的資源，由渲染執行緒排入 Minecraft 的銷毀佇列，讓仍被 GPU 使用的物件活到安全時點。
         Runnable enqueue = () -> device.createCommandEncoder().queueForDestroy(destroy::run);
         if (RenderSystem.isOnRenderThread()) {
             enqueue.run();

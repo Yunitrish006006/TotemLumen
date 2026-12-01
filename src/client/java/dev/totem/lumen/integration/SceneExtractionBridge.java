@@ -253,6 +253,7 @@ public final class SceneExtractionBridge {
         var rotation = camera.rotation();
         long frameIndex = EXTRACTION_FRAMES.incrementAndGet();
 
+        // 在擷取階段複製這一幀的相機資料，錄製 GPU 指令時才不用再向 Minecraft 查詢會變動的相機。
         LATEST_FRAME.set(new FrameSnapshot(
                 frameIndex,
                 dimensionId(context.level()),
@@ -271,6 +272,7 @@ public final class SceneExtractionBridge {
     private static void processSectionSnapshots(LevelExtractionContext context) {
         String activeDimension = dimensionId(context.level());
 
+        // 玩家剛編輯的區段與背景載入各有每幀額度。附近的變更能先出現，大量編輯時背景區段也能繼續重建。
         for (int processed = 0; processed < MAX_PRIORITY_SECTION_SNAPSHOTS_PER_EXTRACTION; processed++) {
             SectionKey key = pollPrioritySnapshot();
             if (key == null) {
@@ -311,6 +313,7 @@ public final class SceneExtractionBridge {
         }
 
         LevelChunkSection section = sections[sectionIndex];
+        // 在這裡把活的 BlockState 轉成材質與幾何代碼。一旦排入 SectionRebuilt，後段只需要這份區段資料。
         int[] materialIds = new int[SectionVoxelData.VOXEL_COUNT];
         if (!section.hasOnlyAir()) {
             int baseX = key.x() << 4;
