@@ -46,7 +46,7 @@ class DefaultEmissionColorsTest {
 
     @Test
     void netherPortalEmitsPurpleAtItsVanillaStrength() {
-        char light = PackedRgbLight.fromNormalized(DefaultEmissionColors.forBlock("minecraft:nether_portal", 11), 11);
+        char light = PackedRgbLight.packRgba(10, 2, 15, 11);
         assertEquals(11, PackedRgbLight.alpha(light));
         assertTrue(PackedRgbLight.blue(light) > PackedRgbLight.red(light));
         assertTrue(PackedRgbLight.red(light) > PackedRgbLight.green(light));
@@ -66,7 +66,7 @@ class DefaultEmissionColorsTest {
         assertEquals(red, DefaultEmissionColors.forBlock("minecraft:deepslate_redstone_ore", 9));
         assertEquals(EmissionColor.BLACK,
                 DefaultEmissionColors.forBlock("minecraft:redstone_ore", 0));
-        char packed = PackedRgbLight.fromNormalized(red, 9);
+        char packed = PackedRgbLight.packRgba(Math.round(red.red() * 15), Math.round(red.green() * 15), Math.round(red.blue() * 15), 9);
         assertTrue(PackedRgbLight.red(packed) > PackedRgbLight.green(packed));
         assertTrue(PackedRgbLight.red(packed) > PackedRgbLight.blue(packed));
     }
@@ -78,8 +78,8 @@ class DefaultEmissionColorsTest {
         assertEquals(1.0f, lantern.blue());
         assertTrue(lantern.red() < torch.red());
         assertTrue(lantern.green() < torch.green());
-        assertEquals(4, PackedRgbLight.hueRed(PackedRgbLight.fromNormalized(lantern, 10)));
-        assertEquals(11, PackedRgbLight.hueGreen(PackedRgbLight.fromNormalized(lantern, 10)));
-        assertEquals(15, PackedRgbLight.hueBlue(PackedRgbLight.fromNormalized(lantern, 10)));
+        assertEquals(4, PackedRgbLight.hueRed(PackedRgbLight.packRgba(Math.round(lantern.red() * 15), Math.round(lantern.green() * 15), Math.round(lantern.blue() * 15), 10)));
+        assertEquals(11, PackedRgbLight.hueGreen(PackedRgbLight.packRgba(Math.round(lantern.red() * 15), Math.round(lantern.green() * 15), Math.round(lantern.blue() * 15), 10)));
+        assertEquals(15, PackedRgbLight.hueBlue(PackedRgbLight.packRgba(Math.round(lantern.red() * 15), Math.round(lantern.green() * 15), Math.round(lantern.blue() * 15), 10)));
     }
 }

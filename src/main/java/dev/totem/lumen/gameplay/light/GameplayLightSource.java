@@ -18,14 +18,17 @@ public final class GameplayLightSource {
             return 0;
         }
         if (rule != null) {
-            return PackedRgbLight.fromNormalized(
-                    new EmissionColor(rule.emissionR(), rule.emissionG(), rule.emissionB()),
+            return PackedRgbLight.packRgba(
+                    rule.emissionR(), rule.emissionG(), rule.emissionB(),
                     rule.gameplayStrengthOr(vanillaEmission)
             );
         }
         String sourceId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-        return PackedRgbLight.fromNormalized(
-                DefaultEmissionColors.forBlock(sourceId, vanillaEmission),
+        EmissionColor color = DefaultEmissionColors.forBlock(sourceId, vanillaEmission);
+        return PackedRgbLight.packRgba(
+                Math.round(color.red() * 15),
+                Math.round(color.green() * 15),
+                Math.round(color.blue() * 15),
                 state.is(Blocks.MAGMA_BLOCK) ? 5 : vanillaEmission
         );
     }

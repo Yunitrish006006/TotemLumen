@@ -51,7 +51,7 @@ public final class VanillaRgbLighting {
         LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
         EmissionColor color = rule == null
                 ? DefaultEmissionColors.forBlock(sourceId, state.getLightEmission())
-                : new EmissionColor(rule.emissionR(), rule.emissionG(), rule.emissionB());
+                : new EmissionColor(rule.emissionR() / 15.0f, rule.emissionG() / 15.0f, rule.emissionB() / 15.0f);
 
         return 0xFF000000
                 | (toChannel(color.red()) << 16)
@@ -103,11 +103,12 @@ public final class VanillaRgbLighting {
             LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
             EmissionColor color = rule == null
                     ? DefaultEmissionColors.forBlock(sourceId, state.getLightEmission())
-                    : new EmissionColor(rule.emissionR(), rule.emissionG(), rule.emissionB());
+                    : new EmissionColor(rule.emissionR() / 15.0f, rule.emissionG() / 15.0f, rule.emissionB() / 15.0f);
             red = color.red();
             green = color.green();
             blue = color.blue();
-            float emission = state.getLightEmission() / 15.0f;
+            float emission = (rule == null ? state.getLightEmission()
+                    : rule.gameplayStrengthOr(state.getLightEmission())) / 15.0f;
             blockRed = red * emission;
             blockGreen = green * emission;
             blockBlue = blue * emission;
@@ -193,8 +194,9 @@ public final class VanillaRgbLighting {
             LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
             EmissionColor color = rule == null
                     ? DefaultEmissionColors.forBlock(sourceId, state.getLightEmission())
-                    : new EmissionColor(rule.emissionR(), rule.emissionG(), rule.emissionB());
-            float emission = state.getLightEmission() / 15.0f;
+                    : new EmissionColor(rule.emissionR() / 15.0f, rule.emissionG() / 15.0f, rule.emissionB() / 15.0f);
+            float emission = (rule == null ? state.getLightEmission()
+                    : rule.gameplayStrengthOr(state.getLightEmission())) / 15.0f;
             fallbackRed = color.red() * emission;
             fallbackGreen = color.green() * emission;
             fallbackBlue = color.blue() * emission;

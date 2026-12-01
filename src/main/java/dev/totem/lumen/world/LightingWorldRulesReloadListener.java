@@ -248,7 +248,7 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
                 if (matcher.matches(id.toString())) { color = matcher.color(); break; }
             }
             if (color == null) color = BlockTextureColor.forBlock(id.toString());
-            rules.put(id, new LightingWorldRule(color.red(), color.green(), color.blue()));
+            rules.put(id, new LightingWorldRule(Math.round(color.red() * 15), Math.round(color.green() * 15), Math.round(color.blue() * 15), LightingWorldRule.USE_BLOCK_STATE));
         }
         return rules;
     }
@@ -268,46 +268,26 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
         }
 
         JsonObject object = root.getAsJsonObject();
-        JsonElement colorElement = object.get("emission_color");
-        if (colorElement == null || !colorElement.isJsonArray()) {
-            throw new JsonParseException("emission_color must be an array of exactly three numbers");
+        if (object.size() != 1 || !object.has("emission_color")) {
+            throw new JsonParseException("rule requires emission_color only");
         }
-
-        JsonArray color = colorElement.getAsJsonArray();
-        if (color.size() != 3) {
-            throw new JsonParseException("emission_color must contain exactly three numbers");
+        JsonElement element = object.get("emission_color");
+        if (!element.isJsonArray() || element.getAsJsonArray().size() != 4) {
+            throw new JsonParseException("emission_color must be [R, G, B, A]");
         }
-
-        try {
-            int gameplayStrength = LightingWorldRule.USE_BLOCK_STATE;
-            if (object.has("gameplay_strength")) {
-                JsonElement strengthElement = object.get("gameplay_strength");
-                if (!strengthElement.isJsonPrimitive()
-                        || !strengthElement.getAsJsonPrimitive().isNumber()) {
-                    throw new JsonParseException("gameplay_strength must be an integer in [0, 15]");
-                }
-                double rawStrength = strengthElement.getAsDouble();
-                if (!Double.isFinite(rawStrength)
-                        || rawStrength != Math.rint(rawStrength)
-                        || rawStrength < 0.0
-                        || rawStrength > 15.0) {
-                    throw new JsonParseException("gameplay_strength must be an integer in [0, 15]");
-                }
-                gameplayStrength = (int) rawStrength;
+        JsonArray rgba = element.getAsJsonArray();
+        int[] channels = new int[4];
+        for (int i = 0; i < channels.length; i++) {
+            JsonElement channel = rgba.get(i);
+            if (!channel.isJsonPrimitive() || !channel.getAsJsonPrimitive().isNumber()) {
+                throw new JsonParseException("emission_color channels must be integers in [0, 15]");
             }
-
-            return new LightingWorldRule(
-                    color.get(0).getAsFloat(),
-                    color.get(1).getAsFloat(),
-                    color.get(2).getAsFloat(),
-                    gameplayStrength
-            );
-        } catch (RuntimeException exception) {
-            throw new JsonParseException(
-                    "lighting rule for " + blockId + " must contain valid finite values: "
-                            + exception.getMessage(),
-                    exception
-            );
+            double value = channel.getAsDouble();
+            if (!Double.isFinite(value) || value != Math.rint(value) || value < 0 || value > 15) {
+                throw new JsonParseException("emission_color channels must be integers in [0, 15]");
+            }
+            channels[i] = (int) value;
         }
+        return new LightingWorldRule(channels[0], channels[1], channels[2], channels[3]);
     }
 }

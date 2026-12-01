@@ -422,12 +422,12 @@ public final class ClientLightingPackManager {
 
     private static String ruleContents(LightingRuleDraft draft) {
         JsonArray color = new JsonArray();
-        color.add(draft.red() / 255.0f);
-        color.add(draft.green() / 255.0f);
-        color.add(draft.blue() / 255.0f);
+        color.add(draft.red());
+        color.add(draft.green());
+        color.add(draft.blue());
+        color.add(draft.strength());
         JsonObject rule = new JsonObject();
         rule.add("emission_color", color);
-        if (draft.strength() >= 0) rule.addProperty("gameplay_strength", draft.strength());
         return rule + "\n";
     }
 

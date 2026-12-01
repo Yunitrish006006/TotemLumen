@@ -39,7 +39,7 @@ final class PackedRgbLightTest {
 
     @Test
     void warmTorchKeepsChromaWhenIntensityFalls() {
-        int packed = PackedRgbLight.fromNormalized(new EmissionColor(1.0f, 0.64f, 0.34f), 14);
+        int packed = PackedRgbLight.packRgba(15, 10, 5, 14);
         assertEquals(14, PackedRgbLight.alpha(packed));
         assertEquals(14, PackedRgbLight.red(packed));
         assertEquals(9, PackedRgbLight.green(packed));

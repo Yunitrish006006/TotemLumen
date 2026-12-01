@@ -29,26 +29,33 @@ Minecraft's normal data-pack stack determines which resource wins when several e
 
 ```json
 {
-  "emission_color": [1.0, 0.55, 0.22],
-  "gameplay_strength": 13
+  "emission_color": [15, 8, 3, 13]
 }
 ```
 
-`emission_color` is normalized RGB. Every component must be a finite value from `0.0` through `1.0`.
+The four integer channels are R, G, B and A, each from 0 through 15. RGB
+stores unmultiplied chroma and A stores gameplay-light intensity. For a block
+with an explicit rule, the field is required and supplies all four channels.
 
-`gameplay_strength` is optional and must be an integer from `0` through `15`. When omitted, gameplay lighting uses the block state's vanilla `getLightEmission()` value. This is the stable representative value for flickering visual lights.
+A normally non-emissive BlockState does not become a source. A configured
+source with A equal to zero does not emit gameplay light. Invalid rules fail
+reload instead of partially applying an inconsistent authoritative state.
 
-A rule still cannot turn a normally non-emissive `BlockState` into a source. This keeps source discovery bounded and compatible with Minecraft's existing emissive-state semantics.
+The built-in generated palette chooses the alpha of each actual block state,
+so state-dependent vanilla lights retain their normal emission levels. A
+per-block data-pack RGBA rule sets alpha explicitly.
 
-Invalid rules fail data-pack reload instead of partially applying an inconsistent authoritative state.
+Server `block_overrides` may set `emission_color` to an explicit RGBA
+array, or set `gameplay_strength` alone to override only A. Do not set
+both fields on the same override because RGBA already includes A.
 
 ## Runtime behavior
 
 - Server data resources own the authoritative rule set.
-- Joining compatible clients receive the complete RGB color snapshot.
+- Joining compatible clients receive the complete RGBA rule snapshot.
 - Successful `/reload` broadcasts the new color snapshot.
-- The existing client wire format intentionally remains RGB-only for Alpha 31 compatibility.
-- `gameplay_strength` is server-only and does not need to be synchronized to Vulkan rendering.
+- Each synchronized rule includes its four integer channels.
+- The client receives the rule intensity for RGB prediction.
 - The server keeps all vanilla-emissive positions in a sparse source index, including sources currently configured to gameplay strength `0`. This allows `/reload` to re-enable them without scanning every loaded voxel.
 - Rule changes queue bounded local relights instead of synchronously rebuilding the loaded world.
 - Blocks without an explicit rule use Totem Lumen's shared built-in fallback tint and their vanilla emission level.

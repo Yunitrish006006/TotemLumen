@@ -99,7 +99,7 @@ Current:
 
 - visual flicker uses one stable gameplay intensity instead of per-tick relighting;
 - daylight/sky remains a cheap query-time term rather than RGB-cache rebuild work;
-- optional dimension environment RGB can affect spawning without being stored in every voxel.
+- optional dimension environment RGBA, with four integer channels from 0 through 15, can affect spawning without being stored in every voxel.
 
 Deferred:
 

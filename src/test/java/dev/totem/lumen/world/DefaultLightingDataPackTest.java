@@ -1,8 +1,6 @@
 package dev.totem.lumen.world;
 
 import com.google.gson.JsonParser;
-import dev.totem.lumen.gameplay.light.DefaultEmissionColors;
-import dev.totem.lumen.gameplay.light.EmissionColor;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -20,9 +18,11 @@ final class DefaultLightingDataPackTest {
             assertNotNull(stream);
             var rule = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             var rgb = rule.getAsJsonArray("emission_color");
-            assertEquals(5, rule.get("gameplay_strength").getAsInt());
-            assertEquals(DefaultEmissionColors.forBlock("minecraft:magma_block", 3),
-                    new EmissionColor(rgb.get(0).getAsFloat(), rgb.get(1).getAsFloat(), rgb.get(2).getAsFloat()));
+            assertEquals(4, rgb.size());
+            assertEquals(15, rgb.get(0).getAsInt());
+            assertEquals(8, rgb.get(1).getAsInt());
+            assertEquals(3, rgb.get(2).getAsInt());
+            assertEquals(5, rgb.get(3).getAsInt());
         }
     }
 

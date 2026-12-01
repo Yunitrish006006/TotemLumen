@@ -10,8 +10,8 @@ public record LightingRuleDraft(ServerLightingViewPackets.Entry original,
         if (original == null || original.origin() == 2) {
             throw new IllegalArgumentException("A server-config override cannot be edited as a data pack");
         }
-        if (red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255
-                || strength < -1 || strength > 15) {
+        if (red < 0 || red > 15 || green < 0 || green > 15 || blue < 0 || blue > 15
+                || strength < 0 || strength > 15) {
             throw new IllegalArgumentException("Invalid RGB or strength value");
         }
     }
@@ -21,9 +21,9 @@ public record LightingRuleDraft(ServerLightingViewPackets.Entry original,
     }
 
     public boolean changed() {
-        return red != Math.round(original.red() * 255.0f)
-                || green != Math.round(original.green() * 255.0f)
-                || blue != Math.round(original.blue() * 255.0f)
+        return red != Math.round(original.red() * 15.0f)
+                || green != Math.round(original.green() * 15.0f)
+                || blue != Math.round(original.blue() * 15.0f)
                 || strength != original.strength();
     }
 }

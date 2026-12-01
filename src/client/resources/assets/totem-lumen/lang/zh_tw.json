@@ -209,7 +209,7 @@
   "screen.totem-lumen.rule_editor.red": "紅色：%s",
   "screen.totem-lumen.rule_editor.green": "綠色：%s",
   "screen.totem-lumen.rule_editor.blue": "藍色：%s",
-  "screen.totem-lumen.rule_editor.strength": "光照強度：%s",
+  "screen.totem-lumen.rule_editor.strength": "光照強度（A）：%s",
   "screen.totem-lumen.rule_editor.save_as": "另存為新資料包並啟用",
   "screen.totem-lumen.rule_editor.saving": "正在建立資料包並重新載入…",
   "screen.totem-lumen.rule_editor.config_override": "此規則由伺服器設定檔覆寫；資料包無法蓋過它。",

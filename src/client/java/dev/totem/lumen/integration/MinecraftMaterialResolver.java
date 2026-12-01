@@ -99,9 +99,9 @@ public final class MinecraftMaterialResolver {
                 : null;
         if (serverRule != null) {
             emissionColor = new EmissionColor(
-                    serverRule.emissionR(),
-                    serverRule.emissionG(),
-                    serverRule.emissionB()
+                    serverRule.emissionR() / 15.0f,
+                    serverRule.emissionG() / 15.0f,
+                    serverRule.emissionB() / 15.0f
             );
         }
 

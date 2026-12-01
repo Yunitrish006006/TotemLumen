@@ -176,7 +176,7 @@ public final class ServerLightingViewService {
             LightingWorldRule rule = selectedRule == null ? snapshot.rules().ruleFor(source.id()) : selectedRule;
             EmissionColor color = rule == null
                     ? DefaultEmissionColors.forBlock(source.id().toString(), source.emission())
-                    : new EmissionColor(rule.emissionR(), rule.emissionG(), rule.emissionB());
+                    : new EmissionColor(rule.emissionR() / 15.0f, rule.emissionG() / 15.0f, rule.emissionB() / 15.0f);
             int origin = selectedRule != null && snapshot.origins().get(source.id())
                     != EffectiveLightingRules.Origin.SERVER_CONFIG
                     ? ("totem-lumen:default_lighting".equals(packId) ? 3 : 1)
@@ -188,7 +188,7 @@ public final class ServerLightingViewService {
             };
             result.add(new ServerLightingViewPackets.Entry(source.id(), blockIcon(source.id()), origin,
                     color.red(), color.green(), color.blue(), 0, 0, 0,
-                    rule == null ? -1 : rule.gameplayStrength(), source.defaultEmits(),
+                    rule == null ? source.emission() : rule.gameplayStrengthOr(source.emission()), source.defaultEmits(),
                     !packId.isEmpty() && selectedRule == null ? "not_in_pack"
                             : source.emission() == 0 ? "non_emissive" : ""));
         }
@@ -230,9 +230,9 @@ public final class ServerLightingViewService {
                 .forEach(entry -> {
                     DimensionLightingRule rule = entry.getValue();
                     result.add(new ServerLightingViewPackets.Entry(entry.getKey(), dimensionIcon(entry.getKey()), 1,
-                            rule.environmentColor().red(), rule.environmentColor().green(),
-                            rule.environmentColor().blue(), 0, 0, 0,
-                            rule.gameplayStrength(), rule.affectsSpawning(), ""));
+                            rule.red() / 15.0f, rule.green() / 15.0f,
+                            rule.blue() / 15.0f, 0, 0, 0,
+                            rule.alpha(), rule.affectsSpawning(), ""));
                 });
         return result;
     }
