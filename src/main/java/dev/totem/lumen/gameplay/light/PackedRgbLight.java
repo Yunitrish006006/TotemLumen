@@ -9,16 +9,21 @@ public final class PackedRgbLight {
     }
 
     public static char pack(int red, int green, int blue) {
-        // 最亮的色頻決定強度，其餘色頻換成相對比例。傳播時因此只需降低強度，就能保留原本的色相。
-        int maximum = Math.max(clamp(red), Math.max(clamp(green), clamp(blue)));
-        if (maximum == 0) {
-            return 0;
-        }
+        red = clamp(red);
+        green = clamp(green);
+        blue = clamp(blue);
+        // 只有輸入缺少 A 時，才用最亮的實際色頻推算強度。
+        int intensity = Math.max(red, Math.max(green, blue));
+        return intensity == 0 ? 0 : packEffectiveChannels(red, green, blue, intensity);
+    }
+
+    // RGB 已含強度。依指定的 A 換回色彩比例，讀取時才能還原同一組實際亮度。
+    private static char packEffectiveChannels(int red, int green, int blue, int intensity) {
         return packRgba(
-                Math.round(clamp(red) * 15.0f / maximum),
-                Math.round(clamp(green) * 15.0f / maximum),
-                Math.round(clamp(blue) * 15.0f / maximum),
-                maximum
+                Math.round(red * 15.0f / intensity),
+                Math.round(green * 15.0f / intensity),
+                Math.round(blue * 15.0f / intensity),
+                intensity
         );
     }
 
@@ -81,18 +86,30 @@ public final class PackedRgbLight {
 
     public static char componentMax(int left, int right) {
         if (left == 0) return (char) right;
-        if (right == 0) return (char) left;
-        // 光源重疊時逐色比較實際亮度。例如同強度的紅光和藍光相遇，兩種色頻都要留下。
-        int red = Math.max(red(left), red(right));
-        int green = Math.max(green(left), green(right));
-        int blue = Math.max(blue(left), blue(right));
-        if (red == red(left) && green == green(left) && blue == blue(left)) {
+        if (right == 0 || left == right) return (char) left;
+        // 兩格都有光才混合。A 沿用較強的輸入；逐色比較的是兩道光各自實際照出的亮度。
+        int leftIntensity = alpha(left);
+        int rightIntensity = alpha(right);
+        int leftRed = red(left);
+        int leftGreen = green(left);
+        int leftBlue = blue(left);
+        int rightRed = red(right);
+        int rightGreen = green(right);
+        int rightBlue = blue(right);
+        if (leftIntensity >= rightIntensity
+                && leftRed >= rightRed && leftGreen >= rightGreen && leftBlue >= rightBlue) {
             return (char) left;
         }
-        if (red == red(right) && green == green(right) && blue == blue(right)) {
+        if (rightIntensity >= leftIntensity
+                && rightRed >= leftRed && rightGreen >= leftGreen && rightBlue >= leftBlue) {
             return (char) right;
         }
-        return pack(red, green, blue);
+        return packEffectiveChannels(
+                Math.max(leftRed, rightRed),
+                Math.max(leftGreen, rightGreen),
+                Math.max(leftBlue, rightBlue),
+                Math.max(leftIntensity, rightIntensity)
+        );
     }
 
     public static char attenuate(int packed, int amount) {

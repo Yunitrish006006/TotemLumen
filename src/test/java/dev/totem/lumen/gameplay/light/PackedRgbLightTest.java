@@ -62,6 +62,32 @@ final class PackedRgbLightTest {
     }
 
     @Test
+    void propagationRetainsStoredIntensityUntilLightsMeet() {
+        char red = PackedRgbLight.packRgba(5, 0, 0, 12);
+        char propagated = PackedRgbLight.attenuate(red, 1);
+        assertEquals(PackedRgbLight.packRgba(5, 0, 0, 11), propagated);
+        assertEquals(propagated, PackedRgbLight.componentMax(0, propagated));
+
+        char blue = PackedRgbLight.packRgba(0, 0, 15, 7);
+        char combined = PackedRgbLight.componentMax(propagated, blue);
+        assertEquals(11, PackedRgbLight.alpha(combined));
+        assertEquals(4, PackedRgbLight.red(combined));
+        assertEquals(0, PackedRgbLight.green(combined));
+        assertEquals(7, PackedRgbLight.blue(combined));
+        assertEquals(combined, PackedRgbLight.componentMax(blue, propagated));
+    }
+
+    @Test
+    void strongestIntensityCanComeFromTheDimmerColor() {
+        char highIntensity = PackedRgbLight.packRgba(5, 0, 0, 12);
+        char brightRed = PackedRgbLight.packRgba(15, 0, 0, 8);
+        char combined = PackedRgbLight.componentMax(highIntensity, brightRed);
+        assertEquals(12, PackedRgbLight.alpha(combined));
+        assertEquals(8, PackedRgbLight.red(combined));
+        assertEquals(combined, PackedRgbLight.componentMax(brightRed, highIntensity));
+    }
+
+    @Test
     void spectralSensitivityCanIgnorePartOfRedLight() {
         GameplayLightSensitivity nether = new GameplayLightSensitivity(
                 0.35f, 1.0f, 1.0f,
