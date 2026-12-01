@@ -39,6 +39,11 @@ public final class ClientGameplayLightField {
     private static String snapshotDimension;
     private static long snapshotRevision = Long.MIN_VALUE;
     private static List<GpuSection> snapshotCache = List.of();
+    private static GpuSnapshot combinedGpuSnapshot;
+    private static String combinedGpuDimension;
+    private static long combinedGpuFieldRevision = Long.MIN_VALUE;
+    private static ClientHeldLightField.Snapshot combinedGpuHeldSnapshot;
+    private static long combinedGpuGeneration;
     private static final LinkedHashSet<SectionCoordinate> dirtySections = new LinkedHashSet<>();
     /** Lower-priority daylight refreshes must not delay a newly placed or removed RGB source. */
     private static final LinkedHashSet<SectionCoordinate> skyDirtySections = new LinkedHashSet<>();
@@ -365,6 +370,74 @@ public final class ClientGameplayLightField {
         return snapshotCache;
     }
 
+    /**
+     * 擷取固定方塊及手持光的同一份 GPU 上傳資料。手持光以已發布的不可變快照為準，
+     * 方塊光依照本機預測優先的規則選取，兩者在每格套用與地形取樣相同的混光。
+     */
+    public static synchronized GpuSnapshot gpuSnapshot(String dimension) {
+        if (dimension == null) throw new IllegalArgumentException("dimension is required");
+        ClientHeldLightField.Snapshot held = ClientHeldLightField.visible;
+        if (combinedGpuSnapshot != null && dimension.equals(combinedGpuDimension)
+                && combinedGpuFieldRevision == revision && combinedGpuHeldSnapshot == held) {
+            return combinedGpuSnapshot;
+        }
+
+        Map<Key, char[]> merged = new HashMap<>();
+        for (GpuSection section : snapshotForGpu(dimension)) {
+            merged.put(new Key(dimension, section.x(), section.y(), section.z()), section.values().clone());
+        }
+        if (dimension.equals(held.dimension())) {
+            held.sections().forEach((sectionKey, heldValues) -> {
+                Key key = new Key(dimension, net.minecraft.core.SectionPos.x(sectionKey),
+                        net.minecraft.core.SectionPos.y(sectionKey), net.minecraft.core.SectionPos.z(sectionKey));
+                char[] placed = merged.get(key);
+                if (placed == null) {
+                    merged.put(key, heldValues.clone());
+                } else {
+                    for (int index = 0; index < placed.length; index++) {
+                        placed[index] = PackedRgbLight.componentMax(placed[index], heldValues[index]);
+                    }
+                }
+            });
+        }
+
+        List<GpuFieldSection> sections = new ArrayList<>(merged.size());
+        for (Map.Entry<Key, char[]> entry : merged.entrySet()) {
+            Key key = entry.getKey();
+            sections.add(new GpuFieldSection(key.x, key.y, key.z, entry.getValue()));
+        }
+        sections.sort(Comparator.comparingInt(GpuFieldSection::x)
+                .thenComparingInt(GpuFieldSection::y)
+                .thenComparingInt(GpuFieldSection::z));
+        combinedGpuDimension = dimension;
+        combinedGpuFieldRevision = revision;
+        combinedGpuHeldSnapshot = held;
+        combinedGpuSnapshot = new GpuSnapshot(++combinedGpuGeneration, sections);
+        return combinedGpuSnapshot;
+    }
+
+    /** 每次內容或維度更新時產生新 generation，讓上傳端辨認變更。 */
+    public record GpuSnapshot(long generation, List<GpuFieldSection> sections) {
+        public GpuSnapshot {
+            sections = List.copyOf(sections);
+        }
+    }
+
+    /** 一個區段的上傳資料，建構與讀取時皆複製陣列以保護快照。 */
+    public record GpuFieldSection(int x, int y, int z, char[] values) {
+        public GpuFieldSection {
+            if (values == null || values.length != GameplayLightSectionsPayload.VOXEL_COUNT) {
+                throw new IllegalArgumentException("RGB GPU section must contain 4096 cells");
+            }
+            values = values.clone();
+        }
+
+        @Override
+        public char[] values() {
+            return values.clone();
+        }
+    }
+
     public static synchronized java.nio.ByteBuffer encodeGpuSnapshot(String dimension) {
         return RgbLightGpuRecordLayout.encode(snapshotForGpu(dimension).stream()
                 .map(section -> new RgbLightGpuRecordLayout.Section(
@@ -380,6 +453,7 @@ public final class ClientGameplayLightField {
             }
             values = values.clone();
         }
+
     }
 
     public record SectionCoordinate(String dimension, int x, int y, int z) {
@@ -622,6 +696,10 @@ public final class ClientGameplayLightField {
         snapshotDimension = null;
         snapshotRevision = Long.MIN_VALUE;
         snapshotCache = List.of();
+        combinedGpuSnapshot = null;
+        combinedGpuDimension = null;
+        combinedGpuHeldSnapshot = null;
+        combinedGpuFieldRevision = Long.MIN_VALUE;
     }
 
     private record Key(String dimension, int x, int y, int z) {

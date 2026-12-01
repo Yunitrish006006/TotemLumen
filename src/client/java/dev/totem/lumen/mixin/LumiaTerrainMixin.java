@@ -37,6 +37,23 @@ abstract class LumiaTerrainMixin implements LumiaGlassDemand.Batch {
     @ModifyArgs(method = "renderLayers", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;render(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;Lcom/mojang/renderpearl/api/pipeline/IndexType;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"))
     private void totemLumen$shadeTerrain(Args args) {
+        if (dev.totem.lumen.integration.RgbGpuLighting.active()) {
+            ChunkSectionLayer layer = args.get(0);
+            RenderPipeline separate = args.get(4);
+            RenderPipeline multi = args.get(5);
+            if (separate == null) separate = layer.pipeline(false);
+            if (multi == null) multi = layer.pipeline(true);
+            if (dev.totem.lumen.integration.RgbGpuTerrainPipelines.installed(separate)
+                    && dev.totem.lumen.integration.RgbGpuTerrainPipelines.installed(multi)) {
+                args.set(4, dev.totem.lumen.integration.RgbGpuTerrainPipelines.variant(separate));
+                args.set(5, dev.totem.lumen.integration.RgbGpuTerrainPipelines.variant(multi));
+                dev.totem.lumen.integration.RgbGpuLightAtlas.bind(args.get(1));
+                dev.totem.lumen.integration.RgbGpuLighting.recordDraw();
+            } else {
+                dev.totem.lumen.integration.RgbGpuLighting.rejectUnsupportedPipeline();
+            }
+            return;
+        }
         boolean active = RendererSettings.lumiaEnabled();
         if (!active && !TotemLumenClient.hasLumiaTerrainMeshes()) return;
         ChunkSectionLayer layer = args.get(0);

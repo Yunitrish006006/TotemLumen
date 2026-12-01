@@ -37,6 +37,12 @@ public final class LumiaPipelineVerifier {
         LumiaMixinVerifier.verify();
         LumiaPanelMaskVerifier.verify();
         LumiaPreparationVerifier.verify();
+        for (var layer : net.minecraft.client.renderer.chunk.ChunkSectionLayer.values()) {
+            for (boolean multi : new boolean[]{false, true}) {
+                if (!RgbGpuTerrainPipelines.supports(layer.pipeline(multi)))
+                    throw new AssertionError("Unsupported RGB GPU terrain layer " + layer + " multidraw=" + multi);
+            }
+        }
         var candidates = new LinkedHashSet<>(RenderPipelines.requiredPipelines());
         candidates.addAll(RenderPipelines.optionalPipelines());
         Set<String> shaderFamilies = new LinkedHashSet<>();
@@ -49,6 +55,7 @@ public final class LumiaPipelineVerifier {
                 RendererSettings.LocalLightQuality.FULL, true, false);
         Set<String> lowDefines = Set.of("LUMIA_LOW_DAYLIGHT", "LUMIA_NO_LOCAL_LIGHTS", "LUMIA_NO_REFLECTIONS");
         int compiled = 0;
+        int rgbCompiled = 0;
         try (var assets = new Assets(); var builder = new PipelineBuilder(frontendOnlyDevice())) {
             for (var pipeline : java.util.List.of(LumiaProbeCache.pipelineFor(false), LumiaProbeCache.pipelineFor(true))) {
                 var pending = builder.compilePipeline(pipeline, assets, Runnable::run).join();
@@ -66,6 +73,14 @@ public final class LumiaPipelineVerifier {
             }
             System.out.println("Linked " + rasterVariants.size() + " Raster Ray pipeline variants");
             for (var nativePipeline : candidates) {
+                if (RgbGpuTerrainPipelines.supports(nativePipeline)) {
+                    var rgbPipeline = RgbGpuTerrainPipelines.variant(nativePipeline);
+                    var pendingRgb = builder.compilePipeline(rgbPipeline, assets, Runnable::run).join();
+                    if (pendingRgb == CompiledRenderPipeline.Pending.NULL)
+                        throw new AssertionError("Unable to link RGB GPU terrain " + rgbPipeline.getLocation());
+                    pendingRgb.finishCompile();
+                    rgbCompiled++;
+                }
                 var variants = new LinkedHashSet<RenderPipeline>();
                 var standard = LumiaPipelines.drawVariant(nativePipeline, defaults);
                 var reduced = LumiaPipelines.drawVariant(nativePipeline, low);
@@ -122,6 +137,8 @@ public final class LumiaPipelineVerifier {
                 }
             }
         }
+        if (rgbCompiled == 0) throw new AssertionError("No RGB GPU terrain pipelines were linked");
+        System.out.println("Linked " + rgbCompiled + " RGB GPU terrain variants");
         if (!failed.isEmpty()) throw new AssertionError("Could not link Lumia pipelines " + failed);
         if (!shaderFamilies.containsAll(Set.of("core/lumia_terrain", "core/lumia_entity", "core/lumia_item",
                 "core/lumia_block", "core/lumia_particle", "core/lumia_leash", "core/lumia_text", "core/lumia_clouds"))) {

@@ -19,6 +19,7 @@ abstract class LumiaPipelineCacheLifecycleMixin {
         LumiaGlassShaders.replaceCache(next);
         LumiaPreparation.replaceCache(next);
         RasterLightingRenderer.replaceCache(next);
+        dev.totem.lumen.integration.RgbGpuTerrainPipelines.replaceCache(next);
         RendererBootstrap.replacePresentationCache(next);
     }
 
@@ -27,6 +28,7 @@ abstract class LumiaPipelineCacheLifecycleMixin {
         LumiaGlassShaders.replaceCache(null);
         LumiaPreparation.replaceCache(null);
         RasterLightingRenderer.replaceCache(null);
+        dev.totem.lumen.integration.RgbGpuTerrainPipelines.replaceCache(null);
         RendererBootstrap.replacePresentationCache(null);
     }
 }
