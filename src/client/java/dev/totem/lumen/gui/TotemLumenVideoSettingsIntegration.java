@@ -73,6 +73,17 @@ public final class TotemLumenVideoSettingsIntegration {
             list.addSmall(profileSlider, diagnosticsButton);
         }
 
+        if (RendererSettings.preferredRenderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) {
+            list.addBig(settingButton(
+                    () -> Component.translatable("screen.totem-lumen.rgb_lighting_path",
+                            Component.translatable(RendererSettings.rgbGpuLightingEnabled()
+                                    ? "screen.totem-lumen.rgb_lighting_path.gpu"
+                                    : "screen.totem-lumen.rgb_lighting_path.cpu")),
+                    RendererSettings::toggleRgbGpuLighting
+            ));
+            return;
+        }
+
         if (RendererSettings.preferredRenderProfile() == RendererSettings.RenderProfile.LUMIA) {
             list.addSmall(settingButton(
                             () -> Component.translatable("screen.totem-lumen.shadow_quality",

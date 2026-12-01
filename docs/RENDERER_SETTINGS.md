@@ -22,6 +22,24 @@ The vanilla brightness/gamma slider is kept as Minecraft's own `Options.gamma()`
 
 Pipeline status and developer Render View controls remain on **Diagnostics & Render View**.
 
+## Minecraft RGB terrain lighting
+
+When **Minecraft + RGB Lighting** is selected, the RGB lighting control offers
+CPU and experimental GPU RGBA terrain paths. The choice is saved in
+`config/totem-lumen.properties`. Both paths consume the CPU-maintained gameplay
+and predicted light field, including held lights. The GPU path uploads a combined
+snapshot and samples RGBA on the GPU for native terrain. Entity lighting still
+uses the existing CPU path. GPU terrain is a distinct approximation whose sky,
+face-direction sampling and emissive surfaces can differ from the CPU path.
+
+The GPU path keeps using CPU terrain until its native pipelines and atlas are
+ready. It returns to CPU terrain when the atlas exceeds 1,024 non-empty light
+sections, an upload fails, or a draw pipeline is unavailable. Atlas updates are
+coalesced at intervals of 250 ms, so changes may appear later than on the CPU
+path. Diagnostics log the selected active path and upload bytes and duration.
+Vulkan resource ownership and completion fences are managed by Minecraft's GPU
+device; no additional player-side tools are required.
+
 ## Defaults and ranges
 
 | Setting | Values | Default | Runtime effect |

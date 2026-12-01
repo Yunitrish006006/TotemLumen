@@ -1,4 +1,7 @@
 {
+  "screen.totem-lumen.rgb_lighting_path": "RGB 光照路線：%s",
+  "screen.totem-lumen.rgb_lighting_path.cpu": "CPU",
+  "screen.totem-lumen.rgb_lighting_path.gpu": "GPU RGBA 地形（實驗）",
   "hud.totem-lumen.raster.title": "Raster Ray",
   "hud.totem-lumen.raster.failed": "Raster Ray 準備失敗",
   "hud.totem-lumen.raster.world": "等待世界載入",
