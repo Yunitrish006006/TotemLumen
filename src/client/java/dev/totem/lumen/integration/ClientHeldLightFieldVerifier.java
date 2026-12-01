@@ -16,8 +16,8 @@ final class ClientHeldLightFieldVerifier {
         String dimension = "lumen:held_light_test";
         var previous = ClientHeldLightField.visible;
         ClientGameplayLightField.setActiveDimension(dimension);
-        char red = PackedRgbLight.pack(14, 0, 0);
-        char blue = PackedRgbLight.pack(0, 0, 11);
+        char red = PackedRgbLight.packRgba(15, 0, 0, 14);
+        char blue = PackedRgbLight.packRgba(0, 0, 15, 11);
         var redSeed = new ClientHeldLightField.Seed(new BlockPos(-2, 64, 0), red);
         var blueSeed = new ClientHeldLightField.Seed(new BlockPos(-2, 64, 0), blue);
         ClientHeldLightField.Transfer corridor = (x, y, z, packed) -> {

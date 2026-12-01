@@ -421,10 +421,17 @@ public final class VanillaRgbOverlayRenderer {
             blue += dev.totem.lumen.gameplay.light.PackedRgbLight.blue(neighbour);
             samples++;
         }
-        return dev.totem.lumen.gameplay.light.PackedRgbLight.pack(
-                Math.round((float) red / samples),
-                Math.round((float) green / samples),
-                Math.round((float) blue / samples)
+        // 疊圖的亮度取平滑後最亮的色頻；這裡只產生顯示用顏色。
+        red = Math.round((float) red / samples);
+        green = Math.round((float) green / samples);
+        blue = Math.round((float) blue / samples);
+        int intensity = Math.max(red, Math.max(green, blue));
+        if (intensity == 0) return 0;
+        return dev.totem.lumen.gameplay.light.PackedRgbLight.packRgba(
+                Math.round(red * 15.0f / intensity),
+                Math.round(green * 15.0f / intensity),
+                Math.round(blue * 15.0f / intensity),
+                intensity
         );
     }
 

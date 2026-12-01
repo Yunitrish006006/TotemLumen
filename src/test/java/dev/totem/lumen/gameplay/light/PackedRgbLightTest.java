@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class PackedRgbLightTest {
     @Test
     void packsChromaAndIntensityIntoSixteenBits() {
-        int packed = PackedRgbLight.pack(15, 6, 2);
+        int packed = PackedRgbLight.packRgba(15, 6, 2, 15);
         assertEquals(15, PackedRgbLight.red(packed));
         assertEquals(6, PackedRgbLight.green(packed));
         assertEquals(2, PackedRgbLight.blue(packed));
@@ -24,10 +24,10 @@ final class PackedRgbLightTest {
 
     @Test
     void clampsAndAttenuatesWithoutRemovingWeakerChannelsFirst() {
-        int packed = PackedRgbLight.pack(20, -4, 5);
-        assertEquals(PackedRgbLight.pack(15, 0, 5), packed);
-        assertEquals(PackedRgbLight.pack(12, 0, 4), PackedRgbLight.attenuate(packed, 3));
-        assertEquals(PackedRgbLight.pack(14, 0, 5), PackedRgbLight.attenuate(packed, 0));
+        int packed = PackedRgbLight.packRgba(20, -4, 5, 20);
+        assertEquals(PackedRgbLight.packRgba(15, 0, 5, 15), packed);
+        assertEquals(PackedRgbLight.packRgba(15, 0, 5, 12), PackedRgbLight.attenuate(packed, 3));
+        assertEquals(PackedRgbLight.packRgba(15, 0, 5, 14), PackedRgbLight.attenuate(packed, 0));
     }
 
     @Test
@@ -53,10 +53,10 @@ final class PackedRgbLightTest {
 
     @Test
     void combinesSourcesByComponentMaximum() {
-        int warm = PackedRgbLight.pack(12, 4, 1);
-        int cool = PackedRgbLight.pack(2, 8, 11);
+        int warm = PackedRgbLight.packRgba(15, 5, 1, 12);
+        int cool = PackedRgbLight.packRgba(3, 11, 15, 11);
         int combined = PackedRgbLight.componentMax(warm, cool);
-        assertEquals(PackedRgbLight.pack(12, 8, 11), combined);
+        assertEquals(PackedRgbLight.packRgba(15, 10, 14, 12), combined);
         assertEquals(combined, PackedRgbLight.componentMax(combined, warm));
         assertEquals(combined, PackedRgbLight.componentMax(combined, cool));
     }
@@ -102,7 +102,7 @@ final class PackedRgbLightTest {
                 0.35f, 1.0f, 1.0f,
                 0.10f, 1.0f, 1.0f
         );
-        int red = PackedRgbLight.pack(12, 1, 0);
+        int red = PackedRgbLight.packRgba(15, 1, 0, 12);
         assertEquals(4.2f, PackedRgbLight.effectiveBrightness(red, nether), 0.0001f);
         assertEquals(1.2f, nether.environmentBrightness(red), 0.0001f);
     }
@@ -111,9 +111,9 @@ final class PackedRgbLightTest {
     void sectionTracksWhetherItCanBePruned() {
         ServerLightSection section = new ServerLightSection();
         assertTrue(section.isEmpty());
-        assertTrue(section.set(1, 2, 3, PackedRgbLight.pack(4, 5, 6)));
+        assertTrue(section.set(1, 2, 3, PackedRgbLight.packRgba(10, 13, 15, 6)));
         assertFalse(section.isEmpty());
-        assertEquals(PackedRgbLight.pack(4, 5, 6), section.get(1, 2, 3));
+        assertEquals(PackedRgbLight.packRgba(10, 13, 15, 6), section.get(1, 2, 3));
         assertTrue(section.set(1, 2, 3, 0));
         assertTrue(section.isEmpty());
     }
