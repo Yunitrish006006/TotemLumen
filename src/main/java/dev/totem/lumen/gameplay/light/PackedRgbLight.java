@@ -129,7 +129,11 @@ public final class PackedRgbLight {
         return (char) ((packed & 0x0FFF) | (remaining << 12));
     }
 
-    /** 將三色的實際亮度分別乘上對應的方塊光感光係數，取最大值作為這組感光規則下的有效亮度。 */
+    /**
+     * 計算生物對方塊光感受到的亮度，供伺服器判斷怪物生成位置是否夠暗。
+     * red、green、blue 先將各色頻乘上光照強度 A；再依生物對各色的敏感程度調整，
+     * 取三色中感受到的最大值。呼叫端會將結果四捨五入，並與生成門檻比較。
+     */
     public static float effectiveBrightness(int packed, GameplayLightSensitivity sensitivity) {
         return Math.max(
                 red(packed) * sensitivity.blockRed(),
