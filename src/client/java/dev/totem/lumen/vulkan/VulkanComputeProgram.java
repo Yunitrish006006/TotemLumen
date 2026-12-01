@@ -20,7 +20,6 @@ import org.lwjgl.vulkan.VkPipelineShaderStageCreateInfo;
 import org.lwjgl.vulkan.VkShaderModuleCreateInfo;
 import org.lwjgl.vulkan.VkWriteDescriptorSet;
 
-import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.LongBuffer;
 import java.util.concurrent.CountDownLatch;
@@ -82,10 +81,7 @@ public final class VulkanComputeProgram implements AutoCloseable {
         Thread worker = new Thread(() -> {
             long startedAt = System.nanoTime();
             try {
-                Field shaderField = P5StableLookupRenderer.class.getDeclaredField("SHADER");
-                shaderField.setAccessible(true);
-                String source = (String) shaderField.get(null);
-                source = transformMainGiShader(source);
+                String source = transformMainGiShader(VoxelRayTracingShader.SOURCE);
 
                 TotemLumenClient.LOGGER.info(
                         "Background shader prewarm START: shader={}, sourceChars={}, optimization=O0",
@@ -377,17 +373,8 @@ public final class VulkanComputeProgram implements AutoCloseable {
         }
     }
 
-    private static String transformMainGiShader(String source) {
-        source = P12GiShaderPatch.apply(source);
-        source = P13EndBrightnessPatch.apply(source);
-        source = P14GeometryShaderPatch.apply(source);
-        source = P14CommonGeometryPatch.apply(source);
-        source = P14GeometryCorrectionPatch.apply(source);
-        source = P13SkyOcclusionPatch.apply(source);
-        source = RendererQualityShaderPatch.apply(source);
-        source = P18LabPbrShadingPatch.apply(source);
-        source = P16ReflectionRoughnessPatch.apply(source);
-        return source;
+    static String transformMainGiShader(String source) {
+        return P16ReflectionRoughnessPatch.apply(VoxelRayTracingShader.applySurfaceLighting(source));
     }
 
     private static long compileShaderModule(VulkanDevice device, String name, String source) {

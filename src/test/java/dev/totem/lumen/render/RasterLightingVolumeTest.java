@@ -70,14 +70,14 @@ class RasterLightingVolumeTest {
     }
 
     @Test void disconnectDoesNotDestroyRasterResourcesOnNetty() throws Exception {
-        String client = source("TotemLumenClient.java");
+        String client = source("network/ClientLightingNetworking.java");
         int start = client.indexOf("ClientPlayConnectionEvents.DISCONNECT.register");
         int end = client.indexOf("\n        });", start);
         assertTrue(start >= 0 && end > start);
         String callback = client.substring(start, end);
         assertFalse(callback.contains("RasterLightingRenderer.close()"));
         assertFalse(callback.contains("RasterLightingScene.clear()"));
-        assertTrue(client.contains("RasterLightingRenderer.tickLifecycle(client)"));
+        assertTrue(source("TotemLumenClient.java").contains("RasterLightingRenderer.tickLifecycle(client)"));
     }
 
     private static String source(String path) throws Exception {

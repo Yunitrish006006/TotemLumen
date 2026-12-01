@@ -165,8 +165,8 @@ class RasterLightingWindowTest {
         assertFalse(scene.contains("ClientGameplayLightPredictor"));
         assertTrue(scene.contains("RendererSettings.lumiaEnabled() || RendererSettings.rasterLightingEnabled()"));
         String client = java.nio.file.Files.readString(java.nio.file.Path.of(
-                "src/client/java/dev/totem/lumen/TotemLumenClient.java"));
-        assertTrue(client.contains("if (RasterLightingScene.active()) RasterLightingScene.requestRefresh()"));
+                "src/client/java/dev/totem/lumen/network/ClientLightingNetworking.java"));
+        assertTrue(client.contains("if (RasterLightingScene.active()) {\n                RasterLightingScene.requestRefresh()"));
     }
 
     @Test void plannedCoverageCoversViewCornersWithinFixedLevelBudget() {

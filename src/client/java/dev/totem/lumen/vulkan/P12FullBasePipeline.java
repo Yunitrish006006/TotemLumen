@@ -4,9 +4,6 @@ import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.vulkan.resource.VulkanOwnedBuffer;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-
 /**
  * Full material-aware base pipeline.
  *
@@ -262,21 +259,8 @@ public final class P12FullBasePipeline {
 
     /** Builds the shared static/fluid geometry source before entity nearest-hit and optics rewrites. */
     static String buildGeometrySourceForVerification() {
-        try {
-            Field shaderField = P5StableLookupRenderer.class.getDeclaredField("SHADER");
-            shaderField.setAccessible(true);
-            String source = (String) shaderField.get(null);
-
-            Method transform = VulkanComputeProgram.class.getDeclaredMethod(
-                    "transformMainGiShader",
-                    String.class
-            );
-            transform.setAccessible(true);
-            String transformed = (String) transform.invoke(null, source);
-            return P14EFluidShaderPatch.apply(transformed);
-        } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Failed to build full P12-P15 geometry shader", failure);
-        }
+        String source = VulkanComputeProgram.transformMainGiShader(VoxelRayTracingShader.SOURCE);
+        return P14EFluidShaderPatch.apply(source);
     }
 
     /** Builds the single production lighting source, including dynamic-entity nearest-hit tracing. */
