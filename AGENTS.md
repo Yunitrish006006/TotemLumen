@@ -42,6 +42,7 @@ Do not let later Vulkan code directly depend on mutable `ClientLevel`/`BlockStat
 
 ## Development style
 
+- Place reusable helper methods near the top of the class, after fields and constructors and before the methods that call them.
 - Implement one roadmap phase at a time and keep each phase independently verifiable.
 - Add explicit diagnostics for GPU resources, scene counts, and feature detection.
 - Treat Vulkan resource lifetime and synchronization errors as correctness bugs, not warnings.

@@ -9,18 +9,9 @@ public final class PackedRgbLight {
     private PackedRgbLight() {
     }
 
-    /**
-     * 將混色後三個「色頻 × A」乘積（0～225）除以選定的輸出強度（1～15）。
-     * 寫回 4 位元色頻時才四捨五入，以保留比較乘積時的精度。
-     */
-    private static char packProducts(int redProduct, int greenProduct, int blueProduct, int intensity) {
-        int half = intensity / 2;
-        return packRgba(
-                (redProduct + half) / intensity,
-                (greenProduct + half) / intensity,
-                (blueProduct + half) / intensity,
-                intensity
-        );
+    /** 將單一數值限制在 4 位元可表示的 0～15，低於下限取 0，高於上限取 15。 */
+    private static int clamp(int value) {
+        return Math.max(0, Math.min(MAX_CHANNEL, value));
     }
 
     /** 將三個尚未乘上 A 的色頻與強度 A 各自限制在 0～15，再打包為一個光值。強度為零或三色皆為零時回傳 0。 */
@@ -31,24 +22,6 @@ public final class PackedRgbLight {
         }
         return (char) (clamp(red) | (clamp(green) << 4)
                 | (clamp(blue) << 8) | (boundedAlpha << 12));
-    }
-
-    /**
-     * 把 0～1 的發光顏色與 0～15 的光源強度換成打包光值。以最亮色頻為基準保存三色比例，
-     * 並以「最亮色頻 × 光源強度」四捨五入為 A，使較暗的輸入顏色也保留原有亮度差異。
-     */
-    public static char fromNormalized(EmissionColor color, int strength) {
-        int bounded = clamp(strength);
-        float maximum = Math.max(color.red(), Math.max(color.green(), color.blue()));
-        if (bounded == 0 || maximum <= 0.0f) {
-            return 0;
-        }
-        return packRgba(
-                Math.round(color.red() * 15.0f / maximum),
-                Math.round(color.green() * 15.0f / maximum),
-                Math.round(color.blue() * 15.0f / maximum),
-                Math.round(maximum * bounded)
-        );
     }
 
     /** 讀出儲存的紅色色頻（0～15），供需要原始色彩比例的運算使用。 */
@@ -89,6 +62,38 @@ public final class PackedRgbLight {
     /** 直接回傳封裝的光照強度 A，等同 {@link #alpha(int)}。即使三色的實際亮度都比 A 小，仍回傳 A。 */
     public static int maxChannel(int packed) {
         return alpha(packed);
+    }
+
+    /**
+     * 把 0～1 的發光顏色與 0～15 的光源強度換成打包光值。以最亮色頻為基準保存三色比例，
+     * 並以「最亮色頻 × 光源強度」四捨五入為 A，使較暗的輸入顏色也保留原有亮度差異。
+     */
+    public static char fromNormalized(EmissionColor color, int strength) {
+        int bounded = clamp(strength);
+        float maximum = Math.max(color.red(), Math.max(color.green(), color.blue()));
+        if (bounded == 0 || maximum <= 0.0f) {
+            return 0;
+        }
+        return packRgba(
+                Math.round(color.red() * 15.0f / maximum),
+                Math.round(color.green() * 15.0f / maximum),
+                Math.round(color.blue() * 15.0f / maximum),
+                Math.round(maximum * bounded)
+        );
+    }
+
+    /**
+     * 將混色後三個「色頻 × A」乘積（0～225）除以選定的輸出強度（1～15）。
+     * 寫回 4 位元色頻時才四捨五入，以保留比較乘積時的精度。
+     */
+    private static char packProducts(int redProduct, int greenProduct, int blueProduct, int intensity) {
+        int half = intensity / 2;
+        return packRgba(
+                (redProduct + half) / intensity,
+                (greenProduct + half) / intensity,
+                (blueProduct + half) / intensity,
+                intensity
+        );
     }
 
     /**
@@ -141,10 +146,5 @@ public final class PackedRgbLight {
                         blue(packed) * sensitivity.blockBlue()
                 )
         );
-    }
-
-    /** 將單一數值限制在 4 位元可表示的 0～15，低於下限取 0，高於上限取 15。 */
-    private static int clamp(int value) {
-        return Math.max(0, Math.min(MAX_CHANNEL, value));
     }
 }
