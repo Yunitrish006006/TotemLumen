@@ -7,6 +7,8 @@ Totem Lumen is a Minecraft 26.3 Fabric lighting mod with two deliberately separa
 
 The server gameplay subsystem never initializes or depends on Vulkan. A dedicated server can run Totem Lumen only for authoritative lighting/world rules, while compatible clients render the same server-owned emission colors with their local Vulkan renderer.
 
+開始人工重寫請看[人工重寫總綱與工作清單](docs/MANUAL_REWRITE.md)。
+
 ## Project goals
 
 - Vulkan-only client rendering path. No OpenGL implementation or fallback inside Totem Lumen.

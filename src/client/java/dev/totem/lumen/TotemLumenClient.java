@@ -3,8 +3,6 @@ package dev.totem.lumen;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.totem.lumen.gui.TotemLumenVideoSettingsIntegration;
 import dev.totem.lumen.gui.TotemLumenVideoSettingsScreen;
-import dev.totem.lumen.gui.ClientServerLightingViewState;
-import dev.totem.lumen.integration.ClientLightingWorldRules;
 import dev.totem.lumen.integration.ClientGameplayLightField;
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
 import dev.totem.lumen.integration.ClientHeldLightState;
@@ -21,11 +19,7 @@ import dev.totem.lumen.integration.RasterLightingScene;
 import dev.totem.lumen.integration.RasterLightingRenderer;
 import dev.totem.lumen.integration.RasterMaterialCapture;
 import dev.totem.lumen.integration.VanillaRgbLighting;
-import dev.totem.lumen.network.GameplayLightSectionsPayload;
-import dev.totem.lumen.network.LightingWorldRulesPayload;
-import dev.totem.lumen.network.HeldLightsPayload;
-import dev.totem.lumen.network.HeldLightPolicyPayload;
-import dev.totem.lumen.network.ServerLightingViewPackets;
+import dev.totem.lumen.network.ClientLightingNetworking;
 import dev.totem.lumen.render.CompileProgressHud;
 import dev.totem.lumen.render.RendererBootstrap;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -40,8 +34,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -95,50 +87,7 @@ public final class TotemLumenClient implements ClientModInitializer {
         RendererSettings.initialize();
         lastRenderProfile = RendererSettings.renderProfile();
 
-        ClientPlayNetworking.registerGlobalReceiver(LightingWorldRulesPayload.TYPE, (payload, context) -> {
-            if (ClientLightingWorldRules.apply(payload.rules(), payload.tuning())) {
-                SceneExtractionBridge.refreshLightingWorldRules();
-                if (RasterLightingScene.active()) RasterLightingScene.requestRefresh();
-                if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.requestRebuild();
-            }
-            LOGGER.info(
-                    "Applied {} server-authoritative lighting world rule(s)",
-                    payload.rules().size()
-            );
-        });
-        ClientPlayNetworking.registerGlobalReceiver(HeldLightPolicyPayload.TYPE, (payload, context) ->
-                ClientHeldLightState.setEnabled(payload.enabled()));
-        ClientPlayNetworking.registerGlobalReceiver(HeldLightsPayload.TYPE, (payload, context) ->
-                ClientHeldLightState.apply(payload)
-        );
-        ClientPlayNetworking.registerGlobalReceiver(GameplayLightSectionsPayload.TYPE, (payload, context) ->
-                ClientGameplayLightField.apply(payload)
-        );
-        ClientPlayNetworking.registerGlobalReceiver(ServerLightingViewPackets.Summary.TYPE,
-                (payload, context) -> ClientServerLightingViewState.apply(payload));
-        ClientPlayNetworking.registerGlobalReceiver(ServerLightingViewPackets.Page.TYPE,
-                (payload, context) -> ClientServerLightingViewState.apply(payload));
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            if (client.level != null) {
-                String dimensionId = client.level.dimension().identifier().toString();
-                ClientGameplayLightField.setActiveDimension(dimensionId);
-                FluidRenderGeometryCache.setActiveDimension(dimensionId);
-            }
-        });
-        ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> {
-            // This callback can run on Netty. Raster scene/GPU cleanup belongs to the
-            // client tick/level-change/CLIENT_STOPPING hooks, never this network callback.
-            if (ClientLightingWorldRules.reset()) {
-                LOGGER.info("Cleared server-authoritative lighting world rules after disconnect");
-            }
-            ClientGameplayLightField.clear();
-            ClientHeldLightState.clear();
-            ClientServerLightingViewState.clear();
-            ClientGameplayLightPredictor.clear();
-            FluidRenderGeometryCache.clear();
-            EntityRenderGeometryCache.clear();
-            RendererCompileProgressNotifier.reset();
-        });
+        ClientLightingNetworking.register();
 
         KeyMapping.Category lightingCategory = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(MOD_ID, "lighting")

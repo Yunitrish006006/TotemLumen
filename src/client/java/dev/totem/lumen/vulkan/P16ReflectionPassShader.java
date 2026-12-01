@@ -1,7 +1,5 @@
 package dev.totem.lumen.vulkan;
 
-import java.lang.reflect.Field;
-
 /**
  * Builds the P16 reflection compute pass from the already-proven P12-P15 shader helpers.
  *
@@ -17,7 +15,7 @@ final class P16ReflectionPassShader {
     }
 
     static String build() {
-        String transformed = baseP12ToP15Source();
+        String transformed = VoxelRayTracingShader.applySurfaceLighting(VoxelRayTracingShader.SOURCE);
 
         String geometry = span(
                 transformed,
@@ -528,24 +526,6 @@ final class P16ReflectionPassShader {
                     );
                 }
                 """;
-    }
-
-    private static String baseP12ToP15Source() {
-        try {
-            Field shaderField = P5StableLookupRenderer.class.getDeclaredField("SHADER");
-            shaderField.setAccessible(true);
-            String source = (String) shaderField.get(null);
-            source = P12GiShaderPatch.apply(source);
-            source = P13EndBrightnessPatch.apply(source);
-            source = P14GeometryShaderPatch.apply(source);
-            source = P14CommonGeometryPatch.apply(source);
-            source = P14GeometryCorrectionPatch.apply(source);
-            source = P13SkyOcclusionPatch.apply(source);
-            source = RendererQualityShaderPatch.apply(source);
-            return P18LabPbrShadingPatch.apply(source);
-        } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Failed to access P5 base shader for P16 split pass", failure);
-        }
     }
 
     private static String span(String source, String startMarker, String endMarker, String label) {

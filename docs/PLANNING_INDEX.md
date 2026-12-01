@@ -4,6 +4,7 @@ This file is the repository index for design plans and decision tables. Architec
 
 | Area | Primary document | What is recorded |
 | --- | --- | --- |
+| Manual rewrite | [人工重寫總綱](MANUAL_REWRITE.md) | Source map, ordered subsystem checklists and verification steps in Traditional Chinese |
 | Current update execution | [`UPDATE_EXECUTION_PLAN.md`](UPDATE_EXECUTION_PLAN.md) | ordered update tasks, dependencies, acceptance gates and per-task execution checkpoints |
 | Performance renderer references | [`PERFORMANCE_RENDERER_REFERENCE_STUDY.md`](PERFORMANCE_RENDERER_REFERENCE_STUDY.md) | official-source comparison of Sodium, Iris, Complementary, VulkanMod, Nvidium, Distant Horizons and PTGI; Lumen residency/per-pass priorities |
 | Whole project architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Vulkan/client vs common/server boundaries, authority model, package direction |
