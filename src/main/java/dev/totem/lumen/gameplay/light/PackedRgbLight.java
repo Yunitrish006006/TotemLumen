@@ -8,15 +8,6 @@ public final class PackedRgbLight {
     private PackedRgbLight() {
     }
 
-    public static char pack(int red, int green, int blue) {
-        red = clamp(red);
-        green = clamp(green);
-        blue = clamp(blue);
-        // 只有輸入缺少 A 時，才用最亮的實際色頻推算強度。
-        int intensity = Math.max(red, Math.max(green, blue));
-        return intensity == 0 ? 0 : packProducts(red * MAX_CHANNEL, green * MAX_CHANNEL, blue * MAX_CHANNEL, intensity);
-    }
-
     // 乘積介於 0 到 225；寫回 4 位元色頻時才除以輸出 A，加上半個除數以四捨五入。
     private static char packProducts(int redProduct, int greenProduct, int blueProduct, int intensity) {
         int half = intensity / 2;
