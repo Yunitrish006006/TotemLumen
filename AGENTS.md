@@ -42,6 +42,7 @@ Do not let later Vulkan code directly depend on mutable `ClientLevel`/`BlockStat
 
 ## Development style
 
+- Group members by purpose with short section comments where helpful. Place shared helpers directly below constants, before constructors and the methods that use them.
 - Implement one roadmap phase at a time and keep each phase independently verifiable.
 - Add explicit diagnostics for GPU resources, scene counts, and feature detection.
 - Treat Vulkan resource lifetime and synchronization errors as correctness bugs, not warnings.
