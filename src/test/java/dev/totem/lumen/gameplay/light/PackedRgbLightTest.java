@@ -23,6 +23,13 @@ final class PackedRgbLightTest {
     }
 
     @Test
+    void packsNoLightWhenIntensityOrAllChannelsAreNonPositive() {
+        assertEquals(0, PackedRgbLight.packRgba(15, 0, 5, 0));
+        assertEquals(0, PackedRgbLight.packRgba(15, 0, 5, -1));
+        assertEquals(0, PackedRgbLight.packRgba(0, -1, 0, 15));
+    }
+
+    @Test
     void clampsAndAttenuatesWithoutRemovingWeakerChannelsFirst() {
         int packed = PackedRgbLight.packRgba(20, -4, 5, 20);
         assertEquals(PackedRgbLight.packRgba(15, 0, 5, 15), packed);
