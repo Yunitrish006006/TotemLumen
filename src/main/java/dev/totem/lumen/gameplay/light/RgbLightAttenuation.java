@@ -24,6 +24,16 @@ public final class RgbLightAttenuation {
             new Step(0, 1, -1, 1.4142135f), new Step(0, 1, 1, 1.4142135f)
     );
 
+    // 型別
+
+    /** 保存一個相鄰位置的座標偏移與步進距離，供 ROUND_STEPS 表示方向。 */
+    public record Step(int x, int y, int z, float distance) {
+        /** 當步進同時沿兩軸以上移動時回傳 true；目前沒有找到呼叫端。 */
+        public boolean diagonal() {
+            return Math.abs(x) + Math.abs(y) + Math.abs(z) > 1;
+        }
+    }
+
     /** 工具類別使用靜態函式，呼叫端不需要建立物件。 */
     private RgbLightAttenuation() {
     }
@@ -107,11 +117,4 @@ public final class RgbLightAttenuation {
         return (float) Math.sqrt(dx * dx + dy * dy + dz * dz) * RADIAL_DISTANCE_SCALE;
     }
 
-    /** 保存一個相鄰位置的座標偏移與步進距離，供 ROUND_STEPS 表示方向。 */
-    public record Step(int x, int y, int z, float distance) {
-        /** 當步進同時沿兩軸以上移動時回傳 true；目前沒有找到呼叫端。 */
-        public boolean diagonal() {
-            return Math.abs(x) + Math.abs(y) + Math.abs(z) > 1;
-        }
-    }
 }
