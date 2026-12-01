@@ -22,22 +22,22 @@ final class LightingRuleBatchTest {
     private static ServerLightingViewPackets.Entry entry(String path, int origin) {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", path);
         return new ServerLightingViewPackets.Entry(id, id, origin,
-                1.0f, 0.5f, 0.25f, 0, 0, 0, -1, true, "");
+                1.0f, 8 / 15.0f, 4 / 15.0f, 0, 0, 0, 14, true, "");
     }
 
     @Test
     void unchangedSlidersAreNotPendingAndOverridesCannotBeStaged() {
         var torch = entry("torch", 3);
-        assertFalse(new LightingRuleDraft(torch, 255, 128, 64, -1).changed());
-        assertTrue(new LightingRuleDraft(torch, 240, 128, 64, -1).changed());
+        assertFalse(new LightingRuleDraft(torch, 15, 8, 4, 14).changed());
+        assertTrue(new LightingRuleDraft(torch, 14, 8, 4, 14).changed());
         assertThrows(IllegalArgumentException.class,
-                () -> new LightingRuleDraft(entry("redstone_torch", 2), 255, 128, 64, 7));
+                () -> new LightingRuleDraft(entry("redstone_torch", 2), 15, 8, 4, 7));
     }
 
     @Test
     void batchWritesTwoRulesIntoOnePack() throws Exception {
-        var torch = new LightingRuleDraft(entry("torch", 3), 240, 128, 64, -1);
-        var lantern = new LightingRuleDraft(entry("lantern", 0), 32, 192, 255, 15);
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
+        var lantern = new LightingRuleDraft(entry("lantern", 0), 2, 11, 15, 15);
         ClientLightingPackManager.writePack(staging, "multi-test", List.of(torch, lantern));
 
         Path rules = staging.resolve("data/minecraft/totem_lumen/lighting");
@@ -45,9 +45,10 @@ final class LightingRuleBatchTest {
                 .getAsJsonObject();
         var lanternJson = JsonParser.parseString(Files.readString(rules.resolve("lantern.json")))
                 .getAsJsonObject();
-        assertEquals(240 / 255.0f, torchJson.getAsJsonArray("emission_color").get(0).getAsFloat());
+        assertEquals(14, torchJson.getAsJsonArray("emission_color").get(0).getAsInt());
         assertFalse(torchJson.has("gameplay_strength"));
-        assertEquals(15, lanternJson.get("gameplay_strength").getAsInt());
+        assertEquals(14, torchJson.getAsJsonArray("emission_color").get(3).getAsInt());
+        assertEquals(15, lanternJson.getAsJsonArray("emission_color").get(3).getAsInt());
         assertEquals(121, JsonParser.parseString(Files.readString(staging.resolve("pack.mcmeta")))
                 .getAsJsonObject().getAsJsonObject("pack").get("max_format").getAsInt());
     }
@@ -55,41 +56,41 @@ final class LightingRuleBatchTest {
     @Test
     void editingOwnedPackPreservesOtherRulesAndOriginalUntilInstalled() throws Exception {
         Path original = staging.resolve("totem-lumen-lighting-multi-test");
-        var torch = new LightingRuleDraft(entry("torch", 3), 240, 128, 64, -1);
-        var lantern = new LightingRuleDraft(entry("lantern", 0), 32, 192, 255, 15);
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
+        var lantern = new LightingRuleDraft(entry("lantern", 0), 2, 11, 15, 15);
         ClientLightingPackManager.writePack(original, "multi-test", List.of(torch, lantern));
         Path changed = staging.resolve("changed");
-        var newTorch = new LightingRuleDraft(entry("torch", 3), 12, 128, 64, -1);
-        var newLamp = new LightingRuleDraft(entry("redstone_lamp", 0), 255, 80, 24, 15);
+        var newTorch = new LightingRuleDraft(entry("torch", 3), 1, 8, 4, 14);
+        var newLamp = new LightingRuleDraft(entry("redstone_lamp", 0), 15, 5, 1, 15);
 
         ClientLightingPackManager.copyPackForEdit(original, changed, "multi-test",
                 List.of(newTorch, newLamp));
 
         Path rules = Path.of("data/minecraft/totem_lumen/lighting");
-        assertEquals(240 / 255.0f, JsonParser.parseString(
+        assertEquals(14, JsonParser.parseString(
                 Files.readString(original.resolve(rules).resolve("torch.json")))
-                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsFloat());
-        assertEquals(12 / 255.0f, JsonParser.parseString(
+                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsInt());
+        assertEquals(1, JsonParser.parseString(
                 Files.readString(changed.resolve(rules).resolve("torch.json")))
-                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsFloat());
+                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsInt());
         assertEquals(Files.readString(original.resolve(rules).resolve("lantern.json")),
                 Files.readString(changed.resolve(rules).resolve("lantern.json")));
         assertFalse(Files.exists(original.resolve(rules).resolve("redstone_lamp.json")));
         assertEquals(15, JsonParser.parseString(Files.readString(
                         changed.resolve(rules).resolve("redstone_lamp.json")))
-                .getAsJsonObject().get("gameplay_strength").getAsInt());
+                .getAsJsonObject().getAsJsonArray("emission_color").get(3).getAsInt());
         assertEquals(Files.readString(original.resolve("pack.mcmeta")),
                 Files.readString(changed.resolve("pack.mcmeta")));
 
         Path backup = staging.resolve("backup");
         ClientLightingPackManager.installEditedPack(original, changed, backup);
-        assertEquals(12 / 255.0f, JsonParser.parseString(
+        assertEquals(1, JsonParser.parseString(
                 Files.readString(original.resolve(rules).resolve("torch.json")))
-                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsFloat());
+                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsInt());
         ClientLightingPackManager.restoreEditedPack(original, backup, staging.resolve("failed"));
-        assertEquals(240 / 255.0f, JsonParser.parseString(
+        assertEquals(14, JsonParser.parseString(
                 Files.readString(original.resolve(rules).resolve("torch.json")))
-                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsFloat());
+                .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsInt());
     }
 
     @Test
@@ -100,7 +101,7 @@ final class LightingRuleBatchTest {
         assertFalse(ClientLightingPackManager.canEditExisting("file/totem-lumen-lighting-../foreign"));
 
         Path foreign = staging.resolve("foreign");
-        var torch = new LightingRuleDraft(entry("torch", 3), 240, 128, 64, -1);
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
         ClientLightingPackManager.writePack(foreign, "foreign", List.of(torch));
         assertThrows(IOException.class, () -> ClientLightingPackManager.copyPackForEdit(
                 foreign, staging.resolve("rejected"), "expected", List.of(torch)));

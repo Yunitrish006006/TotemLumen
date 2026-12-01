@@ -88,15 +88,13 @@ Server authoritative lighting does not change this rule. The client receives com
 World Data Pack
   |
   +-> block lighting rule
-  |     emission_color
-  |     gameplay_strength
+  |     emission_color (RGBA)
   |
   +-> spawn spectral profile
   |     block/environment RGB sensitivity
   |
   `-> dimension environment profile
-        environment_color
-        gameplay_strength
+        environment_color (RGBA)
         affects_spawning
               |
               v

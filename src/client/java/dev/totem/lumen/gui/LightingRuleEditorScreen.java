@@ -28,9 +28,9 @@ public final class LightingRuleEditorScreen extends Screen {
         super(Component.translatable("screen.totem-lumen.rule_editor.title"));
         this.parent = parent;
         this.entry = entry;
-        red = existing == null ? Math.round(entry.red() * 255) : existing.red();
-        green = existing == null ? Math.round(entry.green() * 255) : existing.green();
-        blue = existing == null ? Math.round(entry.blue() * 255) : existing.blue();
+        red = existing == null ? Math.round(entry.red() * 15) : existing.red();
+        green = existing == null ? Math.round(entry.green() * 15) : existing.green();
+        blue = existing == null ? Math.round(entry.blue() * 15) : existing.blue();
         strength = existing == null ? entry.strength() : existing.strength();
     }
 
@@ -38,10 +38,10 @@ public final class LightingRuleEditorScreen extends Screen {
     protected void init() {
         panelWidth = Math.min(320, Math.max(190, width - 24));
         left = (width - panelWidth) / 2;
-        addRenderableWidget(slider(57, 0, 255, red, "red", next -> red = next));
-        addRenderableWidget(slider(81, 0, 255, green, "green", next -> green = next));
-        addRenderableWidget(slider(105, 0, 255, blue, "blue", next -> blue = next));
-        addRenderableWidget(slider(129, -1, 15, strength, "strength", next -> strength = next));
+        addRenderableWidget(slider(57, 0, 15, red, "red", next -> red = next));
+        addRenderableWidget(slider(81, 0, 15, green, "green", next -> green = next));
+        addRenderableWidget(slider(105, 0, 15, blue, "blue", next -> blue = next));
+        addRenderableWidget(slider(129, 0, 15, strength, "strength", next -> strength = next));
         apply = addRenderableWidget(Button.builder(
                 Component.translatable("screen.totem-lumen.rule_editor.stage"), ignored -> stage())
                 .bounds(left, height - 53, panelWidth, 20).build());

@@ -84,29 +84,26 @@ public final class DimensionLightingRulesReloadListener extends SimpleReloadList
         currentPackRules = Map.of();
     }
 
-    private static DimensionLightingRule parse(Identifier dimensionId, JsonElement root) {
+    static DimensionLightingRule parse(Identifier dimensionId, JsonElement root) {
         if (!root.isJsonObject()) {
             throw new JsonParseException("root must be a JSON object");
         }
         JsonObject object = root.getAsJsonObject();
         JsonElement colorElement = object.get("environment_color");
         if (colorElement == null || !colorElement.isJsonArray()) {
-            throw new JsonParseException("environment_color must be an array of exactly three numbers");
+            throw new JsonParseException("environment_color must be an array of four integers from 0 through 15");
         }
         JsonArray color = colorElement.getAsJsonArray();
-        if (color.size() != 3) {
-            throw new JsonParseException("environment_color must contain exactly three numbers");
+        if (color.size() != 4) {
+            throw new JsonParseException("environment_color must contain exactly four integers");
         }
-        int strength = readStrength(object.get("gameplay_strength"));
         boolean affectsSpawning = object.has("affects_spawning") && object.get("affects_spawning").getAsBoolean();
         try {
             return new DimensionLightingRule(
-                    new EmissionColor(
-                            color.get(0).getAsFloat(),
-                            color.get(1).getAsFloat(),
-                            color.get(2).getAsFloat()
-                    ),
-                    strength,
+                    readChannel(color.get(0)),
+                    readChannel(color.get(1)),
+                    readChannel(color.get(2)),
+                    readChannel(color.get(3)),
                     affectsSpawning
             );
         } catch (RuntimeException exception) {
@@ -114,17 +111,14 @@ public final class DimensionLightingRulesReloadListener extends SimpleReloadList
         }
     }
 
-    private static int readStrength(JsonElement element) {
-        if (element == null) {
-            return 0;
-        }
+    private static int readChannel(JsonElement element) {
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
-            throw new JsonParseException("gameplay_strength must be an integer from 0 through 15");
+            throw new JsonParseException("environment_color channels must be integers from 0 through 15");
         }
         double numeric = element.getAsDouble();
         int value = element.getAsInt();
         if (!Double.isFinite(numeric) || numeric != value || value < 0 || value > 15) {
-            throw new JsonParseException("gameplay_strength must be an integer from 0 through 15");
+            throw new JsonParseException("environment_color channels must be integers from 0 through 15");
         }
         return value;
     }

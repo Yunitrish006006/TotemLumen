@@ -526,7 +526,7 @@ public final class ServerLightingPreviewScreen extends Screen {
         int swatch = pending == null
                 ? 0xFF000000 | ((int) (entry.red() * 255) << 16)
                         | ((int) (entry.green() * 255) << 8) | (int) (entry.blue() * 255)
-                : 0xFF000000 | (pending.red() << 16) | (pending.green() << 8) | pending.blue();
+                : 0xFF000000 | ((pending.red() * 17) << 16) | ((pending.green() * 17) << 8) | (pending.blue() * 17);
         graphics.fill(left, y, left + 12, y + 12, swatch);
         graphics.text(font, Component.literal(entry.id().toString()), left + 16, y + 1,
                 pending == null ? 0xFFFFFFFF : 0xFFFFFF55);

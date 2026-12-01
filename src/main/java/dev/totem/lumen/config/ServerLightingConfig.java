@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
-import dev.totem.lumen.gameplay.light.EmissionColor;
+import dev.totem.lumen.world.LightingWorldRule;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -37,10 +37,13 @@ public record ServerLightingConfig(SpawnMode spawnMode, int workBudget, long tim
     public enum SpawnMode { RGB, VANILLA }
 
     // null 表示這一欄沿用原規則，強度 0 則是明確關閉。解讀 JSON 時要保留兩者的差異。
-    public record BlockOverride(EmissionColor color, Integer gameplayStrength) {
+    public record BlockOverride(LightingWorldRule color, Integer gameplayStrength) {
         public BlockOverride {
             if (color == null && gameplayStrength == null) {
                 throw new IllegalArgumentException("block override must specify color or strength");
+            }
+            if (color != null && gameplayStrength != null) {
+                throw new IllegalArgumentException("emission_color already includes intensity");
             }
             if (gameplayStrength != null && (gameplayStrength < 0 || gameplayStrength > 15)) {
                 throw new IllegalArgumentException("gameplay_strength must be in [0, 15]");
@@ -94,20 +97,25 @@ public record ServerLightingConfig(SpawnMode spawnMode, int workBudget, long tim
             }
             JsonObject rule = entry.getValue().getAsJsonObject();
             onlyKeys(rule, Set.of("emission_color", "gameplay_strength"), "block_overrides." + id);
-            EmissionColor color = null;
+            LightingWorldRule color = null;
             if (rule.has("emission_color")) {
                 JsonElement colorElement = rule.get("emission_color");
                 if (!colorElement.isJsonArray()) {
                     throw new IllegalArgumentException("emission_color for " + id + " must be an array");
                 }
                 JsonArray array = colorElement.getAsJsonArray();
-                if (array.size() != 3) {
-                    throw new IllegalArgumentException("emission_color for " + id + " needs 3 values");
+                if (array.size() != 4) {
+                    throw new IllegalArgumentException("emission_color for " + id + " needs 4 integers");
                 }
-                color = new EmissionColor(
-                        (float) number(array.get(0), "emission_color.r"),
-                        (float) number(array.get(1), "emission_color.g"),
-                        (float) number(array.get(2), "emission_color.b"));
+                int[] rgba = new int[4];
+                for (int i = 0; i < rgba.length; i++) {
+                    double value = number(array.get(i), "emission_color");
+                    if (!Double.isFinite(value) || value != Math.rint(value) || value < 0 || value > 15) {
+                        throw new IllegalArgumentException("emission_color values must be integers in [0, 15]");
+                    }
+                    rgba[i] = (int) value;
+                }
+                color = new LightingWorldRule(rgba[0], rgba[1], rgba[2], rgba[3]);
             }
             Integer strength = rule.has("gameplay_strength")
                     ? integer(rule, "gameplay_strength") : null;

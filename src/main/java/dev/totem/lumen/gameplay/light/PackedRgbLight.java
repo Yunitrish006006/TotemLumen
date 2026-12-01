@@ -31,24 +31,6 @@ public final class PackedRgbLight {
     }
 
     /**
-     * 把 0～1 的發光顏色與 0～15 的光源強度換成打包光值。以最亮色頻為基準保存三色比例，
-     * 並以「最亮色頻 × 光源強度」四捨五入為 A，使較暗的輸入顏色也保留原有亮度差異。
-     */
-    public static char fromNormalized(EmissionColor color, int strength) {
-        int bounded = clamp(strength);
-        float maximum = Math.max(color.red(), Math.max(color.green(), color.blue()));
-        if (bounded == 0 || maximum <= 0.0f) {
-            return 0;
-        }
-        return packRgba(
-                Math.round(color.red() * 15.0f / maximum),
-                Math.round(color.green() * 15.0f / maximum),
-                Math.round(color.blue() * 15.0f / maximum),
-                Math.round(maximum * bounded)
-        );
-    }
-
-    /**
      * 將混色後三個「色頻 × A」乘積（0～225）除以選定的輸出強度（1～15）。
      * 寫回 4 位元色頻時才四捨五入，以保留比較乘積時的精度。
      */

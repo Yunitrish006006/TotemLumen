@@ -48,7 +48,7 @@ The first server implementation deliberately does **not** perform GI, light boun
 
 ## Block source rules
 
-World data packs define block emissive color and may define a stable gameplay intensity:
+World data packs define block emission color and gameplay intensity as four integer channels:
 
 ```text
 data/<block namespace>/totem_lumen/lighting/<block path>.json
@@ -56,12 +56,11 @@ data/<block namespace>/totem_lumen/lighting/<block path>.json
 
 ```json
 {
-  "emission_color": [1.0, 0.55, 0.22],
-  "gameplay_strength": 13
+  "emission_color": [15, 8, 3, 13]
 }
 ```
 
-`gameplay_strength` is an integer from 0 through 15. When omitted, the block state's vanilla `getLightEmission()` value is used. A rule still cannot turn a normally non-emissive block state into a gameplay light source.
+Each channel ranges from 0 through 15. Alpha is the stable gameplay intensity. Built-in generated rules use the block state's vanilla emission when no explicit rule exists. A rule cannot turn a normally non-emissive block state into a gameplay light source.
 
 A flickering torch therefore has two meanings:
 
@@ -112,8 +111,8 @@ These values exclude Java map/source-index overhead. Actual RAM is lower than `a
 Server block light is intentionally Minecraft-like rather than physically additive:
 
 ```text
-source RGB = normalized light chroma
-source A = strongest color channel * gameplay_strength
+source RGB = configured 4-bit light chroma
+source A = configured 4-bit intensity
 effective RGB = RGB * A / 15
 combined effective RGB = component-wise maximum, then repack RGB + A
 next voxel = same RGB chroma, A reduced by attenuation
@@ -269,13 +268,12 @@ data/<dimension namespace>/totem_lumen/dimension_lighting/<dimension path>.json
 
 ```json
 {
-  "environment_color": [0.45, 0.08, 0.02],
-  "gameplay_strength": 3,
+  "environment_color": [15, 3, 1, 1],
   "affects_spawning": false
 }
 ```
 
-Dimension environment light is a query-time constant/function, not 8 KiB duplicated into every section. `affects_spawning: false` allows a dimension to look bright without silently changing mob balance.
+The four integer channels in `environment_color` are red, green, blue and intensity, each from 0 through 15. The server packs these values directly for spawn-light queries. Dimension environment light is a query-time constant/function, not 8 KiB duplicated into every section. `affects_spawning: false` allows a dimension to look bright without silently changing mob balance.
 
 ## Network and disk impact
 
@@ -288,7 +286,7 @@ Dimension environment light is a query-time constant/function, not 8 KiB duplica
 | RGB cache in world save | Not persisted |
 | Normal steady-state network traffic | Approximately zero |
 
-The existing client packet remains RGB-color-only for Alpha 31 wire compatibility. `gameplay_strength` is server-only and does not need to be sent to the renderer.
+The client receives the rule color and intensity for visual prediction.
 
 ## Overall resource evaluation
 

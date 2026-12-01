@@ -209,7 +209,7 @@
   "screen.totem-lumen.rule_editor.red": "Red: %s",
   "screen.totem-lumen.rule_editor.green": "Green: %s",
   "screen.totem-lumen.rule_editor.blue": "Blue: %s",
-  "screen.totem-lumen.rule_editor.strength": "Lighting strength: %s",
+  "screen.totem-lumen.rule_editor.strength": "Light intensity (A): %s",
   "screen.totem-lumen.rule_editor.save_as": "Save as New Pack & Enable",
   "screen.totem-lumen.rule_editor.saving": "Creating pack and reloading…",
   "screen.totem-lumen.rule_editor.config_override": "The server config overrides this rule; a data pack cannot take precedence.",

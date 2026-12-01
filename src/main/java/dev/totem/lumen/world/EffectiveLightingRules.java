@@ -59,7 +59,8 @@ public final class EffectiveLightingRules {
                     Identifier id = BuiltInRegistries.BLOCK.getKey(block);
                     merged.computeIfAbsent(id, key -> {
                         var color = BlockTextureColor.forBlock(key.toString());
-                        return new LightingWorldRule(color.red(), color.green(), color.blue());
+                        return new LightingWorldRule(Math.round(color.red() * 15), Math.round(color.green() * 15),
+                                Math.round(color.blue() * 15), LightingWorldRule.USE_BLOCK_STATE);
                     });
                 }
             }
@@ -70,19 +71,20 @@ public final class EffectiveLightingRules {
             Identifier id = entry.getKey();
             ServerLightingConfig.BlockOverride override = entry.getValue();
             LightingWorldRule base = merged.get(id);
-            EmissionColor color = override.color();
+            LightingWorldRule color = override.color();
             if (color == null && base == null) {
-                color = defaultPackActive
+                EmissionColor fallback = defaultPackActive
                         ? DefaultEmissionColors.forBlock(id.toString(), 15)
                         : BlockTextureColor.forBlock(id.toString());
+                color = new LightingWorldRule(Math.round(fallback.red() * 15),
+                        Math.round(fallback.green() * 15), Math.round(fallback.blue() * 15),
+                        LightingWorldRule.USE_BLOCK_STATE);
             }
-            merged.put(id, new LightingWorldRule(
-                    color == null ? base.emissionR() : color.red(),
-                    color == null ? base.emissionG() : color.green(),
-                    color == null ? base.emissionB() : color.blue(),
-                    override.gameplayStrength() == null
-                            ? (base == null ? LightingWorldRule.USE_BLOCK_STATE : base.gameplayStrength())
-                            : override.gameplayStrength()));
+            LightingWorldRule chosen = color == null ? base : color;
+            int strength = override.gameplayStrength() == null
+                    ? chosen.gameplayStrength() : override.gameplayStrength();
+            merged.put(id, new LightingWorldRule(chosen.emissionR(), chosen.emissionG(),
+                    chosen.emissionB(), strength));
             origins.put(id, Origin.SERVER_CONFIG);
         }
         if (merged.size() > 8_192) throw new IllegalArgumentException("too many effective lighting rules");

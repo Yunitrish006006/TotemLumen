@@ -47,9 +47,9 @@ public record LightingWorldRulesPayload(LightingWorldRuleSet rules, LightingTuni
         for (Map.Entry<Identifier, LightingWorldRule> entry : entries) {
             buffer.writeIdentifier(entry.getKey());
             LightingWorldRule rule = entry.getValue();
-            buffer.writeFloat(rule.emissionR());
-            buffer.writeFloat(rule.emissionG());
-            buffer.writeFloat(rule.emissionB());
+            buffer.writeFloat(rule.emissionR() / 15.0f);
+            buffer.writeFloat(rule.emissionG() / 15.0f);
+            buffer.writeFloat(rule.emissionB() / 15.0f);
             buffer.writeVarInt(rule.gameplayStrength());
         }
         buffer.writeFloat(tuning.brightnessMultiplier());
@@ -66,9 +66,9 @@ public record LightingWorldRulesPayload(LightingWorldRuleSet rules, LightingTuni
         for (int i = 0; i < count; i++) {
             Identifier blockId = buffer.readIdentifier();
             LightingWorldRule rule = new LightingWorldRule(
-                    buffer.readFloat(),
-                    buffer.readFloat(),
-                    buffer.readFloat(),
+                    Math.round(buffer.readFloat() * 15.0f),
+                    Math.round(buffer.readFloat() * 15.0f),
+                    Math.round(buffer.readFloat() * 15.0f),
                     buffer.readVarInt()
             );
             if (rules.put(blockId, rule) != null) {
