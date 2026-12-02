@@ -22,6 +22,22 @@ public final class RendererSettings {
         TOTEM_LUMEN,
         LUMIA;
 
+        static RenderProfile parse(String value, RenderProfile fallback) {
+            if ("RASTER_RAY".equals(value)) {
+                // Removed profile: keep the world accessible with RGB lighting.
+                return RenderProfile.MINECRAFT_RGB;
+            }
+            if ("MINECRAFT".equals(value)) {
+                // Alpha 59's Minecraft profile already meant vanilla plus RGB lighting.
+                return RenderProfile.MINECRAFT_RGB;
+            }
+            try {
+                return RenderProfile.valueOf(value);
+            } catch (IllegalArgumentException ignored) {
+                return fallback;
+            }
+        }
+
         public RenderProfile next() {
             var profiles = selectableProfiles();
             return profiles.get((profiles.indexOf(this) + 1) % profiles.size());
@@ -215,7 +231,7 @@ public final class RendererSettings {
             betaRendering = parseBoolean(properties, "betaRendering", false);
             String savedProfile = properties.getProperty("renderProfile");
             if (savedProfile != null) {
-                renderProfile = parseRenderProfile(savedProfile, renderProfile);
+                renderProfile = RenderProfile.parse(savedProfile, renderProfile);
             } else {
                 // Alpha 57 and earlier stored only rendererEnabled. Preserve the user's choice.
                 renderProfile = parseBoolean(properties, "rendererEnabled", true)
@@ -665,22 +681,6 @@ public final class RendererSettings {
         if (value == null) return fallback;
         try {
             return Enum.valueOf(type, value);
-        } catch (IllegalArgumentException ignored) {
-            return fallback;
-        }
-    }
-
-    private static RenderProfile parseRenderProfile(String value, RenderProfile fallback) {
-        if ("RASTER_RAY".equals(value)) {
-            // Removed profile: keep the world accessible with RGB lighting.
-            return RenderProfile.MINECRAFT_RGB;
-        }
-        if ("MINECRAFT".equals(value)) {
-            // Alpha 59's Minecraft profile already meant vanilla plus RGB lighting.
-            return RenderProfile.MINECRAFT_RGB;
-        }
-        try {
-            return RenderProfile.valueOf(value);
         } catch (IllegalArgumentException ignored) {
             return fallback;
         }
