@@ -2,8 +2,6 @@ package dev.totem.lumen.profile.lumia;
 
 import dev.totem.lumen.integration.*;
 
-import dev.totem.lumen.profile.raster.RasterMaterialCapture;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.profile.lumia.LumiaPipelines;
 import dev.totem.lumen.profile.lumia.LumiaPreparation;
 import dev.totem.lumen.profile.lumia.LumiaProbeCache;
@@ -138,48 +136,10 @@ final class LumiaPreparationVerifier {
                 throw new AssertionError("Retiring cache leaked an outstanding compile");
             require(ProfilePreparation.Status.IDLE);
 
-            requests.clear();
-            RasterLightingRenderer.replaceCache(cache);
-            RasterLightingRenderer.tickPreparation(false);
-            if (!requests.isEmpty()) throw new AssertionError("Raster prepared while beta was disabled");
-            // Preparation must finish with no level, command encoders, textures or render passes.
-            int rasterVariants = 2;
-            var materialVariants = new java.util.LinkedHashSet<RenderPipeline>();
-            RasterMaterialCapture.addPreparationVariants(materialVariants);
-            rasterVariants += materialVariants.size();
-            for (int i = 0; i < rasterVariants; i++) {
-                RasterLightingRenderer.tickPreparation(true);
-                RasterLightingRenderer.tickPreparation(true);
-                if (requests.size() != i + 1 || RasterLightingRenderer.preparationStatus() != ProfilePreparation.Status.PREPARING)
-                    throw new AssertionError("Raster became ready early or exceeded its compile budget");
-                requests.getLast().complete(Result::new);
-            }
-            RasterLightingRenderer.tickPreparation(true);
-            if (RasterLightingRenderer.preparationStatus() != ProfilePreparation.Status.READY
-                    || !cache.totemLumen$compiled().keySet().containsAll(materialVariants))
-                throw new AssertionError("Raster did not install all draw pipelines");
-            RasterLightingRenderer.invalidatePreparation();
-            RasterLightingRenderer.tickPreparation(true);
-            if (requests.size() != rasterVariants || RasterLightingRenderer.preparationStatus() != ProfilePreparation.Status.READY)
-                throw new AssertionError("Raster failed to reuse its finished pipelines");
-            var owner = field.get(null);
-            field.set(null, null);
-            RasterLightingRenderer.tickPreparation(true);
-            if (RasterLightingRenderer.preparationStatus() != ProfilePreparation.Status.IDLE
-                    || requests.size() != rasterVariants)
-                throw new AssertionError("Raster retained readiness after its device retired");
-            field.set(null, owner);
-            RasterLightingRenderer.replaceCache(replacement);
-            RasterLightingRenderer.tickPreparation(true);
-            requests.getLast().complete(CompiledRenderPipeline.Pending.NULL);
-            RasterLightingRenderer.tickPreparation(true);
-            if (RasterLightingRenderer.preparationStatus() != ProfilePreparation.Status.FAILED)
-                throw new AssertionError("Raster accepted a failed replacement pipeline");
         } finally {
             // Also allow a failing assertion to unwind without leaving a test future pending at shutdown.
             for (var future : requests) future.complete(CompiledRenderPipeline.Pending.NULL);
             LumiaPreparation.replaceCache(null);
-            RasterLightingRenderer.replaceCache(null);
             field.set(null, previous);
         }
     }

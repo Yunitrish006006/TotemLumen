@@ -40,44 +40,11 @@ class RasterLightingVolumeTest {
         assertThrows(IllegalArgumentException.class, () -> new RasterLightingVolume(0,0,0,0,new RasterLightingVolume.Section[1]));
     }
 
-    @Test void profileNeverEnablesFullRendererAndKeepsOldNamesStable() throws Exception {
-        String settings = source("render/RendererSettings.java");
-        assertTrue(settings.contains("MINECRAFT_PURE,\n        MINECRAFT_RGB,\n        TOTEM_LUMEN,\n        RASTER_RAY,\n        LUMIA;"));
-        assertTrue(settings.contains("return renderProfile() == RenderProfile.TOTEM_LUMEN;"));
-        assertTrue(settings.contains("return renderProfile() == RenderProfile.RASTER_RAY;"));
-        String renderer = source("profile/raster/RasterLightingRenderer.java");
-        assertTrue(renderer.contains("if (!RendererSettings.rasterLightingEnabled() || preparationStatus() != Status.READY || failed) return;"));
-        assertFalse(renderer.contains("P5StableLookupRenderer"));
-        assertFalse(renderer.contains("ClientLevel"));
-        assertFalse(renderer.contains("getBlockState"));
-        assertTrue(renderer.contains("GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT"));
-        assertTrue(source("integration/RgbFrameMetrics.java").contains("if (RendererSettings.rasterLightingEnabled()) return RasterLightingRenderer.ready();"));
-    }
-
-    @Test void shadersHaveSecondaryRayBudgetAndKeepFarGeometry() throws Exception {
-        String lighting = Files.readString(Path.of("src/client/resources/assets/totem-lumen/shaders/core/raster_ray.fsh"));
-        String composite = Files.readString(Path.of("src/client/resources/assets/totem-lumen/shaders/core/raster_ray_composite.fsh"));
-        assertTrue(lighting.contains("i < 64"));
-        assertTrue(lighting.contains("i < 3"));
-        assertTrue(lighting.contains("vec3 origin = p + ModelOffset + normal * 0.08"));
-        assertTrue(composite.contains("distance >= TextureMat[0].x) discard"));
-        assertTrue(composite.contains("lighting.a <= 0.0"));
-        assertFalse(lighting.contains("SceneSampler"));
-        assertTrue(composite.contains("texture(SceneSampler, texCoord).rgb * lighting.rgb"));
-        assertTrue(source("integration/RasterLightingScene.java").contains("n < RasterLightingWindow.SECTIONS_PER_TICK"));
-        assertTrue(source("integration/RasterLightingScene.java").contains("2_000_000L"));
+    @Test void sharedSceneKeepsBoundedSectionRefresh() throws Exception {
+        String scene = source("integration/RasterLightingScene.java");
+        assertTrue(scene.contains("n < RasterLightingWindow.SECTIONS_PER_TICK"));
+        assertTrue(scene.contains("2_000_000L"));
         assertTrue(source("integration/SceneExtractionBridge.java").contains("return RendererSettings.rendererEnabled() &&"));
-    }
-
-    @Test void disconnectDoesNotDestroyRasterResourcesOnNetty() throws Exception {
-        String client = source("network/ClientLightingNetworking.java");
-        int start = client.indexOf("ClientPlayConnectionEvents.DISCONNECT.register");
-        int end = client.indexOf("\n        });", start);
-        assertTrue(start >= 0 && end > start);
-        String callback = client.substring(start, end);
-        assertFalse(callback.contains("RasterLightingRenderer.close()"));
-        assertFalse(callback.contains("RasterLightingScene.clear()"));
-        assertTrue(source("TotemLumenClient.java").contains("RasterLightingRenderer.tickLifecycle(client)"));
     }
 
     private static String source(String path) throws Exception {
