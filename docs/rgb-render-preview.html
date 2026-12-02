@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>RGB 渲染步驟互動預覽｜Totem Lumen</title>
+<style>
+:root{color-scheme:dark;font-family:ui-sans-serif,system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#0a101a;color:#e7f0f4;line-height:1.55}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -8rem,#1a3543,transparent 40rem),#0a101a}a{color:#8fded9;text-underline-offset:3px}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffd995;outline-offset:3px}.shell{max-width:1340px;margin:auto;padding:clamp(18px,3vw,38px)}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.eyebrow{font-size:.72rem;letter-spacing:.13em;font-weight:750;color:#83cebd}.hero h1{font-size:clamp(1.9rem,4vw,2.8rem);line-height:1.2;letter-spacing:-.035em;margin:14px 0 8px}.hero p{max-width:850px;color:#adc2cc;font-size:.91rem;margin:0}.warning{padding:12px 15px;margin:18px 0;border-left:3px solid #ecbd78;background:#172531;border-radius:4px 9px 9px 4px;color:#d9e5e9;font-size:.84rem}.warning strong{color:#ffe5aa}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:16px;align-items:start}.preview-card{grid-column:1;grid-row:1}.checks{grid-column:2;grid-row:1 / span 2}.progress{grid-column:1;grid-row:2}.progress .steps{margin-top:0}.card{background:#121f2d;border:1px solid #314454;border-radius:15px;padding:20px}.title-row{display:flex;align-items:start;justify-content:space-between;gap:10px;flex-wrap:wrap}.title-row h2{font-size:1.02rem;margin:0}.tag{font-size:.7rem;color:#bce9d7;background:#1c3c37;border:1px solid #37685b;padding:4px 9px;border-radius:99px}.preview{position:relative;margin-top:14px;overflow:hidden;border-radius:10px;background:#0b1721;aspect-ratio:16/10;border:1px solid #3a5663}.preview canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#07111de8;padding:24px}.overlay[hidden]{display:none}.overlay strong{display:block;font-size:1.08rem;color:#eff7fa}.overlay span{display:block;color:#a6bdc9;font-size:.8rem;max-width:330px;margin-top:6px}.canvas-label{margin:10px 0 0;color:#a5bac5;font-size:.78rem}.steps{margin-top:18px}.step-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.step-top label{font-weight:700;font-size:.95rem}.step-top output{font-size:.85rem;color:#aae1ca}.step-range{width:100%;accent-color:#88d7bd;cursor:pointer;margin:12px 0 5px}.range-ends{display:flex;justify-content:space-between;gap:10px;font-size:.69rem;color:#91a6b2}.buttons{display:flex;gap:8px;margin:12px 0}.buttons button,.reset{border:1px solid #47635f;border-radius:8px;padding:7px 11px;color:#e4f2ed;background:#1c3838;cursor:pointer}.buttons button:disabled{opacity:.45;cursor:not-allowed}.current{margin-top:15px;padding:14px;background:#1a3039;border-left:3px solid #83d1b3;border-radius:5px 9px 9px 5px}.current b{display:block;font-size:.92rem}.current p{font-size:.8rem;color:#bed3d9;margin:5px 0 0}.current code{font-size:.74rem;color:#f2dda8;overflow-wrap:anywhere}.handoff{margin-top:12px;border:1px solid #334a58;border-radius:10px;overflow:hidden}.handoff h3{font-size:.78rem;color:#a6c6bd;padding:10px 12px;margin:0;background:#1b303b}.flow{list-style:none;padding:0;margin:0}.flow li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:start;gap:7px;padding:8px 11px;border-top:1px solid #293d4c;font-size:.75rem;color:#9db2be}.flow li.done{color:#d2e6e4}.flow li.active{background:#1a3c39;color:#e8fff8}.flow li b{font-size:.67rem;color:#82ccaf}.flow li small{font-size:.66rem;color:#95aab4}.checks h2{margin:0 0 4px;font-size:1rem}.checks>p{font-size:.79rem;color:#a7bdc7;margin:0 0 15px}.check{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid #304451;cursor:pointer}.check input{accent-color:#82d6ba;width:17px;height:17px;margin-top:4px;flex:none}.check b{font-size:.84rem;display:block}.check small{font-size:.75rem;color:#a3b9c4;display:block;line-height:1.5}.sample{margin-top:18px;padding-top:16px;border-top:1px solid #304451}.sample h3{font-size:.86rem;margin:0 0 5px}.sample p{margin:0 0 10px;font-size:.77rem;color:#a6bbc5}.channels{display:grid;gap:8px}.channel{display:grid;grid-template-columns:24px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:.77rem}.channel input{width:100%;accent-color:#94c9b8}.channel output{text-align:right;font-variant-numeric:tabular-nums}.data{margin-top:16px;padding:13px;border-radius:10px;background:#0d1a25;border:1px solid #2d4350}.data h3{margin:0 0 8px;font-size:.82rem}.data dl{margin:0;display:grid;grid-template-columns:100px minmax(0,1fr);gap:6px 10px;font-size:.76rem}.data dt{color:#8ea7b5}.data dd{margin:0;color:#dcebe7;overflow-wrap:anywhere}.smallprint{color:#92aab5;font-size:.74rem;margin:13px 0 0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}.toolbar span{font-size:.73rem;color:#93abb7}.footer{margin-top:22px;color:#839aa7;font-size:.73rem}.embed{background:#0a101a}.embed .shell{padding:12px;max-width:none}.embed .hero{display:none}.embed .warning{margin-top:0}.embed .footer{margin-bottom:8px}@media(max-width:860px){.layout{display:flex;flex-direction:column}.layout>.card{width:100%}.card{padding:16px}.embed .shell{padding:8px}}@media(max-width:430px){.flow li{grid-template-columns:19px minmax(0,1fr)}.flow li small{grid-column:2}.data dl{grid-template-columns:80px 1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="hero"><div class="top"><span class="eyebrow">TOTEM LUMEN / RGB PREVIEW</span><a href="profile-render-flows.html#rgb">← 回 RGB 程式流程圖</a></div><h1>光照跑到哪一步，<br>畫面會有什麼？</h1><p>選擇處理步驟與要顯示的示意效果，觀察資料什麼時候變成頂點，再變成像素與玩家畫面。</p></header>
+<div class="warning"><strong>這是互動示意，不是 Minecraft 的截圖或真實渲染結果。</strong>方塊、顏色及開關由本頁模擬；開關不是遊戲設定，也不能用來判斷 FPS 或實際畫質。</div>
+<main class="layout">
+<section class="card preview-card" aria-labelledby="preview-title">
+ <div class="title-row"><div><span class="eyebrow">PREVIEW / 示意</span><h2 id="preview-title">畫面與渲染目標</h2></div><span class="tag" id="screen-status">尚未輸出新畫面</span></div>
+ <div class="preview"><canvas id="scene" width="640" height="400" role="img" aria-label="模擬方塊場景及光照效果"></canvas><div class="overlay" id="overlay"><div><strong id="overlay-title">這一步還沒有畫面</strong><span id="overlay-text">先選到第 14 步，查看像素寫入世界渲染目標的示意。</span></div></div></div>
+ <p class="canvas-label" id="canvas-caption">這不是實際畫面，資料仍在 CPU 或 GPU 頂點階段。</p>
+
+</section>
+<section class="card checks" aria-labelledby="options-title">
+ <span class="eyebrow">COMPARE / 任意組合</span><h2 id="options-title">想在示意畫面保留哪些效果？</h2><p>可任意勾選，比較相同示意場景。以下只是展示用途；真正遊戲並不一定能分別關閉這些處理。</p>
+ <label class="check"><input type="checkbox" id="show-rgb" checked><span><b>RGB 彩色照明</b><small>模擬頂點受彩色光影響；取消時使用中性示意照明。</small></span></label>
+ <label class="check"><input type="checkbox" id="show-sky" checked><span><b>天空／環境亮度</b><small>示意加上較亮的環境；不是 Minecraft 實際天空光公式。</small></span></label>
+ <label class="check"><input type="checkbox" id="show-texture" checked><span><b>方塊材質紋理</b><small>使用方格紋理示意材質；取消後以純色表面比較。</small></span></label>
+ <div class="sample"><h3>示意用一筆 RGBA</h3><p>R、G、B 是色彩比例，A 是光照強度，數值皆為 0～15。下方數值只用於本頁示意，並非連線中的遊戲資料。</p><div class="channels">
+ <label class="channel" for="r"><b>R</b><input id="r" type="range" min="0" max="15" value="13"><output for="r" id="r-out">13</output></label>
+ <label class="channel" for="g"><b>G</b><input id="g" type="range" min="0" max="15" value="4"><output for="g" id="g-out">4</output></label>
+ <label class="channel" for="b"><b>B</b><input id="b" type="range" min="0" max="15" value="2"><output for="b" id="b-out">2</output></label>
+ <label class="channel" for="a"><b>A</b><input id="a" type="range" min="0" max="15" value="11"><output for="a" id="a-out">11</output></label>
+ </div></div>
+ <div class="data"><h3>目前可見的示意資料</h3><dl><dt>原始光值</dt><dd id="raw-data">—</dd><dt>RGB 光場</dt><dd id="field-data">—</dd><dt>頂點顏色</dt><dd id="vertex-data">—</dd><dt>像素／畫面</dt><dd id="pixel-data">—</dd></dl></div>
+ <p class="smallprint">示意會用色彩比例 × 強度估算視覺變化；實際 RGB 取樣、混光、天空、紋理、材質及 shader 皆可能不同。取消效果只更改本頁模擬，不會修改任何遊戲程式。</p>
+ <div class="toolbar"><span>調整後立即更新，不讀取或修改遊戲資料。</span><button class="reset" id="reset" type="button">重設</button></div>
+</section>
+<section class="card progress" aria-label="流程進度"> <div class="steps"><div class="step-top"><label for="step">流程跑到哪一步？</label><output id="step-output" for="step">第 15 / 15 步</output></div><input class="step-range" type="range" min="0" max="15" value="15" step="1" id="step" aria-describedby="step-help"><div class="range-ends" id="step-help"><span>0　尚未開始</span><span>15　顯示畫面</span></div><div class="buttons"><button type="button" id="prev">← 上一步</button><button type="button" id="next">下一步 →</button></div></div>
+ <div class="current" aria-live="polite"><b id="step-title"></b><code id="step-function"></code><p id="step-desc"></p></div>
+ <div class="handoff"><h3>資料走到哪裡？</h3><ol class="flow" id="flow"></ol></div>
+</section>
+</main><p class="footer">15 步對應 RGB 地形的一個有條件範例；封包、tick、網格重建與畫面呈現是不同時機。<a href="profile-render-flows.html#rgb">查看完整函式與資料傳遞</a></p>
+</div>
+<script>
+'use strict';
+if(new URLSearchParams(location.search).get('embed')==='1')document.body.classList.add('embed');
+const stages=[
+ ['尚未開始','—','還沒有產生新光值。'],
+ ['伺服器計算','ServerGameplayLightingManager.tick()','伺服器計算並取出已變更的穩定區段；玩家尚未收到。'],
+ ['打包並送出','broadcastStableSections(...)','將穩定區段與 revision 包裝後送出；畫面尚未更新。'],
+ ['封包抵達','接收回呼','Fabric 收到封包，準備傳給客戶端光場。'],
+ ['檢查與標記','apply(...) → markSectionReplacement(...)','有效資料標記髒區段；後續仍要完成狀態寫入。'],
+ ['更新客戶端光場','ClientGameplayLightField.apply(...)','把有效區段寫進共享光場；這是資料，還不是新畫面。'],
+ ['取出待更新區段','drainDirtySectionsNear(...)','客戶端 tick 取出待刷新的區段座標。'],
+ ['通知重建','NetherRgbSectionRefresh.refresh(...)','Minecraft 被通知區段需要刷新；實際建置在稍後。'],
+ ['取得地形面','Indigo transform → totemLumen$applyRgb(...)','區段重建時接收可修改的 quad。'],
+ ['開始 CPU 取樣','VanillaRgbLighting.applySurfaceTint(...)','光照函式開始處理地形頂點。'],
+ ['取得 RGB 樣本','sampleRgbAt(...) → packedAtCurrentDimension(...)','從光場取得 RGBA；輸出陣列保存取樣所得的 RGB。'],
+ ['寫入頂點','quad.color(...) / quad.lightmap(...)','光照結果寫進 quad 頂點；這仍不是像素或螢幕畫面。'],
+ ['建立網格','Indigo transform → Minecraft 區段 mesh','修改後的頂點被存入區段網格，等待世界繪製。'],
+ ['頂點著色','Minecraft core/terrain.vsh','GPU 處理頂點並傳遞 vertexColor；片段像素還沒寫入。'],
+ ['片段著色','Minecraft core/terrain.fsh','紋理、頂點色等資料形成片段顏色，寫入世界渲染目標；尚非顯示在螢幕。'],
+ ['最終呈現','Minecraft 後續呈現階段','世界畫面與後續介面呈現給玩家。']
+];
+const $=id=>document.getElementById(id), step=$('step'), canvas=$('scene'),ctx=canvas.getContext('2d');
+const groups=[{label:'伺服器與封包',end:3},{label:'客戶端光場與排程',end:7},{label:'地形頂點與網格',end:12},{label:'GPU 頂點',end:13},{label:'GPU 像素與呈現',end:15}];
+const channels=['r','g','b','a'];let inputNodes=['step','show-rgb','show-sky','show-texture',...channels].map($);
+function setFill(rgb){ctx.fillStyle=`rgb(${rgb.map(v=>Math.max(0,Math.min(255,Math.round(v)))).join(',')})`}
+function face(points,color){setFill(color);ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(const p of points.slice(1))ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill()}
+function previewScene(){
+ const r=+$('r').value/15,g=+$('g').value/15,b=+$('b').value/15,a=+$('a').value/15;
+ const rgb=$('show-rgb').checked,sky=$('show-sky').checked,texture=$('show-texture').checked;
+ const ambient=sky?.46:.16, c=[r,g,b];
+ ctx.fillStyle=sky?'#314c5c':'#0c1725';ctx.fillRect(0,0,640,400);
+ if(sky){ctx.fillStyle='#647f87';ctx.fillRect(0,0,640,145);ctx.fillStyle='#aec0b4';ctx.fillRect(45,44,60,8);ctx.fillRect(310,65,88,8)}
+ for(let y=0;y<7;y++)for(let x=0;x<12;x++){
+  let sx=30+x*47,sy=118+y*35,dist=Math.hypot(x-6,y-3),strength=Math.max(0,1-dist/7)*a;
+  let q=texture?((x+y)%2===0?1:.82):1;
+  let base=[115,109,98], mix=base.map((v,i)=>v*q*(ambient+(rgb?c[i]*strength*.78:0)));
+  setFill(mix);ctx.fillRect(sx,sy,45,33);
+  if(texture){ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(sx+3,sy+4,13,2);ctx.fillRect(sx+24,sy+22,12,2)}
+ }
+ const intensity=rgb?a:0;
+ face([[276,201],[322,179],[369,201],[322,226]],[122+94*intensity,90+50*intensity,50+26*intensity]);
+ face([[276,201],[322,226],[322,275],[276,250]],[105+70*intensity,70+24*intensity,40]);
+ face([[322,226],[369,201],[369,250],[322,275]],[130+80*intensity,82+35*intensity,42]);
+ ctx.fillStyle='#f4d3a1';ctx.fillRect(318,183,8,8);
+ ctx.fillStyle='rgba(231,244,240,.85)';ctx.font='14px sans-serif';ctx.fillText('方塊與光照的示意，不是遊戲截圖',16,386);
+}
+function update(){
+ const n=+step.value, rgb=$('show-rgb').checked;const values=channels.map(c=>+$(c).value);
+ for(const c of channels)$(c+'-out').value=$(c).value;
+ $('step-output').value=`第 ${n} / 15 步`; $('step-title').textContent=`${String(n).padStart(2,'0')}｜${stages[n][0]}`;$('step-function').textContent=stages[n][1];$('step-desc').textContent=stages[n][2];$('prev').disabled=n===0;$('next').disabled=n===15;
+ $('overlay').hidden=n>=14;
+ $('screen-status').textContent=n<14?'尚未輸出新像素':n===14?'已寫入渲染目標':'已呈現至畫面';
+ $('canvas-caption').textContent=n<14?'尚未輸出新畫面；已選的效果會在第 14 步後用示意場景顯示。':n===14?'這是「世界渲染目標」的示意，仍要經後續呈現，才會顯示給玩家。':'這是呈現給玩家的示意畫面；不是 Minecraft 實際截圖。';
+ $('raw-data').textContent=n>=1?`示意 RGBA = (${values.join(', ')})`:'尚未產生';
+ $('field-data').textContent=n>=5?`已保存範例區段（RGBA = ${values.join(' / ')}）`:n>=1?'尚未寫入客戶端':'尚無資料';
+ $('vertex-data').textContent=n>=11?(rgb?'示意：已寫入 RGB 頂點光照':'示意：不套用 RGB 頂點光照'):n>=10?'已取樣；尚未寫回 quad':'尚未產生';
+ $('pixel-data').textContent=n>=15?'示意畫面已呈現':n===14?'已寫入渲染目標，等待呈現':'尚未輸出新像素';
+ let start=1; $('flow').replaceChildren(...groups.map(group=>{const li=document.createElement('li');li.className=n>=start?'done':'';if(n>=start&&n<=group.end)li.classList.add('active');const number=document.createElement('b');number.textContent=String(start).padStart(2,'0');const label=document.createElement('span');label.textContent=group.label;const status=document.createElement('small');status.textContent=n<start?'等待':n>group.end?'已經過':'目前位置';li.append(number,label,status);start=group.end+1;return li}));previewScene();
+}
+for(const node of inputNodes)node.addEventListener('input',update);
+$('prev').addEventListener('click',()=>{step.value=Math.max(0,+step.value-1);update()});
+$('next').addEventListener('click',()=>{step.value=Math.min(15,+step.value+1);update()});
+$('reset').addEventListener('click',()=>{step.value=15;for(const id of ['show-rgb','show-sky','show-texture'])$(id).checked=true;for(const [id,v] of [['r',13],['g',4],['b',2],['a',11]])$(id).value=v;update()});
+update();
+// 同來源流程頁內嵌時回報內容高度；只在尺寸改變時通知，避免反覆調整 iframe。
+if(document.body.classList.contains('embed') && window.parent!==window){
+ let lastHeight=0,pending=false;
+ const sendHeight=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;const h=Math.ceil(document.querySelector('.shell').getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;window.parent.postMessage({type:'rgb-preview-height',height:h},location.origin==='null'?'*':location.origin)}})};
+ if('ResizeObserver' in window)new ResizeObserver(sendHeight).observe(document.querySelector('.shell'));
+ window.addEventListener('resize',sendHeight);window.addEventListener('load',sendHeight);sendHeight();
+}
+</script>
+</body></html>
