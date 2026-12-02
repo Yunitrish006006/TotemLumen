@@ -7,7 +7,7 @@ Totem Lumen is a Minecraft 26.3 Fabric lighting mod with two deliberately separa
 
 The server gameplay subsystem never initializes or depends on Vulkan. A dedicated server can run Totem Lumen only for authoritative lighting/world rules, while compatible clients render the same server-owned emission colors with their local Vulkan renderer.
 
-開始人工重寫請看[人工重寫總綱與工作清單](docs/MANUAL_REWRITE.md)。
+開始人工重寫請看[人工重寫總綱與工作清單](docs/plans/MANUAL_REWRITE.md)；其他文件可從[文件分類索引](docs/README.md)查找。
 
 ## Project goals
 
@@ -39,9 +39,9 @@ Lumia runs on Minecraft’s Vulkan backend. Secondary rays use a rolling 96 × 9
 
 ## Current milestone
 
-The current development baseline is **Alpha 61** for Minecraft 26.3. Minecraft RGB gameplay-light propagation, reload persistence and sky/torch presentation have received focused local checks; the broader Totem renderer and dedicated-server parity matrices remain active. See [Alpha 61 release notes](docs/RELEASE_ALPHA61.md) for the tested scope and remaining limits.
+The current development baseline is **Alpha 61** for Minecraft 26.3. Minecraft RGB gameplay-light propagation, reload persistence and sky/torch presentation have received focused local checks; the broader Totem renderer and dedicated-server parity matrices remain active. See [Alpha 61 release notes](docs/releases/RELEASE_ALPHA61.md) for the tested scope and remaining limits.
 
-Explore the [interactive system architecture diagram](docs/system-architecture.html) (Traditional Chinese) for the server authority, sync boundary, three client profiles, and Vulkan rendering path.
+Explore the [interactive system architecture diagram](docs/technical/system-architecture.html) (Traditional Chinese) for the server authority, sync boundary, three client profiles, and Vulkan rendering path.
 
 Client renderer state:
 
@@ -56,7 +56,7 @@ Client renderer state:
 - Whole-mega-shader optimization is not the current strategy: shaderc Osize failed with SPIR-V ID overflow. Future performance work targets measured hot paths, reusable primary-hit/material data and smaller bounded passes.
 - Server gameplay lighting GL0 is complete; GL1/GL2 are implemented pending runtime validation; GL4 profiling/scale validation is the next server-side gate.
 
-The authoritative milestone/status list lives in [docs/ROADMAP.md](docs/ROADMAP.md), with detailed design/status documents indexed by [docs/PLANNING_INDEX.md](docs/PLANNING_INDEX.md).
+The authoritative milestone/status list lives in [docs/ROADMAP.md](docs/ROADMAP.md), with detailed design/status documents indexed by [docs/plans/PLANNING_INDEX.md](docs/plans/PLANNING_INDEX.md).
 
 ## Runtime requirements
 
@@ -131,22 +131,22 @@ Stop `runClient` before rebuilding, then start it again. The development client 
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — client/server layering and hard architectural boundaries.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — renderer roadmap and completed milestones.
-- [`docs/LUMEN_PROFILE_HANDOFF_2026-09-30.md`](docs/LUMEN_PROFILE_HANDOFF_2026-09-30.md) — current Totem Lumen profile evidence, lifecycle change, open gates and next validation steps.
-- [`docs/P13_OVERWORLD_MOON.md`](docs/P13_OVERWORLD_MOON.md) — Alpha 40 Overworld night sky: moon disk, eight-step lunar phase, procedural stars, transport and runtime validation.
-- [`docs/P14C_GENERIC_BLOCK_MODELS.md`](docs/P14C_GENERIC_BLOCK_MODELS.md) — generic static block-model extraction, generic mesh ABI/GPU layout, geometry-domain completeness matrix and future-proofing rules.
-- [`docs/P14D_BLOCK_ENTITY_GEOMETRY.md`](docs/P14D_BLOCK_ENTITY_GEOMETRY.md) — block-entity renderer geometry capture, stable mutable mesh slots, lifecycle, limitations and runtime validation.
-- [`docs/P14E_EXACT_FLUID_GEOMETRY.md`](docs/P14E_EXACT_FLUID_GEOMETRY.md) — exact renderer-resolved water/lava geometry, GPU ABI, optics and runtime validation.
-- [`docs/P17_DYNAMIC_ENTITIES.md`](docs/P17_DYNAMIC_ENTITIES.md) — Player/LivingEntity capture, dynamic broad phase, generic material ABI, upload/performance work and remaining entity renderer coverage.
-- [`docs/P18_RESOURCE_PACK_LABPBR.md`](docs/P18_RESOURCE_PACK_LABPBR.md) — LabPBR resource-pack integration, shared PBR shading, alpha coverage, animated textures and P18D follow-ups.
-- [`docs/RENDERER_SETTINGS.md`](docs/RENDERER_SETTINGS.md) — Alpha 59 render profiles, Quality & Performance UI, runtime quality ranges and scene-header controls.
-- [`docs/P16_REFLECTION_ROUGHNESS.md`](docs/P16_REFLECTION_ROUGHNESS.md) — surface fallback values, reflection model, performance scope and runtime validation.
-- [`docs/P16_MOLTENVK_PIPELINE_STALL.md`](docs/P16_MOLTENVK_PIPELINE_STALL.md) — Alpha 34/35 MoltenVK pipeline findings and the Alpha 36 multi-pass resolution.
-- [`docs/P16_MULTIPASS_SPLIT.md`](docs/P16_MULTIPASS_SPLIT.md) — Alpha 36 pass boundaries, synchronization, fallback semantics and runtime validation.
-- [`docs/PERSISTENT_VULKAN_PIPELINE_CACHE.md`](docs/PERSISTENT_VULKAN_PIPELINE_CACHE.md) — Alpha 37 startup measurements, Alpha 38 VkPipelineCache persistence design, fallback semantics and validation gate.
-- [`docs/SERVER_GAMEPLAY_LIGHTING.md`](docs/SERVER_GAMEPLAY_LIGHTING.md) — authoritative RGB gameplay-lighting design, resource estimates, budgets and validation plan.
-- [`docs/GAMEPLAY_LIGHTING_ROADMAP.md`](docs/GAMEPLAY_LIGHTING_ROADMAP.md) — implementation phases and follow-up work for the server subsystem.
-- [`docs/LIGHTING_WORLD_RULES.md`](docs/LIGHTING_WORLD_RULES.md) — data-pack block lighting rule format.
-- [`docs/PLANNING_INDEX.md`](docs/PLANNING_INDEX.md) — index of planning documents and decision tables.
+- [`docs/validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md`](docs/validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md) — current Totem Lumen profile evidence, lifecycle change, open gates and next validation steps.
+- [`docs/technical/P13_OVERWORLD_MOON.md`](docs/technical/P13_OVERWORLD_MOON.md) — Alpha 40 Overworld night sky: moon disk, eight-step lunar phase, procedural stars, transport and runtime validation.
+- [`docs/technical/P14C_GENERIC_BLOCK_MODELS.md`](docs/technical/P14C_GENERIC_BLOCK_MODELS.md) — generic static block-model extraction, generic mesh ABI/GPU layout, geometry-domain completeness matrix and future-proofing rules.
+- [`docs/technical/P14D_BLOCK_ENTITY_GEOMETRY.md`](docs/technical/P14D_BLOCK_ENTITY_GEOMETRY.md) — block-entity renderer geometry capture, stable mutable mesh slots, lifecycle, limitations and runtime validation.
+- [`docs/technical/P14E_EXACT_FLUID_GEOMETRY.md`](docs/technical/P14E_EXACT_FLUID_GEOMETRY.md) — exact renderer-resolved water/lava geometry, GPU ABI, optics and runtime validation.
+- [`docs/technical/P17_DYNAMIC_ENTITIES.md`](docs/technical/P17_DYNAMIC_ENTITIES.md) — Player/LivingEntity capture, dynamic broad phase, generic material ABI, upload/performance work and remaining entity renderer coverage.
+- [`docs/technical/P18_RESOURCE_PACK_LABPBR.md`](docs/technical/P18_RESOURCE_PACK_LABPBR.md) — LabPBR resource-pack integration, shared PBR shading, alpha coverage, animated textures and P18D follow-ups.
+- [`docs/technical/RENDERER_SETTINGS.md`](docs/technical/RENDERER_SETTINGS.md) — Alpha 59 render profiles, Quality & Performance UI, runtime quality ranges and scene-header controls.
+- [`docs/technical/P16_REFLECTION_ROUGHNESS.md`](docs/technical/P16_REFLECTION_ROUGHNESS.md) — surface fallback values, reflection model, performance scope and runtime validation.
+- [`docs/validation/P16_MOLTENVK_PIPELINE_STALL.md`](docs/validation/P16_MOLTENVK_PIPELINE_STALL.md) — Alpha 34/35 MoltenVK pipeline findings and the Alpha 36 multi-pass resolution.
+- [`docs/technical/P16_MULTIPASS_SPLIT.md`](docs/technical/P16_MULTIPASS_SPLIT.md) — Alpha 36 pass boundaries, synchronization, fallback semantics and runtime validation.
+- [`docs/technical/PERSISTENT_VULKAN_PIPELINE_CACHE.md`](docs/technical/PERSISTENT_VULKAN_PIPELINE_CACHE.md) — Alpha 37 startup measurements, Alpha 38 VkPipelineCache persistence design, fallback semantics and validation gate.
+- [`docs/technical/SERVER_GAMEPLAY_LIGHTING.md`](docs/technical/SERVER_GAMEPLAY_LIGHTING.md) — authoritative RGB gameplay-lighting design, resource estimates, budgets and validation plan.
+- [`docs/plans/GAMEPLAY_LIGHTING_ROADMAP.md`](docs/plans/GAMEPLAY_LIGHTING_ROADMAP.md) — implementation phases and follow-up work for the server subsystem.
+- [`docs/technical/LIGHTING_WORLD_RULES.md`](docs/technical/LIGHTING_WORLD_RULES.md) — data-pack block lighting rule format.
+- [`docs/plans/PLANNING_INDEX.md`](docs/plans/PLANNING_INDEX.md) — index of planning documents and decision tables.
 
 ## License
 

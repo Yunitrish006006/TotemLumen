@@ -118,7 +118,7 @@ U2-scene-build checkpoint／Discord 交接（2026-10-09）：代表性場景已�
 - 主機升權唯讀核對：PID `3784051` 已不存在，`DISPLAY :121` 無法開啟，不能沿用原視窗暖重進。可辨識的其他 Java 為 Observer servers／Gradle；root PID `1615103` 的 cwd／exe／environment 無權讀取，角色尚未確認。空白的 GPU compute-process 清單不能證明沒有 graphics client。本項未啟動任何新 client。
 - 實際委派模型為本 session 可用的 `gpt-5.6-luna / medium`，任務 `u2_fixture_audit`；不是上文歷史配置的 `gpt-6-luna`。代理核對存檔與日誌，主線另重算 baseline 與 representative-checkpoint 各 58 檔，兩側所有 SHA-256 及路徑集合均符合原 manifest（排除 session.lock／uid.dat）。報告：`build/reports/update-plan/u2-resume-fixture-audit.json`、`u2-resume-runtime-gate.json`。
 - 日誌只證明 18:34:26 整合式伺服器保存／停止，不能證明 client／JVM／Vulkan 正常關閉；client 消失原因仍未知，不能列為 U3 close 通過。主線檢視 `representative-scene-platform.png`：中央玻璃明顯噪點、紅色溢光仍在，水面無法可靠辨識，聊天提示仍可見；不能代替乾淨畫面或候選對照。影像 SHA-256 與檢視限制已記錄。
-- repository：`TotemLumen`；branch：`main`；HEAD：`7fa11ec418dc02a253c8b60929f8c97a5b71c7a1`。本次 filesChanged：本表及上述 ignored reports；既有 `docs/PLANNING_INDEX.md` 改動保留。正式 source／world／config 未改。實際 configured versions 為 Minecraft 26.3、Java 25、Loader 0.19.5、Fabric API 0.160.5+26.3、Loom 1.17.12、modern-yarn 26.3+build.1；context snapshot 的旧版本／commit 不取代本機證據。
+- repository：`TotemLumen`；branch：`main`；HEAD：`7fa11ec418dc02a253c8b60929f8c97a5b71c7a1`。本次 filesChanged：本表及上述 ignored reports；既有 `docs/plans/PLANNING_INDEX.md` 改動保留。正式 source／world／config 未改。實際 configured versions 為 Minecraft 26.3、Java 25、Loader 0.19.5、Fabric API 0.160.5+26.3、Loom 1.17.12、modern-yarn 26.3+build.1；context snapshot 的旧版本／commit 不取代本機證據。
 - impact：僅 TotemLumen，無共享契約；test_plan 模組分類保留作後續 gate。本項只做 fixture／程序／文件驗證，沒有重跑 Gradle、shader、native 或 Mac suites，也未新增 runtime READY／FPS 證據。U0/U1 有效證據沿用；U2 保持未完成，U3–U11（含畫質、生命週期、FPS 研究、Mac 外部 gate、server RGB profiling）原範圍保留。無 commit／push／publish。
 
 獨立複核：另一代理 `u2_resume_review`（實際 `gpt-5.6-luna / medium`）已讀報告並檢視 platform 影像，未發現額外 blocker；確認畫面限制及 server-stop／client-exit 區別。本次未修改 world 的陳述僅適用於接手稽核；先前建置的代表性 checkpoint 必須保留。`git diff --check`、新 checkpoint 結構及 U0–U11 表列檢查通過。
@@ -270,7 +270,7 @@ nextTask：`U2-resident-section-selection-stability`。goal：消除 128-section
 
 ### R0-performance-renderer-reference-study checkpoint（2026-10-11）
 
-依使用者「效能優先、先調查其他光影做法」要求，本項在 U2 resident 實作前插入唯讀研究。goal／primaryConcept：以官方原始碼與文件比較 Minecraft renderer／shader 的效能架構，將可移植結論映射到 Totem Lumen。readScope：Sodium、Iris、Complementary Reimagined、VulkanMod、Nvidium、Distant Horizons、Minecraft PTGI 的官方來源，以及本表已定位的 P5 resident/lookup/history symbols；writeScope：`docs/PERFORMANCE_RENDERER_REFERENCE_STUDY.md`、planning index 與本表。focusedValidation：每個結論可追溯 primary source，明確區分外部事實與 Lumen 推論，並以目前 `128/128`、`lookupMaxProbe=84`、full-upload history rejection 證據校核優先序。doneCriteria：形成有次序、可拆成單一概念微任務的執行方案；stopBoundary：文件研究完成即停，不改 renderer、不重啟或啟動 client、不做 native FPS/Mac/server RGB profiling、不發布。
+依使用者「效能優先、先調查其他光影做法」要求，本項在 U2 resident 實作前插入唯讀研究。goal／primaryConcept：以官方原始碼與文件比較 Minecraft renderer／shader 的效能架構，將可移植結論映射到 Totem Lumen。readScope：Sodium、Iris、Complementary Reimagined、VulkanMod、Nvidium、Distant Horizons、Minecraft PTGI 的官方來源，以及本表已定位的 P5 resident/lookup/history symbols；writeScope：`docs/research/PERFORMANCE_RENDERER_REFERENCE_STUDY.md`、planning index 與本表。focusedValidation：每個結論可追溯 primary source，明確區分外部事實與 Lumen 推論，並以目前 `128/128`、`lookupMaxProbe=84`、full-upload history rejection 證據校核優先序。doneCriteria：形成有次序、可拆成單一概念微任務的執行方案；stopBoundary：文件研究完成即停，不改 renderer、不重啟或啟動 client、不做 native FPS/Mac/server RGB profiling、不發布。
 
 - 共同做法不是無限制提高光追資料量，而是先做 retained residency、可見性裁切、距離／LOD 分層、昂貴效果的獨立解析度與時間重建。Sodium 的 section graph／async culling／upload budget、Iris 的 raster G-buffer→deferred/composite 分層、Complementary 的分項品質 profile、Distant Horizons 的近景完整＋遠景 LOD，以及 PTGI 的 bounded voxel grid＋分離 GI denoise 均支持這個方向。
 - 對 Lumen 的直接結論：先穩定 resident 選擇，再把 lookup capacity 與 resident capacity 解耦；其後才做局部 history invalidation、primary-hit reuse 和遠景 coarse representation。只提高 `MAX_SECTIONS` 會增加每 section 至少 16 KiB voxel payload 與 ray domain，不能解決 cutoff churn；lookup 由 128 擴至 256 buckets 的額外成本只有 2 KiB，可作獨立低風險任務，但不與 selection 實作混成一項。
@@ -339,9 +339,9 @@ U3 的 resize、reflection toggle、world rejoin、cold-close、warm-close 各�
 
 ## 原始計劃與證據入口
 
-- [整體 roadmap](ROADMAP.md)
-- [目前接續紀錄](LUMEN_PROFILE_HANDOFF_2026-09-30.md)
-- [候選 runtime 與 tint](SHADER_CANDIDATE_RUNTIME.md)
+- [整體 roadmap](../ROADMAP.md)
+- [目前接續紀錄](../validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md)
+- [候選 runtime 與 tint](../technical/SHADER_CANDIDATE_RUNTIME.md)
 - [編譯研究](LUMEN_COMPILE_RESEARCH_PLAN.md)
 - [效能實驗計劃](LUMEN_PROFILE_PERFORMANCE_PLAN.md)
 - [Server gameplay-light roadmap](GAMEPLAY_LIGHTING_ROADMAP.md)

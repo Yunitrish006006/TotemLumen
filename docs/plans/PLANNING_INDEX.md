@@ -6,27 +6,27 @@ This file is the repository index for design plans and decision tables. Architec
 | --- | --- | --- |
 | Manual rewrite | [人工重寫總綱](MANUAL_REWRITE.md) | Source map, ordered subsystem checklists and verification steps in Traditional Chinese |
 | Current update execution | [`UPDATE_EXECUTION_PLAN.md`](UPDATE_EXECUTION_PLAN.md) | ordered update tasks, dependencies, acceptance gates and per-task execution checkpoints |
-| Performance renderer references | [`PERFORMANCE_RENDERER_REFERENCE_STUDY.md`](PERFORMANCE_RENDERER_REFERENCE_STUDY.md) | official-source comparison of Sodium, Iris, Complementary, VulkanMod, Nvidium, Distant Horizons and PTGI; Lumen residency/per-pass priorities |
-| Whole project architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Vulkan/client vs common/server boundaries, authority model, package direction |
-| Renderer phases | [`ROADMAP.md`](ROADMAP.md) | P0+ renderer milestones and runtime validation gates |
-| P13 Overworld moon | [`P13_OVERWORLD_MOON.md`](P13_OVERWORLD_MOON.md) | moon disk, opposite-sun celestial direction, eight-step lunar phase, moonlight visibility and runtime gate |
-| P14C generic block models | [`P14C_GENERIC_BLOCK_MODELS.md`](P14C_GENERIC_BLOCK_MODELS.md) | static BlockStateModel quad extraction, generic mesh ABI/GPU layout, geometry-domain completeness matrix and future-proofing rules |
-| P14D block-entity geometry | [`P14D_BLOCK_ENTITY_GEOMETRY.md`](P14D_BLOCK_ENTITY_GEOMETRY.md) | renderer submit capture, static+BE composition, stable mutable mesh ids, model-tail updates, lifecycle and remaining specialized command families |
-| P14E exact fluid geometry | [`P14E_EXACT_FLUID_GEOMETRY.md`](P14E_EXACT_FLUID_GEOMETRY.md) | renderer-resolved fluid faces, Fluid ABI v2, nearest-hit integration, water/lava optics and runtime validation matrix |
-| P16 reflection / roughness | [`P16_REFLECTION_ROUGHNESS.md`](P16_REFLECTION_ROUGHNESS.md) | surface fallback values, 32-bit voxel packing, Fresnel/reflection model, performance scope and runtime validation |
-| P16 MoltenVK startup stalls | [`P16_MOLTENVK_PIPELINE_STALL.md`](P16_MOLTENVK_PIPELINE_STALL.md) | Alpha 34/35 runtime stalls, non-blocking pipeline prewarm and why waiting/cache alone is insufficient |
-| P16 multi-pass split | [`P16_MULTIPASS_SPLIT.md`](P16_MULTIPASS_SPLIT.md) | Alpha 36 pass boundaries, shared-SSBO synchronization, independent reflection readiness, shader compile policy and fallback semantics |
-| Persistent Vulkan pipeline cache | [`PERSISTENT_VULKAN_PIPELINE_CACHE.md`](PERSISTENT_VULKAN_PIPELINE_CACHE.md) | Alpha 37 startup measurements, Alpha 38 VkPipelineCache persistence, cache identity/fallback rules and runtime validation |
-| P17 dynamic entities | [`P17_DYNAMIC_ENTITIES.md`](P17_DYNAMIC_ENTITIES.md) | Player/LivingEntity renderer capture, section/global broad phase, generic material ABI, upload optimizations, runtime coverage and remaining renderer families |
-| P18 resource-pack / LabPBR | [`P18_RESOURCE_PACK_LABPBR.md`](P18_RESOURCE_PACK_LABPBR.md) | renderer-resolved texture identity, LabPBR decode/shading, animated PBR textures, alpha coverage and P18D fidelity follow-ups |
-| Renderer settings / render profiles | [`RENDERER_SETTINGS.md`](RENDERER_SETTINGS.md) | Alpha 59 Video Settings integration, Quality & Performance render profile UI, current quality ranges and runtime ABI |
+| Performance renderer references | [`PERFORMANCE_RENDERER_REFERENCE_STUDY.md`](../research/PERFORMANCE_RENDERER_REFERENCE_STUDY.md) | official-source comparison of Sodium, Iris, Complementary, VulkanMod, Nvidium, Distant Horizons and PTGI; Lumen residency/per-pass priorities |
+| Whole project architecture | [`ARCHITECTURE.md`](../ARCHITECTURE.md) | Vulkan/client vs common/server boundaries, authority model, package direction |
+| Renderer phases | [`ROADMAP.md`](../ROADMAP.md) | P0+ renderer milestones and runtime validation gates |
+| P13 Overworld moon | [`P13_OVERWORLD_MOON.md`](../technical/P13_OVERWORLD_MOON.md) | moon disk, opposite-sun celestial direction, eight-step lunar phase, moonlight visibility and runtime gate |
+| P14C generic block models | [`P14C_GENERIC_BLOCK_MODELS.md`](../technical/P14C_GENERIC_BLOCK_MODELS.md) | static BlockStateModel quad extraction, generic mesh ABI/GPU layout, geometry-domain completeness matrix and future-proofing rules |
+| P14D block-entity geometry | [`P14D_BLOCK_ENTITY_GEOMETRY.md`](../technical/P14D_BLOCK_ENTITY_GEOMETRY.md) | renderer submit capture, static+BE composition, stable mutable mesh ids, model-tail updates, lifecycle and remaining specialized command families |
+| P14E exact fluid geometry | [`P14E_EXACT_FLUID_GEOMETRY.md`](../technical/P14E_EXACT_FLUID_GEOMETRY.md) | renderer-resolved fluid faces, Fluid ABI v2, nearest-hit integration, water/lava optics and runtime validation matrix |
+| P16 reflection / roughness | [`P16_REFLECTION_ROUGHNESS.md`](../technical/P16_REFLECTION_ROUGHNESS.md) | surface fallback values, 32-bit voxel packing, Fresnel/reflection model, performance scope and runtime validation |
+| P16 MoltenVK startup stalls | [`P16_MOLTENVK_PIPELINE_STALL.md`](../validation/P16_MOLTENVK_PIPELINE_STALL.md) | Alpha 34/35 runtime stalls, non-blocking pipeline prewarm and why waiting/cache alone is insufficient |
+| P16 multi-pass split | [`P16_MULTIPASS_SPLIT.md`](../technical/P16_MULTIPASS_SPLIT.md) | Alpha 36 pass boundaries, shared-SSBO synchronization, independent reflection readiness, shader compile policy and fallback semantics |
+| Persistent Vulkan pipeline cache | [`PERSISTENT_VULKAN_PIPELINE_CACHE.md`](../technical/PERSISTENT_VULKAN_PIPELINE_CACHE.md) | Alpha 37 startup measurements, Alpha 38 VkPipelineCache persistence, cache identity/fallback rules and runtime validation |
+| P17 dynamic entities | [`P17_DYNAMIC_ENTITIES.md`](../technical/P17_DYNAMIC_ENTITIES.md) | Player/LivingEntity renderer capture, section/global broad phase, generic material ABI, upload optimizations, runtime coverage and remaining renderer families |
+| P18 resource-pack / LabPBR | [`P18_RESOURCE_PACK_LABPBR.md`](../technical/P18_RESOURCE_PACK_LABPBR.md) | renderer-resolved texture identity, LabPBR decode/shading, animated PBR textures, alpha coverage and P18D fidelity follow-ups |
+| Renderer settings / render profiles | [`RENDERER_SETTINGS.md`](../technical/RENDERER_SETTINGS.md) | Alpha 59 Video Settings integration, Quality & Performance render profile UI, current quality ranges and runtime ABI |
 | Lumen profile performance experiments | [`LUMEN_PROFILE_PERFORMANCE_PLAN.md`](LUMEN_PROFILE_PERFORMANCE_PLAN.md) | Alpha 60 Apple M4 baseline, reproducible measurements, lookup/lifecycle gates, primary-hit reuse, GI follow-up and conditional rasterized-primary prototype |
 | Lumen profile compilation research | [`LUMEN_COMPILE_RESEARCH_PLAN.md`](LUMEN_COMPILE_RESEARCH_PLAN.md) | CR0 exact-shader exports, CR2 shared trace/cache diagnostics, CR3 direct-temporal specialization; isolated Vulkan timing with unchanged quality and FPS gates |
-| Lumen profile handoff | [`LUMEN_PROFILE_HANDOFF_2026-09-30.md`](LUMEN_PROFILE_HANDOFF_2026-09-30.md) | current 26.3 evidence, P12/P16 scene lifecycle change, open runtime gates and exact continuation order |
+| Lumen profile handoff | [`LUMEN_PROFILE_HANDOFF_2026-09-30.md`](../validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md) | current 26.3 evidence, P12/P16 scene lifecycle change, open runtime gates and exact continuation order |
 | Server gameplay-light phases | [`GAMEPLAY_LIGHTING_ROADMAP.md`](GAMEPLAY_LIGHTING_ROADMAP.md) | GL0–GL5 implementation/validation roadmap |
-| Authoritative gameplay-light design | [`SERVER_GAMEPLAY_LIGHTING.md`](SERVER_GAMEPLAY_LIGHTING.md) | storage, propagation, spawn policy, sky/environment, budgets, resource estimates, validation matrix |
-| Data-pack block lighting | [`LIGHTING_WORLD_RULES.md`](LIGHTING_WORLD_RULES.md) | `emission_color`, `gameplay_strength`, reload/sync semantics |
-| Vulkan interoperability | [`VULKAN_INTEROP.md`](VULKAN_INTEROP.md) | Minecraft Vulkan ownership/interoperability constraints |
+| Authoritative gameplay-light design | [`SERVER_GAMEPLAY_LIGHTING.md`](../technical/SERVER_GAMEPLAY_LIGHTING.md) | storage, propagation, spawn policy, sky/environment, budgets, resource estimates, validation matrix |
+| Data-pack block lighting | [`LIGHTING_WORLD_RULES.md`](../technical/LIGHTING_WORLD_RULES.md) | `emission_color`, `gameplay_strength`, reload/sync semantics |
+| Vulkan interoperability | [`VULKAN_INTEROP.md`](../technical/VULKAN_INTEROP.md) | Minecraft Vulkan ownership/interoperability constraints |
 
 ## Alpha 59 status snapshot
 

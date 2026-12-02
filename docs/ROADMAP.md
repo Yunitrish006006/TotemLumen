@@ -3,7 +3,7 @@
 ## Current project state — Alpha 61
 
 The current Totem Lumen profile handoff and next runtime gates are recorded in
-`LUMEN_PROFILE_HANDOFF_2026-09-30.md`.
+[LUMEN_PROFILE_HANDOFF_2026-09-30.md](validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md).
 
 Alpha 61 carries the Minecraft RGB gameplay-light correctness and presentation
 follow-up. The player reported six manual visual checks as passing, then
@@ -19,9 +19,10 @@ immediate surrounding-light response and smooth movement toward new chunks in
 the RGB test world. Quantified edit-to-frame latency, paired Pure/RGB
 chunk-flight timing, GL4 heavy-load cost, and broader Totem renderer coverage
 remain open; see
-`RELEASE_ALPHA61.md`, `GAMEPLAY_RGB_RUNTIME_2026-09-28.md`,
-`GAMEPLAY_RGB_ACCEPTANCE_2026-09-29.md`, and
-`GAMEPLAY_RGB_PERFORMANCE_2026-09-30.md`.
+[RELEASE_ALPHA61.md](releases/RELEASE_ALPHA61.md),
+[GAMEPLAY_RGB_RUNTIME_2026-09-28.md](validation/GAMEPLAY_RGB_RUNTIME_2026-09-28.md),
+[GAMEPLAY_RGB_ACCEPTANCE_2026-09-29.md](validation/GAMEPLAY_RGB_ACCEPTANCE_2026-09-29.md), and
+[GAMEPLAY_RGB_PERFORMANCE_2026-09-30.md](validation/GAMEPLAY_RGB_PERFORMANCE_2026-09-30.md).
 
 Alpha 60 ports the mod to Minecraft 26.3, Fabric Loader 0.19.5, Fabric API 0.160.5+26.3, and Gradle 9.6.1. Local build, tests, Vulkan shader packaging, and mixin descriptor checks pass. The 26.3 development client has a separate run directory so 26.2 worlds are not upgraded implicitly. Startup smoke reached Vulkan device initialization and resource loading on Apple M4 after updating the GPU backend accessor. In-world rendering acceptance remains pending.
 
@@ -320,7 +321,7 @@ P17D — generic entity material ABI: **IMPLEMENTED / CI GATED; fidelity coverag
 - Spider/cave-spider eye emission has been runtime-validated without spider-specific shader branches.
 - Remaining work includes skin/texture-alpha hit rejection, armor/equipment, render-layer-specific materials and non-Model renderer families.
 
-Canonical P17 design/runtime gate: [`P17_DYNAMIC_ENTITIES.md`](P17_DYNAMIC_ENTITIES.md).
+Canonical P17 design/runtime gate: [`P17_DYNAMIC_ENTITIES.md`](technical/P17_DYNAMIC_ENTITIES.md).
 
 ## P14E - Exact fluid geometry (`0.1.0-alpha.43`)
 Status: **IMPLEMENTED / CI PASS; Apple M4 runtime revalidation pending after first capacity fix**
@@ -335,7 +336,7 @@ Status: **IMPLEMENTED / CI PASS; Apple M4 runtime revalidation pending after fir
 - P14E-D water transmission uses unlit Minecraft fluid tint; water reflection uses the same exact surface/normal; lava is emissive/opaque.
 - Remaining gate is in-world geometry/optics validation: slopes, waterfalls/lavafalls, section boundaries, waterlogged coexistence, live updates, underwater transitions, transmission/reflection and bounded diagnostics.
 
-Canonical P14E design/runtime log: [`P14E_EXACT_FLUID_GEOMETRY.md`](P14E_EXACT_FLUID_GEOMETRY.md).
+Canonical P14E design/runtime log: [`P14E_EXACT_FLUID_GEOMETRY.md`](technical/P14E_EXACT_FLUID_GEOMETRY.md).
 
 ## P18 - Resource pack / LabPBR integration
 Status: **P18A/P18B/P18C IMPLEMENTED / CI PASS; runtime visual acceptance and P18D fidelity follow-up remain**
@@ -355,7 +356,7 @@ Remaining:
 - wider runtime visual acceptance across representative LabPBR packs;
 - sub-tick interpolation for `interpolate:true` and P18E height/POM/secondary channels remain deferred.
 
-Canonical document: [`P18_RESOURCE_PACK_LABPBR.md`](P18_RESOURCE_PACK_LABPBR.md).
+Canonical document: [`P18_RESOURCE_PACK_LABPBR.md`](technical/P18_RESOURCE_PACK_LABPBR.md).
 
 ## Current execution order
 
