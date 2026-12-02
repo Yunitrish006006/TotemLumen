@@ -20,7 +20,7 @@ a{color:#83dbdf;text-decoration-thickness:1px;text-underline-offset:3px}a:hover{
 <div class="shell">
 <header>
  <div class="topline"><span class="brand">Totem Lumen / Architecture</span><span class="status">Minecraft 26.3 · Java 25 · Fabric</span></div>
- <div class="hero"><div><h1>從世界規則<br>到玩家畫面</h1><p>一張圖看懂 Totem Lumen 的資料流、五種畫面模式與責任邊界。<strong>選取節點</strong>可查看用途及對應原始碼。</p></div><p class="hint">伺服器決定遊戲規則　·　客戶端負責畫面</p></div>
+ <div class="hero"><div><h1>從世界規則<br>到玩家畫面</h1><p>一張圖看懂 Totem Lumen 的資料流、五種畫面模式與責任邊界。<strong>選取節點</strong>可查看用途及對應原始碼。也可以開啟<a href="profile-render-flows.html">各 profile 函式流程圖</a>。</p></div><p class="hint">伺服器決定遊戲規則　·　客戶端負責畫面</p></div>
  <div class="overview"><div><b>01　伺服器權威</b><span>RGBA 光場、生怪與規則不依賴客戶端畫質。</span></div><div><b>02　資料同步</b><span>同步規則、穩定區段與手持光；客戶端可預測。</span></div><div><b>03　分流繪圖</b><span>各 profile 依自身資料與管線產生畫面。</span></div></div>
 </header>
 <main>
@@ -81,6 +81,7 @@ const details={
  gpu:{tag:'GPU / VULKAN',title:'GPU 資源與管線',body:'各支援的路線建立和使用自己的 GPU 資源、shader 與同步；Minecraft 26.3 的 Vulkan 後端負責圖形裝置。Apple Silicon 經由 MoltenVK 將 Vulkan 轉譯為 Metal。',refs:[source('Vulkan 互通說明','technical/VULKAN_INTEROP.md'),source('GPU 場景 ABI','../src/main/java/dev/totem/lumen/gpu/GpuSceneAbi.java')]},
  present:{tag:'呈現 / 合成',title:'世界畫面與介面',body:'世界畫面依選定 profile 輸出；Totem 完整幀可接管世界呈現。Minecraft 的手部、HUD 與介面有自己的後續階段。',refs:[source('世界畫面接管','../src/client/java/dev/totem/lumen/mixin/LevelRendererTakeoverMixin.java'),source('渲染設定說明','technical/RENDERER_SETTINGS.md')]}
 };
+for(const key of ['pure','rgb','totem','raster','lumia'])details[key].refs.unshift(source('查看此 profile 的函式流程圖','profile-render-flows.html#'+key));
 const edges=[['rules','field'],['field','gameplay'],['field','network'],['rules','network'],['network','local'],['local','rgb'],['settings','pure'],['settings','rgb'],['settings','totem'],['settings','raster'],['settings','lumia'],['extract','scene'],['scene','totem'],['scene','raster'],['scene','lumia'],['pure','present'],['rgb','present'],['totem','gpu'],['raster','gpu'],['lumia','gpu'],['gpu','present']];
 const nodes=[...document.querySelectorAll('.node')],board=document.querySelector('#board'),wires=document.querySelector('#wires');
 function draw(){const rect=board.getBoundingClientRect();wires.querySelectorAll('path.edge').forEach(p=>p.remove());for(const [a,b] of edges){const from=board.querySelector(`[data-id="${a}"]`).getBoundingClientRect(),to=board.querySelector(`[data-id="${b}"]`).getBoundingClientRect();const sameColumn=Math.abs(from.left-to.left)<2;const x1=(sameColumn?from.left+from.width/2:from.right)-rect.left,y1=(sameColumn?from.bottom:from.top+from.height/2)-rect.top,x2=(sameColumn?to.left+to.width/2:to.left)-rect.left,y2=(sameColumn?to.top:to.top+to.height/2)-rect.top;const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('class','edge');p.setAttribute('data-from',a);p.setAttribute('data-to',b);p.setAttribute('d',sameColumn?`M ${x1} ${y1} L ${x2} ${y2}`:`M ${x1} ${y1} C ${x1+18} ${y1}, ${x2-18} ${y2}, ${x2} ${y2}`);p.setAttribute('marker-end','url(#arrow)');const selected=board.querySelector('.node[aria-pressed="true"]');if(selected&&(selected.dataset.id===a||selected.dataset.id===b))p.classList.add('selected');wires.append(p)}}

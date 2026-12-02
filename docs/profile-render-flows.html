@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Totem Lumen｜Profile 渲染函式流程圖</title>
+<style>
+:root{color-scheme:dark;font-family:ui-sans-serif,system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#0a101a;color:#e7eff5;line-height:1.55}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -15rem,#1a3644,transparent 44rem),#0a101a}a{color:#86d7dc;text-underline-offset:3px}a:hover{color:#d2ffff}button{font:inherit}a:focus-visible,button:focus-visible{outline:3px solid #ffd995;outline-offset:3px}.shell{max-width:1680px;margin:auto;padding:clamp(20px,3vw,44px)}.top{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.brand{font-size:.74rem;font-weight:750;letter-spacing:.16em;color:#91a9b9}.back{font-size:.85rem}.hero{margin:29px 0 24px}.hero h1{font-size:clamp(2rem,4vw,3.2rem);line-height:1.15;letter-spacing:-.04em;margin:0 0 10px}.hero p{margin:0;max-width:850px;color:#adc1cd}.notice{border-left:3px solid #e7b875;background:#172330;color:#c5d3dc;padding:12px 16px;font-size:.85rem;border-radius:5px 10px 10px 5px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 20px}.tab{color:#b6cbd6;background:#142432;border:1px solid #38505c;border-radius:9px;padding:10px 16px;cursor:pointer}.tab:hover{background:#1d3542}.tab[aria-pressed="true"]{background:#21534c;color:#eafff8;border-color:#6ed0b8}.heading{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:26px 0 6px}.heading h2{font-size:1.55rem;margin:0}.label{font-size:.72rem;letter-spacing:.14em;color:#80cdbc;font-weight:750}.intro{max-width:1000px;color:#a9bdc8;font-size:.9rem}.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;align-items:start;margin:22px 0}.lane{background:#101c29;border:1px solid #2b4050;border-radius:14px;padding:18px;min-width:0}.lane h3{margin:0;font-size:1rem}.lane>p{margin:3px 0 14px;color:#90a8b8;font-size:.8rem}.steps{list-style:none;padding:0;margin:0}.step{position:relative;background:#192c3a;border:1px solid #314b5a;border-left:3px solid #76cbb3;border-radius:9px;padding:12px 13px;overflow-wrap:anywhere}.step+.step{margin-top:22px}.step+.step:before{content:'↓';position:absolute;top:-23px;left:17px;color:#8dcdbd;font-size:16px;line-height:22px}.kind{font-size:.65rem;letter-spacing:.09em;font-weight:750;color:#93cfbd}.step h4{font-size:.88rem;margin:3px 0 4px;line-height:1.35}.step p{font-size:.78rem;color:#aec1cc;margin:0 0 8px}.fn{font: .75rem ui-monospace,SFMono-Regular,Consolas,monospace;color:#f2dfab;display:block;margin:6px 0}.refs{display:flex;flex-wrap:wrap;gap:5px 12px}.refs a{font-size:.73rem}.boundary{margin:12px 0 30px;background:#1b2c32;border:1px solid #335c59;border-radius:12px;padding:16px 18px;color:#c4ddd7;font-size:.84rem}.boundary strong{color:#a2e6d0}.guide{border-top:1px solid #293f4e;padding-top:20px;color:#93aab9;font-size:.8rem}.guide a{margin-right:18px}.empty{color:#adc1cd}code{color:#f1dcac}@media(max-width:600px){.shell{padding:20px 14px}.hero h1{font-size:2rem}.tab{flex:1 1 43%;padding:9px}.lanes{gap:12px}.lane{padding:14px}}
+</style>
+</head>
+<body><div class="shell">
+<header><div class="top"><span class="brand">TOTEM LUMEN / CODE FLOWS</span><a class="back" href="architecture-topology.html">← 回整體架構圖</a></div><div class="hero"><h1>每條 Profile<br>怎麼畫出畫面？</h1><p>從實際入口、函式到 shader 的閱讀路線。選一個 profile，沿箭頭閱讀；每個步驟可開啟對應原始碼。</p></div><div class="notice">每個框線是一個步驟；直線箭頭表示該欄內的主要順序。<strong>不同欄位是不同時機或分支，不代表同一條同步呼叫鏈。</strong>程式碼連結會在瀏覽器開啟原始檔，可在 VS Code 搜尋框內顯示的函式名稱。</div></header>
+<nav class="tabs" aria-label="選擇渲染 profile" id="tabs"></nav>
+<main><div class="heading"><div><span class="label" id="profile-label"></span><h2 id="profile-title"></h2></div><a id="guide-link" href="plans/in-progress/REWRITE_CLIENT.md">用戶端重寫清單 ↗</a></div><p class="intro" id="profile-intro"></p><div id="lanes" class="lanes"></div><div class="boundary" id="boundary"></div></main>
+<footer class="guide"><a href="architecture-topology.html">整體架構圖</a><a href="README.md">文件索引</a><span>以目前程式為準；Minecraft 原版函式由遊戲提供，並非本專案內的原始碼。</span></footer>
+</div>
+<script>
+'use strict';
+const C='../src/client/java/dev/totem/lumen/',M='../src/main/java/dev/totem/lumen/',S='../src/client/resources/assets/totem-lumen/shaders/';
+const ref=(label,path)=>({label,path});
+const step=(kind,title,fn,explain,refs)=>({kind,title,fn,explain,refs});
+const flows={
+ pure:{label:'MINECRAFT_PURE',title:'Minecraft 原版',intro:'Minecraft 負責原生世界繪製。Totem 的接管入口會檢查條件；非 Totem 完整幀時保留原版流程。',boundary:'伺服器遊戲光照與生怪規則仍獨立運作；原版畫面不會因此變成 RGB 客戶端地形照明。',lanes:[
+  {title:'模式與準備',time:'設定讀取／狀態判斷，不是每個繪圖指令',steps:[
+   step('設定','取得實際模式','RendererSettings.renderProfile()','決定目前有效 profile；準備中的測試模式可使用原版作為備援。',[ref('RendererSettings.java',C+'render/RendererSettings.java')]),
+   step('客戶端 tick','更新資源與模式生命週期','TotemLumenClient.onInitializeClient() → END_CLIENT_TICK','註冊 tick 回呼；依有效模式處理準備、切換與清理。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java')])]},
+  {title:'世界畫面',time:'Minecraft 呼叫世界繪製時',steps:[
+   step('原版入口','進入世界渲染','LevelRenderer.render()','Minecraft 執行世界 render；本專案在入口注入條件判斷。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java')]),
+   step('條件分支','判斷 Totem 是否接管','totemLumen$replaceVanillaWorldDrawing()','未符合完整 Totem 幀接管條件時直接返回，不取消原版繪製。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('P5StableLookupRenderer.java',C+'vulkan/P5StableLookupRenderer.java')]),
+   step('原版繪製','繼續世界與介面','Minecraft 原生 render','原版世界繪製繼續，手部、HUD 與介面有後續呈現階段。',[ref('架構說明','ARCHITECTURE.md')])]}]},
+ rgb:{label:'MINECRAFT_RGB',title:'Minecraft + RGB Lighting',intro:'方塊光場與手持光先在 CPU 更新；地形重建時取樣 RGBA，Minecraft 仍負責實際繪製。',boundary:'網路封包、每 tick 更新、區段網格建置及每幀繪製是不同事件。Indigo 和原版模型是替代分支，不是彼此依序呼叫。',lanes:[
+  {title:'伺服器同步',time:'封包抵達時；不是每幀都有封包',steps:[
+   step('網路事件','接收權威區段','ClientLightingNetworking.register() → 接收回呼 → ClientGameplayLightField.apply()','先註冊接收器；封包抵達後回呼才更新伺服器區段，這與 tick 是不同事件。',[ref('ClientLightingNetworking.java',C+'network/ClientLightingNetworking.java'),ref('ClientGameplayLightField.java',C+'integration/ClientGameplayLightField.java')])]},
+  {title:'本機光場更新',time:'每個客戶端 tick；不等於逐幀',steps:[
+   step('客戶端 tick','更新天空、手持光與預測','updateSkyPalette() · ClientHeldLightField.tick() · ClientGameplayLightPredictor.tick()','RGB 模式下更新天空調色與 CPU 光場預測。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java'),ref('ClientGameplayLightPredictor.java',C+'integration/ClientGameplayLightPredictor.java'),ref('ClientHeldLightField.java',C+'integration/ClientHeldLightField.java')]),
+   step('局部更新','安排受影響區段','drainDirtySectionsNear() → NetherRgbSectionRefresh.refresh()','以預算處理髒區段，安排後續地形更新。',[ref('ClientGameplayLightField.java',C+'integration/ClientGameplayLightField.java'),ref('NetherRgbSectionRefresh.java',C+'integration/NetherRgbSectionRefresh.java')])]},
+  {title:'地形建置與畫面',time:'區段需要重建時取樣；之後由 Minecraft 繪製',steps:[
+   step('Indigo 分支','攔截已準備的地形 quad','VanillaRgbIndigoLightingMixin.totemLumen$applyRgb()','Indigo 使用 MutableQuadView；其他原版模型走另一個 mixin 分支。',[ref('VanillaRgbIndigoLightingMixin.java',C+'mixin/VanillaRgbIndigoLightingMixin.java'),ref('VanillaRgbLightingMixin.java',C+'mixin/VanillaRgbLightingMixin.java')]),
+   step('CPU 光照','取樣光場並寫入頂點色','VanillaRgbLighting.applySurfaceTint() → sampleRgbAt()','計算頂點光照與顏色，交給原生地形繪製。',[ref('VanillaRgbLighting.java',C+'integration/VanillaRgbLighting.java'),ref('PackedRgbLight.java',M+'gameplay/light/PackedRgbLight.java')]),
+   step('繪圖','繼續 Minecraft 世界渲染','LevelRenderer.render()','使用產生的地形幾何與顏色輸出畫面。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java')])]},
+  {title:'實體的另一條路',time:'符合條件的實體；不是所有物件',steps:[
+   step('狀態擷取','實體渲染狀態接點','EntityRendererStateMixin','對符合條件的實體擷取 RGB 光照資料。',[ref('EntityRendererStateMixin.java',C+'mixin/EntityRendererStateMixin.java')]),
+   step('CPU 取樣','取得實體光照','EntityRgbLighting.sample()','依 profile、實體與發光條件決定是否取樣。',[ref('EntityRgbLighting.java',C+'integration/EntityRgbLighting.java')])]}]},
+ totem:{label:'TOTEM_LUMEN',title:'Totem Lumen',intro:'在 extraction 後準備不可變場景，Vulkan compute 產生畫面；完成的幀就緒後才接管原版世界。',boundary:'圖為一般 Totem 路線；資源未就緒、運算尚在執行或條件不符時，原版世界仍會顯示。Hybrid terrain 是另行啟用的實驗分支。',lanes:[
+  {title:'場景資料',time:'區塊事件與每 tick，並非逐幀完整重建',steps:[
+   step('客戶端入口','註冊擷取與生命週期','TotemLumenClient.onInitializeClient()','先註冊環境擷取，再初始化場景橋接；tick 中處理更新。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java')]),
+   step('tick 事件','消化已排程場景更新','SceneExtractionBridge.tick()','區段事件進入更新佇列，CPU 場景消化已排程資料。',[ref('SceneExtractionBridge.java',C+'integration/SceneExtractionBridge.java'),ref('RayScene.java',M+'scene/RayScene.java')])]},
+  {title:'擷取與 GPU 運算',time:'END_EXTRACTION；是否提交取決於狀態',steps:[
+   step('擷取','準備快照與區段','SceneExtractionBridge.endExtraction()','符合 Totem 啟用條件時擷取相機、不可變幀資料，並按額度處理區段。',[ref('SceneExtractionBridge.java',C+'integration/SceneExtractionBridge.java')]),
+   step('提交條件','檢查可用性並進入渲染執行緒','P5StableLookupRenderer.runOnRenderThread()','未準備好或有執行中的幀時可跳過；不保證每幀 dispatch。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java'),ref('P5StableLookupRenderer.java',C+'vulkan/P5StableLookupRenderer.java')]),
+   step('場景與命令','選取區段、打包並錄製 compute','selectResidentSections() → recordCommands()','準備 GPU 資料、複製及同步，並提交主要 compute 工作。',[ref('P5StableLookupRenderer.java',C+'vulkan/P5StableLookupRenderer.java'),ref('VoxelRayTracingShader.java',C+'vulkan/VoxelRayTracingShader.java')]),
+   step('選用反射','主光照後接續反射 pass','totemLumen$dispatchBaseThenReflection() → recordAfterBaseDispatch()','反射僅在相應管線與條件就緒時執行。',[ref('P5StableLookupRendererMixin.java',C+'mixin/P5StableLookupRendererMixin.java'),ref('P16MultipassReflection.java',C+'vulkan/P16MultipassReflection.java')])]},
+  {title:'完成後呈現',time:'跨幀非同步完成；世界 render 入口判斷',steps:[
+   step('完成回呼','更新完成幀狀態','P5StableLookupRenderer.onFrameComplete()','GPU 工作完成後發布可用狀態，不假設提交當下就完成。',[ref('P5StableLookupRenderer.java',C+'vulkan/P5StableLookupRenderer.java')]),
+   step('條件接管','完整幀就緒才取代原版','readyForWorldTakeover() → presentToWorldTarget()','在世界 render 入口檢查，成功呈現後取消原版世界繪製；HUD 仍由後續階段處理。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('P5StableLookupRenderer.java',C+'vulkan/P5StableLookupRenderer.java')])]}]},
+ raster:{label:'RASTER_RAY',title:'Raster Ray',intro:'保留 Minecraft 原生世界幾何，再使用光照體積與後續合成處理支援的近景畫面。',boundary:'場景快照由 tick 更新，並非每幀都重新完整建立；資源或上傳尚未就緒時保留原版畫面。材質擷取是有條件的路徑。',lanes:[
+  {title:'準備光照資料',time:'客戶端 tick／區塊變動',steps:[
+   step('tick','準備管線','RasterLightingRenderer.tickPreparation()','檢查可用性，準備 Raster Ray 需要的管線。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java'),ref('RasterLightingRenderer.java',C+'integration/RasterLightingRenderer.java')]),
+   step('tick','更新光照體積快照','RasterLightingScene.tick()','依世界與區段更新場景資料，提供後續渲染。',[ref('RasterLightingScene.java',C+'integration/RasterLightingScene.java')])]},
+  {title:'世界繪製與合成',time:'Minecraft LevelRenderer.render()',steps:[
+   step('世界入口','開始材質擷取幀','RasterMaterialCapture.beginFrame()','在世界 render 入口重設本幀狀態；Minecraft 繼續原生繪製。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('RasterMaterialCapture.java',C+'integration/RasterMaterialCapture.java')]),
+   step('可選擷取','記錄原生不透明材質','RasterMaterialCaptureMixin.totemLumen$rememberOpaque()','只有符合材質擷取條件時記錄。',[ref('RasterMaterialCaptureMixin.java',C+'mixin/RasterMaterialCaptureMixin.java')]),
+   step('世界 render 結尾','處理材質並呼叫光照渲染','RasterMaterialCapture.render() → RasterLightingRenderer.render()','檢查 profile、管線與資料；必要時按預算上傳光場。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('RasterLightingRenderer.java',C+'integration/RasterLightingRenderer.java')]),
+   step('GPU pass','先光照，再與原畫面合成','raster_ray.fsh → raster_ray_composite.fsh','依就緒狀態執行光照與合成；失敗時回到原版畫面。',[ref('raster_ray.fsh',S+'core/raster_ray.fsh'),ref('raster_ray_composite.fsh',S+'core/raster_ray_composite.fsh')])]}]},
+ lumia:{label:'LUMIA',title:'Lumia',intro:'保留 Minecraft 原生世界繪製，在支援的 draw pass 綁定 Lumia 場景並選用 shader variant。',boundary:'地形、實體、雲、粒子與天氣有不同繪製接點；下方地形路線不能代表所有物件。資源或管線未就緒時使用對應的原生備援。',lanes:[
+  {title:'資料與管線準備',time:'客戶端 tick／區塊更新',steps:[
+   step('tick','背景準備 Lumia 管線','LumiaPreparation.tick()','依模式與準備狀態編譯、安裝需要的變體。',[ref('LumiaPreparation.java',C+'integration/LumiaPreparation.java'),ref('TotemLumenClient.java',C+'TotemLumenClient.java')]),
+   step('tick','更新共用光照場景','RasterLightingScene.tick()','擷取並發布 Lumia／Raster 使用的場景資料。',[ref('RasterLightingScene.java',C+'integration/RasterLightingScene.java')])]},
+  {title:'地形 draw',time:'每幀原生世界繪製期間',steps:[
+   step('幀準備','建立本幀 Lumia 場景','totemLumen$prepareLumiaScene() → LumiaScene.beginFrame()','Minecraft feature 準備後，處理場景紋理、實體、光源與探針資料。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('LumiaScene.java',C+'integration/LumiaScene.java')]),
+   step('地形接點','檢查並替換地形管線','LumiaTerrainMixin.totemLumen$shadeTerrain()','檢查 Lumia、場景與透明背景等條件；就緒才選用對應 variant。',[ref('LumiaTerrainMixin.java',C+'mixin/LumiaTerrainMixin.java'),ref('LumiaPipelines.java',C+'integration/LumiaPipelines.java')]),
+   step('GPU draw','綁定場景與地形 shader','LumiaScene.bind() → 原生 render()','使用原生地形幾何與 Lumia 地形著色器；透明或特殊情況有自己的準備條件。',[ref('LumiaScene.java',C+'integration/LumiaScene.java'),ref('lumia_terrain.vsh',S+'core/lumia_terrain.vsh'),ref('lumia_terrain.fsh',S+'core/lumia_terrain.fsh')])]},
+  {title:'其他繪製類型',time:'各自的原生 draw 接點',steps:[
+   step('實體／雲','分開選擇與綁定','LumiaActorDrawMixin · LumiaCloudDrawMixin','依各自的 draw 類型替換或綁定，不由地形 mixin 一次處理。',[ref('LumiaActorDrawMixin.java',C+'mixin/LumiaActorDrawMixin.java'),ref('LumiaCloudDrawMixin.java',C+'mixin/LumiaCloudDrawMixin.java')]),
+   step('粒子／天氣','分開繪製','LumiaParticleDrawMixin · LumiaWeatherDrawMixin','各自檢查支援及管線狀態。',[ref('LumiaParticleDrawMixin.java',C+'mixin/LumiaParticleDrawMixin.java'),ref('LumiaWeatherDrawMixin.java',C+'mixin/LumiaWeatherDrawMixin.java')])]}]}
+};
+const tabs=document.querySelector('#tabs'),lanes=document.querySelector('#lanes');
+function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function show(key){if(!flows[key])key='pure';const f=flows[key];document.querySelector('#profile-label').textContent=f.label;document.querySelector('#profile-title').textContent=f.title;document.querySelector('#profile-intro').textContent=f.intro;document.querySelector('#boundary').replaceChildren(element('strong','','流程界線：'),document.createTextNode(f.boundary));
+ for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.key===key));lanes.replaceChildren();
+ for(const lane of f.lanes){const section=element('section','lane');section.append(element('h3','',lane.title),element('p','',lane.time));const list=element('ol','steps');for(const item of lane.steps){const li=element('li','step');li.append(element('span','kind',item.kind),element('h4','',item.title),element('code','fn',item.fn),element('p','',item.explain));const refs=element('div','refs');for(const r of item.refs){const a=element('a','',r.label+' ↗');a.href=r.path;refs.append(a)}li.append(refs);list.append(li)}section.append(list);lanes.append(section)}
+}
+for(const [key,f] of Object.entries(flows)){const b=element('button','tab',f.title);b.type='button';b.dataset.key=key;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{location.hash=key;show(key)});tabs.append(b)}
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1));
+</script></body></html>
