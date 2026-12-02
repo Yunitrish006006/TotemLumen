@@ -2,7 +2,6 @@ package dev.totem.lumen.render;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.profile.lumia.LumiaPreparation;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.integration.RasterLightingScene;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -21,8 +20,23 @@ public final class RendererSettings {
         MINECRAFT_PURE,
         MINECRAFT_RGB,
         TOTEM_LUMEN,
-        RASTER_RAY,
         LUMIA;
+
+        static RenderProfile parse(String value, RenderProfile fallback) {
+            if ("RASTER_RAY".equals(value)) {
+                // Removed profile: keep the world accessible with RGB lighting.
+                return RenderProfile.MINECRAFT_RGB;
+            }
+            if ("MINECRAFT".equals(value)) {
+                // Alpha 59's Minecraft profile already meant vanilla plus RGB lighting.
+                return RenderProfile.MINECRAFT_RGB;
+            }
+            try {
+                return RenderProfile.valueOf(value);
+            } catch (IllegalArgumentException ignored) {
+                return fallback;
+            }
+        }
 
         public RenderProfile next() {
             var profiles = selectableProfiles();
@@ -217,7 +231,7 @@ public final class RendererSettings {
             betaRendering = parseBoolean(properties, "betaRendering", false);
             String savedProfile = properties.getProperty("renderProfile");
             if (savedProfile != null) {
-                renderProfile = parseRenderProfile(savedProfile, renderProfile);
+                renderProfile = RenderProfile.parse(savedProfile, renderProfile);
             } else {
                 // Alpha 57 and earlier stored only rendererEnabled. Preserve the user's choice.
                 renderProfile = parseBoolean(properties, "rendererEnabled", true)
@@ -318,10 +332,6 @@ public final class RendererSettings {
         return renderProfile() == RenderProfile.TOTEM_LUMEN;
     }
 
-    public static synchronized boolean rasterLightingEnabled() {
-        return renderProfile() == RenderProfile.RASTER_RAY;
-    }
-
     public static boolean lumiaEnabled() {
         return renderProfile() == RenderProfile.LUMIA;
     }
@@ -341,7 +351,6 @@ public final class RendererSettings {
     public static synchronized void toggleBetaRendering() {
         betaRendering = !betaRendering;
         LumiaPreparation.invalidate();
-        RasterLightingRenderer.invalidatePreparation();
         ensureAvailableProfile();
         changed();
     }
@@ -672,18 +681,6 @@ public final class RendererSettings {
         if (value == null) return fallback;
         try {
             return Enum.valueOf(type, value);
-        } catch (IllegalArgumentException ignored) {
-            return fallback;
-        }
-    }
-
-    private static RenderProfile parseRenderProfile(String value, RenderProfile fallback) {
-        if ("MINECRAFT".equals(value)) {
-            // Alpha 59's Minecraft profile already meant vanilla plus RGB lighting.
-            return RenderProfile.MINECRAFT_RGB;
-        }
-        try {
-            return RenderProfile.valueOf(value);
         } catch (IllegalArgumentException ignored) {
             return fallback;
         }

@@ -81,7 +81,7 @@ public abstract class VideoSettingsRenderProfileMixin {
             OptionInstance<?>[] original
     ) {
         Set<OptionInstance<?>> hidden = switch (RendererSettings.preferredRenderProfile()) {
-            case MINECRAFT_PURE, MINECRAFT_RGB, RASTER_RAY -> Set.of();
+            case MINECRAFT_PURE, MINECRAFT_RGB -> Set.of();
             // Lumia replaces vanilla entity shadow draws while keeping the vanilla world geometry.
             case LUMIA -> Set.of(options.entityShadows());
             // The hybrid compositor still draws the native world underneath its near terrain.

@@ -67,8 +67,8 @@ public final class TotemLumenVideoSettingsIntegration {
         if (showPreparation) {
             list.addBig(profileSlider);
             list.addSmall(profileStatusWidget(client, RendererSettings.RenderProfile.TOTEM_LUMEN),
-                    profileStatusWidget(client, RendererSettings.RenderProfile.RASTER_RAY));
-            list.addSmall(profileStatusWidget(client, RendererSettings.RenderProfile.LUMIA), diagnosticsButton);
+                    profileStatusWidget(client, RendererSettings.RenderProfile.LUMIA));
+            list.addBig(diagnosticsButton);
         } else {
             list.addSmall(profileSlider, diagnosticsButton);
         }
@@ -114,16 +114,6 @@ public final class TotemLumenVideoSettingsIntegration {
                 return Component.translatable("screen.totem-lumen.lumia.sun_update_rate", rate);
             }, RendererSettings::cycleLumiaSunUpdateHz));
             return;
-        }
-
-        if (RendererSettings.preferredRenderProfile() == RendererSettings.RenderProfile.RASTER_RAY) {
-            list.addSmall(settingSlider(RendererSettings.GiQuality.values().length - 1,
-                    () -> RendererSettings.giQuality().ordinal(), RendererSettings::setGiQuality,
-                    index -> TotemLumenVideoSettingsScreen.giQualityLabel(RendererSettings.GiQuality.values()[index])),
-                    settingSlider(RendererSettings.InternalResolution.values().length - 1,
-                    () -> RendererSettings.internalResolution().ordinal(), RendererSettings::setInternalResolution,
-                    index -> TotemLumenVideoSettingsScreen.internalResolutionLabel(RendererSettings.InternalResolution.values()[index])));
-            return; // Keep vanilla quality controls; do not expose unsupported RT features.
         }
 
         if (RendererSettings.preferredRenderProfile() != RendererSettings.RenderProfile.TOTEM_LUMEN) {

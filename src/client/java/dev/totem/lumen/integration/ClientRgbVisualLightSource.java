@@ -8,7 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Stateless source rules shared by Minecraft RGB and Raster Ray; server gameplay light is unchanged. */
+/** Stateless source rules shared by Minecraft RGB and Lumia; server gameplay light is unchanged. */
 public final class ClientRgbVisualLightSource {
     private ClientRgbVisualLightSource() {
     }

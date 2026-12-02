@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 
 /** The thumb identifies the profile whose settings are shown, including during preparation. */
 final class RenderProfileSlider extends RendererSettingSlider {
-    static final List<RenderProfile> BETA_PROFILES = List.of(RenderProfile.TOTEM_LUMEN, RenderProfile.RASTER_RAY, RenderProfile.LUMIA);
+    static final List<RenderProfile> BETA_PROFILES = List.of(RenderProfile.TOTEM_LUMEN, RenderProfile.LUMIA);
 
     private final RenderProfile initialProfile;
     private final Runnable profileChanged;
@@ -33,7 +33,6 @@ final class RenderProfileSlider extends RendererSettingSlider {
     static Component preparationMessage(RenderProfile profile) {
         String name = switch (profile) {
             case TOTEM_LUMEN -> "Totem Lumen";
-            case RASTER_RAY -> "Raster Ray";
             case LUMIA -> "Lumia";
             default -> throw new IllegalArgumentException("No compilation status for " + profile);
         };

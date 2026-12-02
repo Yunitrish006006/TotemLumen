@@ -9,8 +9,6 @@ import dev.totem.lumen.profile.lumia.LumiaEntityGeometry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
-import dev.totem.lumen.profile.raster.RasterMaterialCapture;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Vector4f;
@@ -39,7 +37,6 @@ public abstract class LevelRendererTakeoverMixin {
             boolean shouldRenderWeather,
             CallbackInfo ci
     ) {
-        RasterMaterialCapture.beginFrame();
         if (HybridTerrainPolicy.ENABLED || !P5StableLookupRenderer.readyForWorldTakeover()) {
             return;
         }
@@ -73,7 +70,5 @@ public abstract class LevelRendererTakeoverMixin {
             boolean shouldRenderSky, boolean shouldRenderWeather, CallbackInfo ci
     ) {
         if (HybridTerrainPolicy.ENABLED) P5StableLookupRenderer.presentHybridTerrain(cameraState);
-        RasterMaterialCapture.render();
-        RasterLightingRenderer.render(cameraState);
     }
 }

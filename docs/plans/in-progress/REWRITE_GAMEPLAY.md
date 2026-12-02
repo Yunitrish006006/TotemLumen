@@ -9,7 +9,6 @@
 | Minecraft Vanilla | Minecraft 的原生世界繪製 | [原版路線](#minecraft-vanilla) |
 | Minecraft + RGB Lighting | 伺服器區段光場、本機預測、手持光與原生地形取樣 | [RGB 路線](#minecraft--rgb-lighting) |
 | Totem Lumen | 擷取後的 CPU 場景、材質與 Vulkan compute | [Totem 路線](#totem-lumen) |
-| Raster Ray | 原生世界畫面、近景光照體積與合成 | [Raster Ray 路線](#raster-ray) |
 | Lumia | 原生繪製、近景場景與 Lumia shader | [Lumia 路線](#lumia) |
 | 所有路線共用 | RGBA 規則、伺服器遊戲光照、封包與設定 | [共用基礎](#共用基礎) |
 
@@ -59,19 +58,12 @@
 - [ ] **光照到畫面。** 從 [P5StableLookupRenderer](../../../src/client/java/dev/totem/lumen/vulkan/P5StableLookupRenderer.java) 追 GPU 場景、光線、光照及最後合成。依[用戶端繪圖清單的 Totem compute 路徑](REWRITE_CLIENT.md#totem-compute-路徑)逐項處理，跑 `gradle verifyRuntimeShader verifyCandidateRuntimeShader`。
 - [ ] **資源包與模式切換。** 核對材質與手持光資料在重載、退出世界及切換模式後更新；依[用戶端繪圖清單](REWRITE_CLIENT.md)執行畫面與資源生命週期驗收。
 
-## Raster Ray
-
-`RASTER_RAY` 使用原生繪製的畫面和近景光照體積。其場景光源從方塊狀態和同步規則建立，相關規則先看[共用基礎](#共用基礎)。
-
-- [ ] **光源與體積。** 從 [RasterLightingScene](../../../src/client/java/dev/totem/lumen/integration/RasterLightingScene.java) 追方塊狀態到光照體積與區塊更新。跑 `gradle test --tests '*Raster*'`，確認光源、遮擋及視窗移動後的內容。
-- [ ] **材質與合成。** 從 [RasterMaterialCapture](../../../src/client/java/dev/totem/lumen/profile/raster/RasterMaterialCapture.java) 到 [RasterLightingRenderer](../../../src/client/java/dev/totem/lumen/profile/raster/RasterLightingRenderer.java) 追材質和畫面輸入。依[Raster Ray 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)測光照體積邊緣、解析度切換與資源重載。
-
 ## Lumia
 
 `LUMIA` 使用原生繪製流程，讓 Lumia 場景與 shader 對支援的表面計算光照。
 
 - [ ] **場景資料。** 從 [LumiaScene](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaScene.java) 追近景體素、實體、探針和手持光。以固定時間跨區塊移動、編輯遮光方塊，核對場景與陰影更新；跑 `gradle test --tests '*Lumia*'`。
-- [ ] **管線與表面。** 從 [LumiaPreparation](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPreparation.java) 到 [LumiaPipelines](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPipelines.java) 追地形、玻璃、水和實體的繪製。跑 `gradle verifyLumiaPipelines`，並依[Lumia 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)檢查遮擋、設定與資源重載。
+- [ ] **管線與表面。** 從 [LumiaPreparation](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPreparation.java) 到 [LumiaPipelines](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPipelines.java) 追地形、玻璃、水和實體的繪製。跑 `gradle verifyLumiaPipelines`，並依[Lumia 繪圖項目](REWRITE_CLIENT.md#其餘兩條光照路徑)檢查遮擋、設定與資源重載。
 
 ## 所有 Profile 的設定與管理
 

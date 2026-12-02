@@ -60,7 +60,7 @@ Profile 滑桿有三個值：純 Minecraft 渲染、具有客戶端計算 RGB �
 
 在每個著色位置，先計算各光源的距離衰減與適用的可見性或遮擋。對所有光源分別取紅、綠、藍貢獻最大值，三個最大值可以來自不同光源。兩盞相同且重疊的光應產生與一盞相同的直接照明。例如 `(0.8, 0.2, 0.0)` 和 `(0.3, 0.1, 0.7)` 的貢獻無論順序都應得到 `(0.8, 0.2, 0.7)`。
 
-伺服器遊戲光場已逐色頻合併傳播候選。Minecraft RGB 在每個地形樣本處逐色頻合併手持與放置光源。隨附預設照明資料包使用 1.0 亮度倍率。Totem Lumen 局部光源與 Raster Ray 直接光預覽仍使用各自既有的渲染器合成方式。Minecraft Pure 使用原版世界照明。
+伺服器遊戲光場已逐色頻合併傳播候選。Minecraft RGB 在每個地形樣本處逐色頻合併手持與放置光源。隨附預設照明資料包使用 1.0 亮度倍率。Totem Lumen 局部光源使用其渲染器的合成方式。Minecraft Pure 使用原版世界照明。
 
 <a id="held-lighting"></a>
 ## 手持照明
@@ -175,7 +175,7 @@ Apple M4 冷啟動測量顯示統一 base 的必要性：舊完整光照 pipelin
 <a id="compile-progress-hud"></a>
 ### 編譯進度 HUD
 
-啟用 beta 渲染後，標題畫面與可見的遊戲內 HUD 會顯示各編譯中 profile 的背景 shader 準備進度，包括 Minecraft Vanilla 正在呈現世界時。每個 Lumia 和 Raster Ray 進度條計算已安裝或已快取的 pipeline 占批次總數的比例。可選 Lumia actor 變體有自己的進度條，可在主要 profile 可用後繼續準備。
+啟用 beta 渲染後，標題畫面與可見的遊戲內 HUD 會顯示各編譯中 profile 的背景 shader 準備進度，包括 Minecraft Vanilla 正在呈現世界時。Lumia 進度條計算已安裝或已快取的 pipeline 占批次總數的比例。可選 Lumia actor 變體有自己的進度條，可在主要 profile 可用後繼續準備。
 
 Totem Lumen 顯示 Vulkan backend 偵測、bootstrap、完整光照、反射與呈現的階段式進度。驅動程式不提供單一 pipeline 編譯內部百分比。每個批次完成或失敗後進度條消失；影片設定顯示各 profile 的就緒或失敗狀態。
 

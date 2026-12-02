@@ -154,7 +154,6 @@ dev.totem.lumen
 └── [客戶端 source set]
     ├── profile
     │   ├── rgb          # RGB 地形與天空光照
-    │   ├── raster       # Raster Ray 渲染與材質擷取
     │   ├── lumia        # Lumia 畫面管線與場景
     │   └── totem        # Totem 專屬整合入口
     ├── integration      # 共用光場與 Minecraft 客戶端擷取

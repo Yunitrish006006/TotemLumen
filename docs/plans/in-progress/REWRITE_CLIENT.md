@@ -2,7 +2,7 @@
 
 從「哪一種模式畫這一幀」開始追程式。先在同一個世界固定位置、視角和畫質，保存改動前的畫面與診斷數值。每格處理一個責任，跑完該格的驗證、記下差異後再勾。以下「拆出」描述的是重寫目標，類別名稱與連結則指向目前的入口。
 
-目前可先從客戶端 `profile/rgb`、`profile/raster`、`profile/lumia` 和 `profile/totem` 找各模式已拆出的實作。整理仍在進行：共用光場、共用場景、Mixin 及部分尚未拆分的類別仍在 `integration`、`vulkan` 等套件。
+目前可先從客戶端 `profile/rgb`、`profile/lumia` 和 `profile/totem` 找各模式已拆出的實作。整理仍在進行：共用光場、共用場景、Mixin 及部分尚未拆分的類別仍在 `integration`、`vulkan` 等套件。
 
 ## 一幀從哪裡來
 
@@ -13,10 +13,9 @@
 | `MINECRAFT_PURE` | Minecraft 原生繪圖，也是偏好模式尚未準備好時的有效模式 | `RendererSettings.renderProfile()`、`ProfilePreparation.status()` |
 | `MINECRAFT_RGB` | Minecraft 畫地形與實體，加入 RGB 光照與手持光 | `ClientGameplayLightPredictor`、`VanillaRgbLighting`、`VanillaRgbOverlayRenderer` |
 | `TOTEM_LUMEN` | Vulkan compute 產生完整幀，完成後接管世界畫面 | `SceneExtractionBridge`、`P5StableLookupRenderer`、`LevelRendererTakeoverMixin` |
-| `RASTER_RAY` | 保留原生繪圖，在 world draw 結尾擷取材質並合成近景光照 | `RasterMaterialCapture`、`RasterLightingRenderer` |
 | `LUMIA` | 在原生 draw pass 綁定 Lumia 的場景資料與 shader variant | `LumiaScene.beginFrame()`、`LumiaTerrainMixin`、`LumiaPipelines` |
 
-後三種列在 Beta 選項中。`HybridTerrainPolicy` 另控制 Totem 的實驗性 terrain 合成路徑。它和 `RASTER_RAY` 有不同入口與驗證。
+Totem 與 Lumia 列在 Beta 選項中。`HybridTerrainPolicy` 另控制 Totem 的實驗性 terrain 合成路徑。
 
 ## 共用入口與資料邊界
 
@@ -36,10 +35,9 @@
 - [ ] **歷史與降噪。** 從 `historyCompatible()` 與 `onFrameComplete()` 追前後幀 history buffer 的交替、有效旗標與成功提交的時點。依序測固定相機、移動、切換模式、改解析度和重進世界，記錄收斂幀數及是否殘留前一場景。
 - [ ] **最後合成。** 從 `readyForWorldTakeover()` 到 `presentToWorldTarget()` 核對完整幀才接管、影像方向和 HUD 順序。冷啟動進世界、按 F1，再切回 Pure；視角上下和世界可見性應與基準一致。若動到 hybrid 路徑，另跑 `gradle verifyHybridTerrainShader verifyHybridCandidateTerrainShader`。
 
-## 其餘三條光照路徑
+## 其餘兩條光照路徑
 
 - [ ] **Minecraft RGB。** 沿 `ClientGameplayLightField`、`ClientGameplayLightPredictor` 到地形頂點取樣，把伺服器區段資料、本地預測、地形重建分開。跑 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance verifyHeldLightShader`。用同一光源依序測手持、放下、移除和越過區塊邊界，確認周圍地形正確變色並復原。
-- [ ] **Raster Ray。** 從 `RasterLightingScene` 的區域光照體積，到 `RasterMaterialCapture` 的材質，再到 `RasterLightingRenderer.render()`。保留各 pass 的尺寸與有效範圍，跑 `gradle test --tests '*Raster*'`。移動至光照體積邊緣、切換解析度，核對 `raster_ray_composite.fsh` 的合成邊界。
 - [ ] **Lumia 場景。** 從 `LumiaScene` 分別追 voxel atlas、actor atlas、探針更新與綁定；每次搬一種資源。跑 `gradle test --tests '*Lumia*'`。以固定時間移動跨區塊，再編輯遮光方塊，確認探針更新範圍、陰影與照明都同步。
 - [ ] **Lumia 繪製。** 從 `LumiaPreparation` 追預備的 variant 到 `LumiaPipelines`、各 draw mixin，再到 [shader 資產](../../../src/client/resources/assets/totem-lumen/shaders)。依地形、透明玻璃、水、實體、天氣分次處理。每次跑 `gradle verifyLumiaPipelines`；在有透明玻璃與水面的場景檢查背景取樣、遮擋和深度，並切換設定、重載資源包再比一次。
 
