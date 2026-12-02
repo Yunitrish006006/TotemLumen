@@ -2,7 +2,7 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- With beta rendering enabled, Totem Lumen, Raster Ray and Lumia each prepare in the background. Video Settings shows when each profile is ready, and the profile shortcut skips those still compiling. Minecraft Vanilla and RGB remain available.
-- If a saved profile is still preparing when you enter a world, Minecraft Vanilla displays the world until that profile is ready. Switching into Totem Lumen now loads nearby chunks first so the terrain in front of you appears sooner.
-- Lumia now exposes **World reflections** in Video Settings and preserves your previous setting. Turn it on to see nearby colours reflected in iron, gold and copper while keeping the original texture visible.
-- All five profiles were exercised in-game on Linux with an RTX 5060 Ti. Windows and macOS passed shader pipeline checks.
+- 啟用 Beta 繪圖後，Totem Lumen、Raster Ray 和 Lumia 各自於背景準備。影像設定會顯示各配置的就緒狀態，配置快捷鍵會略過仍在編譯的配置；Minecraft Vanilla 和 RGB 仍可使用。
+- 進入世界時，若保存的配置仍在準備，會先用 Minecraft Vanilla 繪製，直到該配置就緒。切換到 Totem Lumen 時會優先載入附近區塊，讓眼前地形較早出現。
+- Lumia 的影像設定新增 **World reflections**，並保留原有設定。啟用後可在鐵、金和銅上看到附近顏色的反射，同時保留原始紋理。
+- 五種配置都已在 Linux、RTX 5060 Ti 的遊戲內操作測試；Windows 和 macOS 已通過著色器管線檢查。

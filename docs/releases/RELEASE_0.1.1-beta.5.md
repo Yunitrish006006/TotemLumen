@@ -2,7 +2,7 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- With beta rendering enabled, Lumia prepares its graphics pipelines in the background. You can enter a world and keep playing on your current render profile. Video Settings shows when Lumia is ready to select, and the profile shortcut skips it while preparation is in progress.
-- If Lumia is your saved profile, the world initially renders with Minecraft Pure and automatically returns to Lumia once preparation finishes.
-- Low shadow quality now uses fewer daylight samples. Turning off reflections or local lights also removes that work from the Lumia shader.
-- Tested both manual selection and automatic restoration on Linux with an NVIDIA RTX 5060 Ti. Windows and macOS passed shader pipeline checks.
+- 啟用 Beta 繪圖後，Lumia 會在背景準備圖形管線。玩家可用目前的繪圖配置進入世界並繼續遊玩；影像設定會顯示 Lumia 何時可選，配置快捷鍵也會略過準備中的 Lumia。
+- 如果保存的配置是 Lumia，世界會先以 Minecraft Pure 繪製，準備完成後自動切回 Lumia。
+- 低陰影品質現在使用較少日光取樣；關閉反射或局部光源也會從 Lumia 著色器省去相應工作。
+- 已在 Linux、NVIDIA RTX 5060 Ti 測試手動選擇與自動恢復；Windows 與 macOS 已通過著色器管線檢查。

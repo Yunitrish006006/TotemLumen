@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- In the Minecraft RGB profile, Nether light scans now start near the player's height and give nearby fire, soul fire, and magma blocks an early pass. This helps their light reach nearby surfaces sooner when entering an area.
-- Newly loaded terrain can still take additional time to appear after its light has been calculated.
+- Minecraft RGB 配置的地獄光源掃描現在從接近玩家高度處開始，並優先處理附近火、靈魂火與岩漿方塊，讓進入區域時它們的光能較早抵達附近表面。
+- 新載入地形即使光照已算完，仍可能需要額外時間才會出現。

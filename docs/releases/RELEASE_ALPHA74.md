@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Fixed ground fire sometimes leaving nearby surfaces dark when entering newly loaded Nether terrain in the Minecraft RGB profile. Fire age updates could cause the client to skip spreading light from the flame.
-- Nearby light scans follow the player while exploring. Changing a nearby flame to soul fire or extinguishing it now takes priority over background light corrections.
-- Grouped Nether RGB terrain refreshes so light updates can finish on newly visible terrain.
+- 修正在 Minecraft RGB 配置進入新載入的地獄地形時，地面火焰有時讓附近表面維持黑暗的問題。火焰年齡更新可能導致客戶端略過火光傳播。
+- 探索時附近光源掃描會跟隨玩家。將附近火焰改成靈魂火或將其熄滅，現在優先於背景光照修正。
+- 地獄 RGB 地形刷新改為分組處理，讓光照更新能在新進入視野的地形上完成。

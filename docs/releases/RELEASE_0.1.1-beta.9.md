@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lumia now lights farmland and dirt paths at their actual height, one sixteenth of a block below a full block. Their top surfaces receive direct sunlight in both Model and Full cell shadow modes.
-- Nearby sunlit surfaces now reflect diffuse daylight onto shaded walls and floors beneath overhangs. Pale surfaces return more light than dark ones. This works with World reflections turned off.
-- Initial Lumia pipeline preparation took about 4 minutes 17 seconds on the tested RTX 5060 Ti, compared with 2 minutes 5 seconds for beta.8. You can keep playing with a ready profile during preparation.
+- Lumia 現在依農田與土徑的實際高度計算光照：其高度比完整方塊低十六分之一格。Model 與 Full cell 陰影模式下，頂面皆可接收直射陽光。
+- 附近受陽光照射的表面現在會將漫射日光反射到遮簷下的陰影牆面與地板。淺色表面反射的光比深色表面多，即使關閉 World reflections 也會生效。
+- 測試用 RTX 5060 Ti 首次準備 Lumia 管線約需 4 分 17 秒，beta.8 約需 2 分 5 秒。準備期間仍可使用已就緒的配置遊玩。

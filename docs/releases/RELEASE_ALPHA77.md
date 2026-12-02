@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Blocks without a configured light color now cast a color sampled from their original textures. Crying obsidian, for example, casts purple light on nearby surfaces.
-- The average accounts for visible model face area, pixel opacity and animation frame duration. Existing color overrides and block light levels keep their priority.
-- The mod includes precomputed colors for 109 vanilla emitters, so clients and dedicated servers can use the same palette while exploring.
+- 未設定光色的方塊現在會投射從其原始紋理取樣得到的顏色。例如哭泣黑曜石會在附近表面投射紫光。
+- 平均值會考量模型可見面的面積、像素不透明度與動畫影格時長；既有顏色覆寫和方塊光照等級仍有優先權。
+- 模組包含 109 個原版光源的預先計算顏色，因此客戶端與專用伺服器探索時可以使用同一套調色盤。

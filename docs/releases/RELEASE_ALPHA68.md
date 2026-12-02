@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- In Minecraft RGB, held and placed light sources now illuminate minecarts, including the chest on mineshaft chest minecarts, and dropped items. Items that emit light retain their glow.
-- Nearby terrain lighting updates now take priority when many sections are waiting to refresh. Loading and unloading Nether chunks with dense light sources also triggers less redundant work.
+- Minecraft RGB 的手持與放置光源現在會照亮礦車（包括廢棄礦坑儲物箱礦車上的儲物箱）及掉落物；發光物品保留自身光芒。
+- 大量區段等待更新時，附近地形光照會優先刷新；載入和卸載密集光源的地獄區塊也會產生較少重複工作。

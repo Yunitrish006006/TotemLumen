@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lumia now reuses sunlight and skylight samples across flat water at the height of the rendered surface. Sloping water and uncertain shoreline samples keep their per-surface lighting. In a 1080p enclosed-pool test on an RTX 5060 Ti with reflections and glass refraction disabled, terrain GPU time fell from 51.1 ms in beta.14 RC7 to 21.6 ms.
-- Lumia video settings now include separate switches for glass refraction, glass reflections, water lighting and water reflections. Disabling water lighting retains the native lightmap, water texture and biome tint. Water reflections can stay enabled independently.
-- Lumia reuses unchanged daylight samples as the camera moves, skips unnecessary background copies for glass, and accelerates ray tests on high-detail posed entity models.
+- Lumia 現在會在平坦水面的實際繪製高度重用日光和天空光樣本；斜坡水面與不確定的岸邊樣本仍各自計算表面光照。在 RTX 5060 Ti、1080p 的封閉水池測試中，關閉反射與玻璃折射後，地形 GPU 時間從 beta.14 RC7 的 51.1 毫秒降至 21.6 毫秒。
+- Lumia 影像設定現在分別提供玻璃折射、玻璃反射、水面光照和水面反射開關。關閉水面光照會保留原版光照貼圖、水紋理與生態域色調；水面反射可獨立保持啟用。
+- Lumia 會在攝影機移動時重用未變更的日光樣本、略過玻璃不必要的背景複製，並加速高細節、帶姿態實體模型的射線測試。

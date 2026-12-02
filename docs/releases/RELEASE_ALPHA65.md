@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Minecraft RGB now matches vanilla Overworld daylight more closely. Morning and late-afternoon sunlight no longer gives outdoor surfaces a pronounced blue cast, and shade under overhangs follows vanilla brightness more closely.
-- Daylight shading uses Minecraft's sky color, weather-dependent light level and brightness setting. Twilight blends into the existing RGB night lighting.
+- Minecraft RGB 現在更接近原版主世界日光。早晨與傍晚的陽光不再讓戶外表面呈現明顯藍色調，遮簷下的陰影也更接近原版亮度。
+- 日光著色使用 Minecraft 的天空色、隨天氣變化的光照等級與亮度設定；黃昏會過渡至既有 RGB 夜間光照。

@@ -1,210 +1,62 @@
-# Gameplay RGB runtime follow-up — 2026-09-28
+# 遊戲 RGB 執行時後續追蹤 — 2026-09-28
 
-## Scope and evidence
+<a id="scope-and-evidence"></a>
+## 範圍與證據
 
-Minecraft 26.3, Java 25, Gradle 9.6.1, `MINECRAFT_RGB`, an isolated copy of an
-existing large single-player world, and the development client were used. The
-world copy contains many pre-existing emitters. The original world was not
-modified. The performance observations below are from runtime debug counters
-and source inspection. A later AppleScript-assisted, independent client run
-also captured before/after desktop screenshots of one torch removal and
-restoration. No GPU frame-time measurement was captured.
+使用 Minecraft 26.3、Java 25、Gradle 9.6.1、`MINECRAFT_RGB`、既有大型單人世界的隔離副本及開發客戶端。世界副本包含許多原有發光源；原世界未被修改。以下效能觀察來自執行時除錯計數器及原始碼檢查。後續另一次獨立客戶端執行透過 AppleScript 擷取了一次火把移除和恢復前後的桌面截圖。沒有取得 GPU 幀時間量測。
 
-The first run used the local server-authority correction on top of PR #62. The
-second run added five-second client counters. Later runs tested the
-server-authoritative predictor reduction, near-player prediction, and warm
-cache changes. The world state and player actions were not identical, so the
-numbers below show workload changes, not a controlled end-to-end latency
-benchmark.
+第一次執行在 PR #62 之上使用本機伺服器權威修正；第二次加入每五秒的客戶端計數器。後續執行測試伺服器權威預測縮減、玩家附近預測及暖快取變更。世界狀態和玩家操作並不相同，因此以下數字顯示工作量變化，不是受控的端對端延遲基準測試。
 
-## Findings
+<a id="findings"></a>
+## 發現
 
-- The original client predictor scanned loaded chunks independently of the
-  server. During the instrumented run it reached over 20,000 pending core
-  rebuilds and over 40,000 immediate propagation tasks. Five-second windows
-  reported predictor averages around 5–7 ms per client tick at the heaviest
-  point, with individual ticks above 20 ms. A large pending rebuild queue also
-  made readiness selection expensive even when little useful work completed.
-- In that user-assisted run, placing a torch lit only its own cell. The client
-  writes the source cell synchronously but had queued its six-direction
-  propagation behind the accumulated background tasks. This is a plausible
-  cause of the observed result. The local follow-up prioritizes player edits
-  over discovered emitters on the client and promotes the affected rebuilds
-  and required chunk scans on the server. In the follow-up Minecraft RGB run,
-  the player reported that a newly placed torch lit surrounding surfaces.
-- A read-only probe of that test world's saved gameplay-light cache found a
-  nearby source at (-1078, 72, 2679) with packed RGB `e5af` (intensity 14).
-  Its five non-solid face neighbors held `d5af` (intensity 13); the block below
-  held zero. The east and north rays still held nonzero light five blocks from
-  the source. This independently confirms propagation in the saved server
-  RGB field near the player. The cache alone cannot identify which nearby
-  source was the newly placed torch or prove the client frame appearance.
-- An independent Minecraft 26.3 dedicated-server probe used a fresh,
-  force-loaded test chunk with a stone floor and a console-placed torch. The
-  original `ServerLevel.sendBlockUpdated` hook missed the torch while that
-  empty-server chunk was below `BLOCK_TICKING` status: the block existed, but
-  repeated saves had no source at (0, 80, 0). Restarting rescanned the chunk
-  and then found `e5af` at the torch with `d5af` in five open face neighbors.
-  Minecraft's `Level.setBlock` calls `setBlocksDirty` for an actual state
-  change before its conditional `sendBlockUpdated` call. Moving the hook to
-  `Level.setBlocksDirty`, guarded to `ServerLevel`, covers this case. With the
-  fix, removing the torch cleared its source and nearby field without a
-  restart; placing a new torch at (1, 80, 0) produced `e5af` at the source,
-  `d5af` in five open face neighbors, and nonzero light five blocks along two
-  open directions, again without a restart. This is saved server-field
-  evidence, not a rendered-frame or client/server parity check.
-- In a separate development-client run in the copied world, the Minecraft RGB
-  profile was active and the time was set to midnight. AppleScript targeted the
-  Java development-client window and entered `/setblock` commands at
-  (-1093, 70, 2670). The game log confirmed the torch removal and subsequent
-  restoration. Screenshots of the same view showed the nearby sand and wall
-  darken to blue after removal, then return to bright yellow/white when the
-  torch was restored. The torch was at the left edge of the restored frame.
-  This directly verifies visible surrounding-surface response in that scene;
-  it does not measure propagation delay, rule out other nearby emitters, or
-  establish client/server RGB value parity.
-- The same world under near-player prediction had no persistent client scan
-  and rebuild backlog. On the final restart, the first five-second window
-  averaged 0.85 ms per tick, with at most 24 scans and 332 rebuilds; the next
-  two windows averaged 13–18 microseconds per tick with both queues empty.
-  This is CPU time inside the predictor, not measured FPS or mesh completion.
-- The server remained the major first-entry convergence bottleneck. About 30
-  seconds after entry it reported 27,806 dirty sections and 1,138 pending
-  scans. About 3.5 minutes later it reported 756 dirty sections and 11 scans;
-  the queue then drained. Server average gameplay-light work was about
-  1.2–2.1 ms per active tick in those 30-second windows. The screen effect of
-  this backlog still needs direct visual confirmation.
-- In the first user-assisted Save & Quit, the world-local compressed warm
-  cache ended at 40 bytes. Its next load reported zero sources and zero
-  sections despite the earlier server log reporting thousands. Chunk unload
-  removed in-memory sources and sections before the final save. A later
-  corrected restart loaded 54,658 sources and 4,613 sections. Repeated short
-  restarts exposed two more issues: startup save could replace staged warm
-  data with an empty cache, and an unfinished reconcile could discard dirty
-  but still useful provisional sections. Both paths were corrected. The final
-  immediate restart loaded 54,741 sources and 1,458 sections, and parsing the
-  cache after startup returned exactly those counts. The earlier cache had
-  already lost other sections before the final correction, so restoration of
-  the original 4,613 sections still needs a longer final-version run.
-- `VanillaRgbOverlayRenderer` has no active call site. GPU whole-field
-  snapshots and `SceneExtractionBridge` belong to the Totem render path, so
-  their costs do not explain this Minecraft RGB run. Mesh dirty enqueue time
-  was measured; actual mesh rebuild and GPU frame time were not.
+- 原始客戶端預測器獨立於伺服器掃描已載入區塊。在有儀表的執行中，待處理 core 重建超過 20,000 項，即時傳播任務超過 40,000 項。最繁忙時五秒視窗顯示預測器每客戶端 tick 平均約 5–7 毫秒，個別 tick 超過 20 毫秒。大量待重建佇列即使完成的有效工作很少，也讓就緒項目選擇成本提高。
+- 該次使用者協助測試中，放置火把只照亮自身格子。客戶端同步寫入光源格，但其六方向傳播排在累積的背景任務後；這是觀察結果的合理可能原因。本機後續修正在客戶端讓玩家編輯優先於發現的光源，並在伺服器提高受影響重建及所需區塊掃描的優先順序。後續 Minecraft RGB 測試中，玩家回報新放置火把照亮周圍表面。
+- 以唯讀方式探測該測試世界儲存的遊戲光照快取，在 (-1078, 72, 2679) 附近發現打包 RGB 為 `e5af`（強度 14）的光源。五個非實心面鄰格為 `d5af`（強度 13），下方方塊為零；東向及北向射線距光源五格仍有非零光值。這獨立確認伺服器存檔 RGB 光場在玩家附近有傳播；快取本身不能辨識哪個附近光源是新放置的火把，也不能證明客戶端影格外觀。
+- 獨立 Minecraft 26.3 專用伺服器探測使用新建且強制載入的測試區塊、石頭地板及主控台放置的火把。該無玩家伺服器區塊低於 `BLOCK_TICKING` 狀態時，原本的 `ServerLevel.sendBlockUpdated` hook 漏掉火把：方塊存在，但反覆存檔在 (0, 80, 0) 均沒有光源。重啟後重新掃描區塊，才在火把找到 `e5af`、五個開放面鄰格找到 `d5af`。Minecraft 的 `Level.setBlock` 在實際狀態改變時，會在有條件呼叫 `sendBlockUpdated` 前呼叫 `setBlocksDirty`。將 hook 移至 `Level.setBlocksDirty` 並限制為 `ServerLevel` 可涵蓋此情況。修正後，移除火把不需重啟就能清除光源和附近光場；在 (1, 80, 0) 放置新火把後，光源為 `e5af`、五個開放面鄰格為 `d5af`，兩個開放方向五格處仍有非零光值，也無需重啟。這是伺服器存檔光場的證據，並非渲染影格或客戶端／伺服器一致性檢查。
+- 在副本世界另一個開發客戶端執行中，啟用 Minecraft RGB 並設定午夜。AppleScript 對準 Java 開發客戶端視窗，在 (-1093, 70, 2670) 輸入 `/setblock` 指令。遊戲日誌確認火把移除與隨後恢復。同一視角截圖顯示，移除後附近沙地和牆面變暗為藍色，恢復火把後變回明亮的黃／白色；恢復影格中火把位於左緣。這直接驗證該場景周圍表面的可見反應；但未量測傳播延遲、排除其他附近光源，或證明客戶端／伺服器 RGB 值一致。
+- 同一世界採用玩家附近預測後，客戶端不再持續積壓掃描和重建。最後一次重啟的第一個五秒視窗每 tick 平均 0.85 毫秒，最多 24 個掃描和 332 個重建；接下來兩個視窗每 tick 平均 13–18 微秒，兩個佇列均為空。這是預測器內部 CPU 時間，不是已量測 FPS 或網格完成時間。
+- 伺服器仍是首次進入時收斂的主要瓶頸。進入約 30 秒後回報 27,806 個髒區段和 1,138 個待掃描；約 3.5 分鐘後回報 756 個髒區段和 11 個掃描，之後佇列排空。那些 30 秒視窗中，伺服器每個活動 tick 的遊戲光照工作平均約 1.2–2.1 毫秒；此積壓對畫面的影響仍需直接視覺確認。
+- 第一次使用者協助的 Save & Quit 後，世界本地壓縮暖快取只有 40 位元組。儘管先前伺服器日誌回報數千筆，下一次載入仍回報零光源和零區段：最終存檔前，區塊卸載移除了記憶體中的光源與區段。後續修正後重啟載入了 54,658 個光源與 4,613 個區段。反覆短時間重啟又顯示兩個問題：啟動存檔可能以空快取取代已暫存暖資料；未完成的核對可能捨棄已標髒但仍有用的暫定區段。兩條路徑均已修正。最後立即重啟載入 54,741 個光源與 1,458 個區段，啟動後解析快取也得到完全相同數量。由於先前快取在最後修正前已失去其他區段，恢復原有 4,613 個區段仍需較長時間的最終版執行驗證。
+- `VanillaRgbOverlayRenderer` 沒有啟用中的呼叫點。GPU 全光場快照與 `SceneExtractionBridge` 屬 Totem 繪圖路徑，因此其成本不能解釋這次 Minecraft RGB 測試。已量測網格髒區段入列時間；實際網格重建與 GPU 幀時間未量測。
 
-## Local changes and validation
+<a id="local-changes-and-validation"></a>
+## 本機變更與驗證
 
-- Server stable sections now supersede speculative local sections even if a
-  queued client rebuild finishes after the packet. Local prediction expires
-  after 200 client ticks if no replacement packet arrives.
-- The warm-cache fix retains unloaded chunks' source index and last committed
-  RGB sections for the final save, includes staged warm data in early saves,
-  and bounds retained unloaded state. Cached values remain provisional on
-  reload and must still pass live chunk reconciliation. Rule reload discards
-  snapshots calculated with the previous rules.
-- The performance branch records predictor time/work, queue depths, and
-  section refresh enqueue counts every five seconds in debug logs. Once a
-  server field has arrived, the client limits pre-existing source scans to the
-  player's nearby chunks. Local block changes still get immediate speculative
-  prediction; old work is cleared after the player moves away.
-- The server block-change hook now catches changed block states even when the
-  affected chunk is loaded but not block-ticking. It still passes only server
-  changes to the gameplay-light engine.
-- `gradle clean build` passed after the authority fix, the diagnostic change,
-  the warm-cache change, and the first predictor reduction. These builds
-  include unit tests, RGB hot-path and section-refresh verifiers, mixin
-  descriptor checks, and shader verification. The final near-player and warm
-  cache version passed a clean build and two runtime starts. The edit-priority
-  follow-up also passed a clean build, including a scheduling verifier. The
-  user-assisted torch placement check reported surrounding light, and the
-  saved field probe above confirmed nearby RGB propagation. A further clean
-  build passed after the server hook change, followed by the dedicated-server
-  removal and placement probe above.
+- 即使排隊中的客戶端重建在封包之後完成，伺服器穩定區段現在仍優先於推測性本機區段。若沒有替代封包，本機預測在 200 個客戶端 tick 後過期。
+- 暖快取修正會保留卸載區塊的光源索引和最後提交的 RGB 區段供最終存檔，將已暫存暖資料納入早期存檔，並限制保留的卸載狀態。重新載入時快取值仍屬暫定，必須通過即時區塊核對；規則重載會捨棄依舊規則計算的快照。
+- 效能分支在除錯日誌中每五秒記錄預測器時間／工作量、佇列深度及區段刷新入列次數。收到伺服器光場後，客戶端將既有光源掃描限制在玩家附近區塊；本機方塊變更仍立即進行推測預測，玩家離開後清除舊工作。
+- 伺服器方塊變更 hook 現在即使受影響區塊已載入但尚未 block-ticking，也能捕捉變更的方塊狀態；它仍只將伺服器變更送往遊戲光照引擎。
+- 權威修正、診斷變更、暖快取變更和第一輪預測縮減後，`gradle clean build` 均通過。這些建置包含單元測試、RGB 熱路徑與區段刷新驗證器、mixin 描述符檢查及著色器驗證。最終玩家附近預測和暖快取版本通過乾淨建置及兩次執行時啟動。編輯優先後續修正也通過含排程驗證器的乾淨建置。使用者協助的火把放置檢查回報周圍有光，上述存檔光場探測也確認附近 RGB 傳播。伺服器 hook 變更後又通過一次乾淨建置，接著完成上述專用伺服器移除與放置探測。
 
-## Acceptance status
+<a id="acceptance-status"></a>
+## 驗收狀態
 
-The September 28 handoff held PRs #59–#62 for a broader runtime matrix. The
-player's September 29 visual sweep and smooth sky-light confirmation support
-an explicitly limited Alpha 61 release. The later September 29 numerical
-acceptance closed the previously open cases: settled-value comparison over
-repeated saves/restarts; both cold chunk loading orders; x/z/y and four-chunk
-boundaries; post-fix source add/remove and immediate save; actual `/reload`
-rule changes; offline emitter removal; and dedicated server/client field
-parity. See `GAMEPLAY_RGB_ACCEPTANCE_2026-09-29.md` for the measured values.
-One post-fix torch placement visibly lit surrounding surfaces according to
-the player, a separate saved-field probe confirmed nearby propagation, and
-the development-client remove/restore sequence independently showed nearby
-surfaces darken and brighten.
-One dedicated-server source remove/add case passed after the event-hook fix.
-Broader visual behavior, measured response latency, and frame time remain
-unconfirmed. The numerical follow-up confirmed selected settled RGB values and
-section hashes; it does not assert pixel parity or every possible world shape.
+9 月 28 日交接將 PR #59–#62 保留，等待較廣的執行時矩陣。玩家 9 月 29 日的視覺巡檢和平滑天空光確認，支持範圍明確受限的 Alpha 61 發布。隨後 9 月 29 日數值驗收結束了先前未完成的案例：反覆存檔／重啟的收斂值比較、兩種冷區塊載入順序、x／z／y 與四區塊邊界、修正後光源新增／移除與立即存檔、實際 `/reload` 規則變更、離線移除發光源，以及專用伺服器／客戶端光場一致性。量測值見 `GAMEPLAY_RGB_ACCEPTANCE_2026-09-29.md`。
 
-## Noon sky and torch balance follow-up
+玩家表示一次修正後放置火把可見地照亮周圍表面，另一項存檔光場探測確認附近傳播，而開發客戶端的移除／恢復序列也獨立顯示附近表面變暗再變亮。事件 hook 修正後，一項專用伺服器光源移除／新增案例通過。更廣泛的視覺行為、量測反應延遲與幀時間仍未確認。數值後續檢查確認選定的收斂 RGB 值和區段雜湊；它不主張像素一致或涵蓋所有可能世界形狀。
 
-The copied world later exposed a separate Minecraft RGB presentation issue:
-at noon, sand around a torch could look brighter than exposed sand lit by the
-sky. The default data pack doubles the block-light presentation multiplier,
-while the terrain tint previously added sky and block contributions. The RGB
-held-light pass also subtracted placed block light but not the sky baseline.
-Rain in the test world lowered Minecraft's sky-darkening term further, making
-the contrast especially visible.
+<a id="noon-sky-and-torch-balance-follow-up"></a>
+## 正午天空與火把平衡後續追蹤
 
-Terrain now uses the stronger RGB contribution at each channel, with the
-data-pack block-light multiplier filling only the part not already supplied by
-sky light. The Overworld palette reaches neutral white at clear noon. The
-held-light pass uses the same daylight headroom and subtracts the stronger
-existing sky or placed-light baseline. Surfaces with zero sky light and
-moonlit nighttime surfaces retain the full block-light multiplier.
+世界副本後來顯示另一個 Minecraft RGB 呈現問題：正午火把周圍沙地可能比天空照亮的露天沙地更亮。預設資料包將方塊光顯示倍率加倍，而地形 tint 先前會相加天空與方塊光貢獻。RGB 手持光 pass 也會扣除放置方塊光，但未扣除天空基準。測試世界的雨進一步降低 Minecraft 天空變暗項，使對比特別明顯。
 
-The new daylight-balance verifier checks clear and rainy noon against a
-level-14 torch, plus partial-sky and night behavior. `gradle clean build`
-passed with the verifier and held-light shader compilation. In the 26.3
-development client, clear-noon and rainy-noon screenshots of the copied world
-showed exposed sand without the earlier obvious torch-bright patch. The
-rainy-noon run used `/time set 6000`; its log reported `MINECRAFT_RGB` terrain
-and held-light paths active. A final client restart after the nighttime-gain
-adjustment also showed evenly lit exposed sand at clear noon. These are
-scene-specific visual checks, not a measured luminance or frame-time benchmark.
+地形現在對每個 RGB 色頻採用較強貢獻，資料包方塊光倍率只填補天空光尚未提供的部分。主世界調色盤在晴朗正午達到中性白色。手持光 pass 使用相同日光餘裕，並扣除既有天空光或放置光中較強的基準。天空光為零的表面及月光夜間表面保留完整方塊光倍率。
 
-## Post-restart visual checks
+新的日光平衡驗證器以 14 級火把檢查晴天和雨天正午，以及部分天空光和夜間行為。含驗證器與手持光著色器編譯的 `gradle clean build` 通過。在 26.3 開發客戶端中，世界副本晴天及雨天正午截圖顯示，露天沙地不再有先前明顯的火把亮斑。雨天正午執行使用 `/time set 6000`；日誌回報 `MINECRAFT_RGB` 地形與手持光路徑啟用。夜間增益調整後最後一次客戶端重啟，也顯示晴朗正午露天沙地照明均勻。這些是特定場景的視覺檢查，不是量測亮度或幀時間基準。
 
-The same copied world was reopened with the committed daylight-balance build.
-At `/time set 18000`, nearby torches still lit sand while more distant terrain
-remained dark. At `/weather thunder` plus `/time set 6000`, the sky and exposed
-terrain darkened together and torches retained local light. This checks the
-expected storm transition visually; it does not assert that storm daylight
-must outrank a torch.
+<a id="post-restart-visual-checks"></a>
+## 重啟後視覺檢查
 
-For a controlled shaded edge at clear noon, a 17-by-17 temporary opaque roof
-was placed above the player in the copied world. The shaded sand darkened
-relative to exposed sand, while a nearby torch retained a local warm patch.
-The roof was then removed; the game log confirmed 289 blocks placed and 289
-removed, and a final screenshot showed open sky again. These screenshots are
-qualitative checks of this scene. A natural cave with mixed block geometry,
-numerical luminance comparison, and frame-time measurement remain untested.
+同一世界副本以已提交的日光平衡建置重新開啟。設定 `/time set 18000` 時，附近火把仍照亮沙地，而較遠地形保持黑暗。設定 `/weather thunder` 加上 `/time set 6000` 時，天空與露天地形一起變暗，火把保留局部光照。此檢查以視覺確認預期的暴風雨過渡，不主張暴風雨日光必須強於火把。
 
-## September 29 manual sweep and smooth sky-light follow-up
+為了在晴朗正午建立受控陰影邊緣，在世界副本玩家上方放置臨時 17×17 不透明屋頂。陰影沙地比露天沙地暗，而附近火把保留局部暖色亮區。隨後移除屋頂；遊戲日誌確認放置 289 格並移除 289 格，最後截圖再次顯示開闊天空。這些截圖是該場景的定性檢查；具混合方塊幾何的天然洞穴、數值亮度比較及幀時間量測仍未測試。
 
-The player reported all six requested manual checks as visually OK in the
-Minecraft RGB test-world copy: torch add/remove, repeated world re-entry,
-chunk/section boundaries, approaching across chunk edges, sky-versus-torch
-scenes, and perceived response/performance. These are player observations;
-settled RGB equality, actual chunk load order, and frame time still require
-instrumented comparison before the broader runtime matrix can close.
+<a id="september-29-manual-sweep-and-smooth-sky-light-follow-up"></a>
+## 9 月 29 日人工巡檢及平滑天空光後續追蹤
 
-The remaining reported defect was that enabling Minecraft's smooth lighting
-did not smooth sky illumination. Terrain RGB already sampled block light per
-vertex, but read one sky-light level for the entire quad. Both Indigo's active
-terrain hook and Minecraft's vanilla quad hook now read the sky component from
-each vertex's already prepared lightmap before replacing that lightmap with
-full bright. Emissive quads use the world sky lookup so their forced-bright
-lightmap cannot create false daylight in a cave. Sky-lit surface tracking now
-accounts for any lit vertex. The daylight-balance verifier covers fractional
-smoothed sky levels, the resulting vertex gradient, and emissive fallback;
-`gradle check` passed.
+玩家回報 Minecraft RGB 測試世界副本中，六項要求的人工檢查視覺上均正常：火把新增／移除、反覆重入世界、區塊／區段邊界、跨區塊邊緣接近、天空光與火把對照場景，以及主觀反應／效能。這些是玩家觀察；更廣泛的執行時矩陣完成前，收斂 RGB 一致性、實際區塊載入順序與幀時間仍需儀表化比較。
 
-The corrected development client loaded the copied world with
-`MINECRAFT_RGB` and Indigo `vertexSampling=true`. With smooth lighting enabled,
-the player then checked the affected edge and reported a normal gradual
-transition with the hard edge gone. This is a user-observed scene check, not a
-pixel or luminance measurement across other materials and geometry.
+剩餘回報缺陷是啟用 Minecraft 平滑光照後天空光照未平滑。地形 RGB 已逐頂點取樣方塊光，卻對整個四邊形只讀取一個天空光等級。Indigo 的啟用地形 hook 與 Minecraft 原版 quad hook 現在都會在將光照貼圖設為全亮前，讀取每個頂點已準備光照貼圖中的天空分量。發光 quad 使用世界天空查詢，避免其強制全亮光照貼圖在洞穴產生虛假的日光。天空照亮表面的追蹤現在會考慮任何受光頂點。日光平衡驗證器涵蓋平滑後的小數天空等級、產生的頂點漸層及發光後備處理；`gradle check` 通過。
+
+修正後的開發客戶端以 `MINECRAFT_RGB` 和 Indigo `vertexSampling=true` 載入世界副本。啟用平滑光照後，玩家檢查受影響邊緣，回報硬邊消失、呈現正常漸進過渡。這是使用者觀察的場景檢查，不是其他材質與幾何的像素或亮度量測。

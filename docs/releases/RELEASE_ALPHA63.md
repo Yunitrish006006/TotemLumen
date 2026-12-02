@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Minecraft RGB now uses the same light propagation and occlusion for held and placed light sources. Overlapping lights use the strongest contribution in each RGB channel.
-- Players, mobs, armor and first-person arms now receive light from this same RGB field.
-- Held lights remain visual only and do not affect mob spawning. Minecraft Pure keeps held lighting disabled.
+- Minecraft RGB 的手持與放置光源現在使用相同的光傳播與遮擋規則；重疊光源在各 RGB 色頻使用最強貢獻。
+- 玩家、生物、盔甲與第一人稱手臂現在也會接收同一 RGB 光場的光照。
+- 手持光仍只影響視覺，不影響生怪；Minecraft Pure 維持停用手持光照。

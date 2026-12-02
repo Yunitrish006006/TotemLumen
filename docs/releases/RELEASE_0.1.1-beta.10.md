@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lumia reuses daylight samples across terrain surfaces and skips lighting work on hidden terrain. Metal reflections, stained glass, entity shadows and indirect light remain enabled at full quality.
-- With all effects enabled on an RTX 5060 Ti at 1920×1080 and a 16-chunk render distance, the moving-camera test improved from 25.6 to 61.7 FPS. The village averaged 68.5 FPS, the farm 79.1 FPS and the fence scene 132.9 FPS. Performance varies by scene.
+- Lumia 會在地形表面之間重用日光樣本，並略過隱藏地形的照明工作。金屬反射、染色玻璃、實體陰影與間接光仍以完整品質啟用。
+- 在 RTX 5060 Ti、1920×1080、16 區塊繪製距離及所有效果啟用的條件下，移動視角測試從 25.6 提升至 61.7 FPS。村莊平均 68.5 FPS、農場 79.1 FPS、柵欄場景 132.9 FPS；效能會隨場景變化。

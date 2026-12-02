@@ -1,24 +1,27 @@
-# Lumia village probe timings
+# Lumia 村莊探針計時
 
-## Scene and method
+<a id="scene-and-method"></a>
+## 場景與方法
 
-Measured 2026-12-01 with the beta.15-rc.6 renderer on Linux/Vulkan, NVIDIA RTX 5060 Ti, driver 595.99.02. The saved sunny village contained 12 stationary cows and 13 dropped items. The camera was fixed at (0.5, -56, -6.5), yaw 0°, pitch 8°. The client reported 1920×1080, a 32-chunk effective view distance, high GI/shadows/internal resolution, full local lights, reflections, water reflections, entity tracing and detailed block shapes. The measurements cover a settled view with fixed sunlight.
+於 2026-12-01 使用 beta.15-rc.6 渲染器，在 Linux／Vulkan、NVIDIA RTX 5060 Ti、驅動程式 595.99.02 上量測。存檔的晴天村莊含 12 隻靜止牛與 13 個掉落物。攝影機固定在 (0.5, -56, -6.5)，yaw 0°、pitch 8°。客戶端回報 1920×1080、32 區塊有效視距、高 GI／陰影／內部解析度，以及完整局部光源、反射、水面反射、實體追蹤和詳細方塊形狀。量測範圍為陽光固定且已穩定的視角。
 
-A diagnostic uniform selected shader paths in one process. All stages retained direct sunlight, local lights, reflections and floor bounce. Each stage ran in three interleaved 4.5-second windows, after a one-second settling period at each switch. The orders were 0/1/3/4/2, 2/4/3/1/0 and 1/2/0/3/4. Each delta subtracts the mean GPU timestamp duration of the Solid pass from that round's full-path mean. The analysis admitted 134 sampled frames across the 15 windows, each with one complete Solid pass and one complete game-render interval.
+以診斷 uniform 在同一程序中選擇著色器路徑。所有階段均保留直射陽光、局部光源、反射及地板反彈。每個階段以交錯順序執行三次 4.5 秒視窗，每次切換後先穩定一秒。順序分別為 0/1/3/4/2、2/4/3/1/0 和 1/2/0/3/4。各差值以該輪完整路徑平均 GPU 時間戳耗時減去對應 Solid pass 平均值。分析納入 15 個視窗的 134 個取樣影格；每個影格各有一個完整 Solid pass 和一個完整遊戲渲染區間。
 
-## Ambient lighting costs
+<a id="ambient-lighting-costs"></a>
+## 環境光成本
 
-| Diagnostic stage | Work omitted | Round 1 (ms saved) | Round 2 | Round 3 | Mean |
+| 診斷階段 | 省略工作 | 第 1 輪（節省毫秒） | 第 2 輪 | 第 3 輪 | 平均 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 1 | Ambient four-point read at a joint daylight cache hit | 0.075 | −0.029 | 0.062 | 0.036 |
-| 2 | Entire ambient filtered fallback, including partial cache reads and live ground updates | 8.033 | 8.096 | 8.043 | 8.057 |
-| 3 | Sky access and sky irradiance at live ambient probe corners | 5.701 | 5.637 | 5.666 | 5.668 |
-| 4 | Ground bounce at live ambient probe corners | 1.484 | 1.636 | 1.528 | 1.549 |
+| 1 | 日光聯合快取命中時的環境光四點讀取 | 0.075 | −0.029 | 0.062 | 0.036 |
+| 2 | 整個環境光濾波後備路徑，含部分快取讀取與即時地面更新 | 8.033 | 8.096 | 8.043 | 8.057 |
+| 3 | 即時環境光探針角點的天空存取與天空輻照度 | 5.701 | 5.637 | 5.666 | 5.668 |
+| 4 | 即時環境光探針角點的地面反彈光 | 1.484 | 1.636 | 1.528 | 1.549 |
 
-The full-path Solid times were 17.394, 17.432 and 17.476 ms. Stages 3 and 4 remove work contained in stage 2. Shared placement, texture reads and shader scheduling affect these differences. Stage 1 retains cache lookup and validation. The experiment measures marginal time and provides no cache-hit count. Skipping the ambient blend on joint cache hits gave a difference comparable to run-to-run variation. Live sky access was the largest individual component in this scene.
+完整路徑的 Solid 時間分別為 17.394、17.432 和 17.476 毫秒。階段 3、4 省略的工作包含於階段 2 中。共用位置計算、紋理讀取與著色器排程會影響差值；階段 1 仍保留快取查找與驗證。此實驗量測邊際時間，沒有提供快取命中次數。聯合快取命中時略過環境光混合造成的差異與各次測試波動相近；此場景中，即時天空存取是最大的單一成本。
 
-## Fallback experiment
+<a id="fallback-experiment"></a>
+## 後備路徑實驗
 
-A second diagnostic build checked the starting voxel at each live ambient corner. An unknown starting cell terminates the static trace immediately. A fully opaque starting cell blocks sky rays immediately. In both cases the ground ray has no usable donor. The experimental path reconstructed that ambient result and skipped the downstream tracing for these two cases. All other starting cells used the existing path.
+第二個診斷版本檢查每個即時環境光角點的起始體素。未知起始格會立即結束靜態追蹤；完全不透明的起始格會立即阻擋天空射線。兩種情況下地面射線都沒有可用的供光表面。實驗路徑重建這兩種環境光結果並略過後續追蹤；其他起始格仍使用原有路徑。
 
-Across four alternating A/B pairs (60 sampled frames), Solid time savings were 0.003, 0.094, 0.025 and −0.002 ms, averaging 0.030 ms. This gain was too small and variable to justify the added per-corner texture lookup and branch. The experiment remains confined to the diagnostic build. A higher-value follow-up is to count repeated static sky probes by their exact positions after clipping, to estimate what a sky-visibility cache could reuse without moving samples across doors or roof edges.
+四組交替 A/B 配對（60 個取樣影格）的 Solid 時間分別節省 0.003、0.094、0.025 和 −0.002 毫秒，平均 0.030 毫秒。此收益太小且變動太大，無法合理支持每個角點額外的紋理查找與分支，因此實驗仍限於診斷版本。更有價值的後續工作是依裁切後的精確位置計算重複的靜態天空探針，以估算天空可見性快取能重用多少工作，同時不將取樣移過門或屋頂邊緣。

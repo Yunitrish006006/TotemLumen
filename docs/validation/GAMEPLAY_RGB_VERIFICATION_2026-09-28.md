@@ -1,57 +1,31 @@
-# Gameplay RGB verification — 2026-09-28
+# 遊戲 RGB 驗證 — 2026-09-28
 
-This record checks the four open correctness PRs (#59–#62) against the current
-Minecraft 26.3 source. It is not an in-world acceptance result.
+此紀錄以目前 Minecraft 26.3 原始碼檢查四個尚未合併的正確性 PR（#59–#62），並非遊戲內驗收結果。
 
-## Repository and remote state
+<a id="repository-and-remote-state"></a>
+## 儲存庫與遠端狀態
 
-- Verification base: `fix/gameplay-light-warm-persistence` at
-  `bc9573ba452c05d633af924ad4f7561d0fe13aba`.
-- GitHub reported #59–#62 open and mergeable, with their latest `build` checks
-  successful when checked on 2026-09-28.
-- #60 ends at `d578c20`; #61 branches before that commit and carries the source
-  index helper change independently as `1197320`. A synthetic merge of those
-  heads was clean, but the heads are not a strict ancestor chain.
+- 驗證基準：`fix/gameplay-light-warm-persistence` 的 `bc9573ba452c05d633af924ad4f7561d0fe13aba`。
+- 2026-09-28 檢查時，GitHub 顯示 #59–#62 均為開啟且可合併，最新 `build` 檢查均成功。
+- #60 結束於 `d578c20`；#61 從該提交之前分支，並以 `1197320` 獨立攜帶來源索引 helper 變更。這些分支 head 的模擬合併乾淨，但 head 並非嚴格的祖先鏈。
 
-## Checks performed
+<a id="checks-performed"></a>
+## 已執行檢查
 
-- `gradle clean build` with Gradle 9.6.1 and Java 25: passed, including JUnit,
-  RGB hot-path and section-refresh verifiers, mixin descriptors, and shader checks.
-- `gradle runClient`: Minecraft 26.3 and the Vulkan device initialized on Apple
-  Silicon. No world-entry event was observed in the runtime log before the
-  client was stopped, so the runtime matrix below remains open.
-- Source inspection found a 15-block read halo, core-only publication,
-  loaded-halo source readiness checks, generation-based stale-job rejection,
-  server section revision filtering, provisional warm sections, and live-scan
-  removal of cached emitters absent from the chunk.
+- Gradle 9.6.1、Java 25 的 `gradle clean build` 通過，包含 JUnit、RGB 熱路徑與區段刷新驗證器、mixin 描述符及著色器檢查。
+- `gradle runClient`：Minecraft 26.3 與 Vulkan 裝置已在 Apple Silicon 初始化。客戶端停止前執行日誌未觀察到進入世界事件，因此下列執行時測試矩陣仍未完成。
+- 原始碼檢查確認 15 格讀取 halo、僅發布 core、已載入 halo 的來源就緒檢查、依 generation 拒絕過期工作、伺服器區段 revision 過濾、暫定暖快取區段，以及即時掃描會移除區塊中不存在的快取發光源。
 
-## Correctness finding and local fix
+<a id="correctness-finding-and-local-fix"></a>
+## 正確性發現與本機修正
 
-Before this fix, an in-flight client rebuild could publish a local section
-after a server packet cleared that section's prediction. The local result would
-then take precedence over the server value until another server packet arrived.
+修正前，一個進行中的客戶端重建可能在伺服器封包清除某區段預測後才發布本機區段。此後本機結果會優先於伺服器值，直到另一個伺服器封包到達。
 
-The local fix records which sections have received server data. A local world
-change may temporarily predict its affected sections, and the next server
-packet retires that prediction. If no packet arrives, the prediction expires
-after 200 client ticks and the server section is restored. Full sync also
-refreshes meshes for sections it removes. The build-time section-refresh
-verifier now exercises late predictor publication, immediate local prediction,
-server replacement, expiration, and full-sync removal.
+本機修正記錄哪些區段已收到伺服器資料。本機世界變更可以暫時預測受影響區段，下一個伺服器封包會撤除該預測；若沒有封包，預測在 200 個客戶端 tick 後過期並恢復伺服器區段。完整同步也會刷新被移除區段的網格。建置時的區段刷新驗證器現在會測試延遲的預測器發布、即時本機預測、伺服器取代、過期及完整同步移除。
 
-## Open runtime acceptance
+<a id="open-runtime-acceptance"></a>
+## 尚未完成的執行時驗收
 
-Run the handoff matrix on this exact fix: repeat world reloads; A→B and B→A
-chunk loading; x/z/y boundaries and four-chunk crossings; source add/remove
-and immediate save; lighting-rule `/reload`; offline emitter removal; and a
-dedicated server/client comparison. Compare settled RGB values, not only
-screenshots. Until these checks pass, do not merge #59–#62.
+請在此精確修正上執行交接矩陣：反覆重新載入世界；A→B 與 B→A 區塊載入；x／z／y 邊界與跨越四區塊；新增／移除光源及立即存檔；照明規則 `/reload`；離線移除發光源；以及專用伺服器／客戶端比較。比較收斂後 RGB 數值，不只比較截圖。這些檢查通過前不得合併 #59–#62。
 
-The reported slow lighting remains unprofiled on this branch. Source confirms
-the fixed 2 ms client predictor budget, 32 mesh-dirty sections per tick, 8+1
-scene snapshots per extraction, full-field GPU snapshot cloning/sorting, and
-overlay rebuild debounce. Those are candidates, not measured causes. Measure
-convergence latency and frame cost separately before changing budgets or
-upload behavior. The Totem render profile also sets `sceneUploadRequired` and
-invalidates temporal history whenever the RGB field revision changes; its
-per-update cost has not yet been measured.
+回報的光照延遲在此分支仍未經效能剖析。原始碼確認客戶端預測器預算固定為 2 毫秒、每 tick 32 個網格髒區段、每次 extraction 8+1 份場景快照、完整光場 GPU 快照複製／排序及 overlay 重建去抖動。這些只是候選因素，不是已量測原因；變更預算或上傳行為前，應分別量測收斂延遲與幀成本。RGB 光場 revision 每次變更時，Totem 繪圖配置也會設定 `sceneUploadRequired` 並使時間歷史失效；每次更新的成本尚未量測。

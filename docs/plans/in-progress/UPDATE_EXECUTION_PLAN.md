@@ -111,7 +111,8 @@ U2-scene-build checkpoint／Discord 交接（2026-10-09）：代表性場景已�
 
 後續每項記錄：task ID、repositories touched、branch、HEAD、files changed、validation、remaining risks、next task。失敗時保持該項未完成，先處理具體阻擋原因。
 
-### Discord 接手：U2b-representative-capture checkpoint（2026-10-09）
+<a id="discord-接手u2b-representative-capture-checkpoint2026-10-09"></a>
+### Discord 接手：U2b-representative-capture 檢查點（2026-10-09）
 
 本次微任務 goal／primaryConcept 是沿用既有 client 補齊代表性原版畫面。readScope：上述共同場景 manifest、baseline 日誌與既有 screenshot、主機程序／視窗識別；writeScope：ignored 稽核報告及本表。focusedValidation：58 檔 SHA-256 與路徑集合、主機 PID／DISPLAY、實際畫面判讀。doneCriteria：保存可辨識水面及乾淨畫面，或具體 runtime 阻擋證據；stopBoundary：本項 checkpoint，不啟動候選、不延伸生命週期／優化實作。
 
@@ -125,7 +126,8 @@ U2-scene-build checkpoint／Discord 交接（2026-10-09）：代表性場景已�
 
 nextTask：`U2-baseline-runtime-recovery`。先確認未知 root Java／graphics 程序角色及可用顯示器，再恢復唯一一份隔離 baseline runtime；沿用未改動的 representative checkpoint、原設定與來源，設定 bounded readiness 窗口、重新核對 freeze／pose。復原後再補代表性水面與乾淨畫面。此為下一微任務，依 authoritative `stopAfterEachTask` 在本 checkpoint 停止；不把 runtime 不可用解讀為使用者撤回後續授權。
 
-### U2-baseline-runtime-recovery checkpoint（2026-10-09）
+<a id="u2-baseline-runtime-recovery-checkpoint2026-10-09"></a>
+### U2-baseline-runtime-recovery 檢查點（2026-10-09）
 
 本項 goal／primaryConcept：恢復唯一一份隔離 baseline runtime。readScope：最新 checkpoint、既有 launcher／GUI helpers、主機 Java／GPU identity 與 baseline log；writeScope：隔離 baseline runtime、`/tmp/lumen-u2-controlled-20261009/recovery-20261009`、ignored report 及本表。focusedValidation：程序唯一性、來源／設定一致、full/P16 readiness／takeover、pose/freeze 回應。doneCriteria：runtime 與控制讀回成功或具體阻擋；stopBoundary：啟動觀察最多 180 秒、進入世界至控制讀回最多 180 秒，完成本項即 checkpoint，不接候選或 renderer 修正。
 
@@ -140,7 +142,8 @@ nextTask：`U2-baseline-runtime-recovery`。先確認未知 root Java／graphics
 
 nextTask：`U2b-representative-capture`，沿用目前唯一 baseline client，先核對 time/weather，再補可辨識水面與乾淨代表性畫面；玻璃噪點／溢光分類及候選配對保持未完成。當前 client 留在已凍結測試世界，不退出、不另開 GPU compiler。本項依微任務停止邊界交接。
 
-### U2b-representative-capture checkpoint（2026-10-09 20:34）
+<a id="u2b-representative-capture-checkpoint2026-10-09-2034"></a>
+### U2b-representative-capture 檢查點（2026-10-09 20:34）
 
 本項 goal／primaryConcept：取得既有 baseline 的乾淨代表性畫面與可辨識水面證據。readScope：既有 runtime/checkpoint、GUI helper、scene 建置座標、本機 26.3 TimeCommand／timeline metadata；writeScope：隔離 runtime 控制、ignored 報告／圖片、本表。focusedValidation：時間／天氣／gamerule 回應、water block check、pose/freeze 還原、畫面與 hash；doneCriteria：保存畫面及限制，或具體失敗；stopBoundary：GUI 控制與擷取 240 秒內，不啟動候選、不修改 renderer／場景方塊。
 
@@ -155,7 +158,8 @@ nextTask：`U2b-representative-capture`，沿用目前唯一 baseline client，�
 
 nextTask：`U2-baseline-artifact-triage`，針對這兩張畫面，有界檢查 owning shader／material path，分類玻璃噪點及紅色溢光，形成單一修正與驗證規格；先讀既有架構／phase 文件，不直接改 renderer 或啟動候選。client 留在原鏡頭、HUD 已恢復、世界 frozen。依本項停止邊界 checkpoint。
 
-### U2-baseline-artifact-triage checkpoint（2026-10-09）
+<a id="u2-baseline-artifact-triage-checkpoint2026-10-09"></a>
+### U2-baseline-artifact-triage 檢查點（2026-10-09）
 
 本項 goal／primaryConcept：分類已觀察到的 baseline 材質異常，形成單一修正規格。readScope：既有兩張圖片與 hash、checkpoint 中六個方塊、P18 alpha／P15 transmission／P12 history 的 bounded symbols、既有架構及 phase 文件；writeScope：ignored triage report／讀取工具及本表。focusedValidation：圖片與 exported GLSL hash、貼圖 alpha histogram、NBT 方塊解碼、有效 shader 控制流程斷言；doneCriteria：已證實路徑與待證假說分列、具體修正／驗證規格；stopBoundary：不實作 renderer、不改 runtime、不啟動候選。
 
@@ -170,7 +174,8 @@ nextTask：`U2-baseline-artifact-triage`，針對這兩張畫面，有界檢查 
 
 nextTask：`U2-primary-coverage-contract`。primaryConcept 為 coverage history identity 與 radiance ownership；readScope 限 P12/P5 history、P16 合成／history buffer ownership 及本項證據；writeScope 僅 ignored contract report／本表。focusedValidation：逐項核對 full/P16 寫入順序、hit/miss/alpha 端點與真實世界變動的 invalidation、記憶體上限及生命週期 consumers。doneCriteria：唯一具體契約、受影響 symbols、bounded footprint 與收斂／disocclusion regression 規格，或明列未解決決策；stopBoundary：契約完成即停，renderer implementation 另拆微任務。不可直接停用全域 history rejection。
 
-### U2-primary-coverage-contract checkpoint（2026-10-10）
+<a id="u2-primary-coverage-contract-checkpoint2026-10-10"></a>
+### U2-primary-coverage-contract 檢查點（2026-10-10）
 
 本項 goal／primaryConcept：固定 coverage history identity 與最終 radiance ownership。readScope 限 P5/P12 history、P18 alpha accept、P16 線性合成／dispatch order、history allocation/lifecycle 與上一項 triage；writeScope 僅 ignored contract report 與本表。focusedValidation：核對 current write order、alpha endpoint、hit/miss/disocclusion、P16 ownership、8-word 雙 buffer footprint 與 lifecycle consumers；stopBoundary：不改 renderer、不啟動 candidate／GPU client。
 
@@ -186,7 +191,8 @@ nextTask：`U2-primary-coverage-contract`。primaryConcept 為 coverage history 
 
 nextTask：`U2-primary-coverage-metadata`。primaryConcept 只做 stable fractional-coverage cohort identity transport 與 versioned 8-word history metadata layout；readScope 為本契約、P18 primary alpha trace、P5 所有 history ABI consumers；writeScope 限 owning Vulkan shader-patch/verifier sources、focused tests 與本表。focusedValidation：alpha endpoints、cohort 不含 frame seed、所有 ABI consumer 同步、generated-source／shader compilation。doneCriteria：metadata bounded 且 deterministically tested，final resolve 行為暫不改；stopBoundary：不做 post-P16 resolve dispatch、不啟動 candidate、不做視覺驗收。
 
-### U2-primary-coverage-metadata checkpoint（2026-10-10）
+<a id="u2-primary-coverage-metadata-checkpoint2026-10-10"></a>
+### U2-primary-coverage-metadata 檢查點（2026-10-10）
 
 本項 goal／primaryConcept：在既有 8-word history ABI 內傳遞 stable fractional-coverage cohort identity。readScope：coverage contract、P18 primary alpha trace、P5 history ABI consumers、P14／variant verifier；writeScope：擁有該路徑的 shader patch／verifier、ignored report 與本表。focusedValidation：alpha endpoints、cohort 不含 frame seed、primary-only capture、所有 ABI consumers、generated source／shaderc、unit tests 與完整 build；doneCriteria：metadata bounded 且 deterministic tests 通過，final resolve 行為保持不變；stopBoundary：不做 post-P16 resolve、不啟動 GPU client、不做視覺或 FPS 驗收。
 
@@ -202,7 +208,8 @@ nextTask：`U2-primary-coverage-metadata`。primaryConcept 只做 stable fractio
 
 nextTask：`U2-primary-coverage-resolve`。goal：以目前 metadata 實作 post-lighting resolve；primaryConcept：final linear radiance 的 temporal ownership。readScope：coverage contract/report、P5 history、P16 dispatch/barrier/gamma 與本項 metadata；writeScope：owning Vulkan shader／dispatch／verifier sources及本表。focusedValidation：accepted/rejected deterministic convergence、嚴格 disocclusion reset、cohort+anchor collision rejection、P16 reflection 單次相加、resolve 後才 gamma、記憶體 footprint 不變，以及 baseline/candidate shader compile／build。doneCriteria：resolve 的 deterministic tests 與 compilation 完成，且不冒充視覺或 FPS 結果；stopBoundary：不啟動 GPU client／candidate、不做 runtime acceptance，另拆後續微任務。
 
-### U2-primary-coverage-resolve checkpoint（2026-10-10）
+<a id="u2-primary-coverage-resolve-checkpoint2026-10-10"></a>
+### U2-primary-coverage-resolve 檢查點（2026-10-10）
 
 本項 goal／primaryConcept：讓 post-lighting pass 擁有 final linear radiance 的 temporal accumulation。readScope：coverage contract／metadata、P5 history、P12 mode 11、P16 dispatch/barrier/gamma、P14E/P15 及 research transform consumers；writeScope：上述 owning shader／dispatch／verifier sources、ignored report 與本表。focusedValidation：accepted/rejected deterministic convergence、strict disocclusion、cohort+anchor collision rejection、reflection 單次相加、gamma 後置、temporal-off、8-word footprint、baseline/candidate shaderc 與完整 build；stopBoundary：不啟動 GPU client、不做 runtime 畫質／FPS 驗收。
 
@@ -218,7 +225,8 @@ nextTask：`U2-primary-coverage-resolve`。goal：以目前 metadata 實作 post
 
 nextTask：`U2-primary-coverage-runtime-check`。goal／primaryConcept：在單一可確認的 native Vulkan client 上驗證 coverage resolve 的實際收斂與 fallback；readScope：本 checkpoint/report、既有代表性 fixture、client 身份與 runtime log；writeScope：ignored runtime log／captures／manifest 與本表，不改 renderer。focusedValidation：先確認不存在既有 client 或沿用唯一存活 client，核對新 full/reflection source hashes、resolve READY／dispatch、temporal off/on、玻璃 accepted/rejected 收斂、無 Vulkan validation/lifecycle error；doneCriteria：保存可比較畫面／log 或明確 runtime blocker；stopBoundary：只允許單一 client，不啟動候選配對、不量 FPS、不進 U3，且不發布。
 
-### U2-primary-coverage-runtime-check checkpoint（2026-10-10）
+<a id="u2-primary-coverage-runtime-check-checkpoint2026-10-10"></a>
+### U2-primary-coverage-runtime-check 檢查點（2026-10-10）
 
 本項 goal／primaryConcept：在單一隔離 Vulkan client 上驗證 coverage resolve 的實際呈現與收斂。readScope：前一 checkpoint/report、代表性 `LumenCandidateTest` fixture、client identity、runtime log 與 framebuffer；writeScope：ignored runtime evidence/report 與本表，不改 renderer。focusedValidation：單一 client、source identity、pipeline/binding/resolve READY、首個 resolved frame、temporal off/on、玻璃收斂與 Vulkan error；doneCriteria 允許以明確 runtime blocker 結案；stopBoundary：不啟動候選、不量 FPS、不進 U3、不發布。
 
@@ -231,7 +239,8 @@ nextTask：`U2-primary-coverage-runtime-check`。goal／primaryConcept：在單�
 
 nextTask：`U2-primary-coverage-lifecycle-diagnosis`。goal：定位 READY 後 `vkDestroyBufferView` 停滯的擁有權與觸發條件；primaryConcept：P16 resolve descriptor/buffer-view lifetime。resumeCheckpoint：沿用 PID `939885`、`:122`、上述 log/frame/thread samples 與 source hashes，禁止重新掃描或啟動第二個 client。readScope：P16 resolve dispatch、P12/P16 descriptor binding、RenderPearl bridge/mixin 與既有 lifecycle tests；writeScope：先限 ignored diagnosis report 與本表，只有定位到 module-owned fix 且可用 focused validation 證明時才另開實作微任務。focusedValidation：把新增 post-lighting resolve 前後的 buffer-view 建立、submit、deferred destruction 與 scene lease 對齊，區分 TotemLumen misuse、RenderPearl/llvmpipe limitation及 pre-existing behavior；doneCriteria：形成 path:line root-cause hypothesis 與最小可驗證修正邊界，或記錄外部 blocker；stopBoundary：不修改 renderer、不重啟 client、不進 temporal/visual/FPS/Mac/server profiling。
 
-### U2-primary-coverage-lifecycle-diagnosis checkpoint（2026-10-10）
+<a id="u2-primary-coverage-lifecycle-diagnosis-checkpoint2026-10-10"></a>
+### U2-primary-coverage-lifecycle-diagnosis 檢查點（2026-10-10）
 
 本項 goal／primaryConcept：定位 READY 後 `vkDestroyBufferView` 等待的擁有權與觸發條件。resumeCheckpoint 沿用唯一 client PID `939885`、Xvfb `:122`、既有 log/frame/thread samples 與 source hashes；未重新掃描 workspace、未啟動第二個 client。readScope 限 P16 dispatch、注入點、frame submission／fenced recycle 與 resolve shader；writeScope 僅 ignored diagnosis report 與本表；stopBoundary：不修改 renderer、不進 temporal/visual/FPS/Mac/server profiling。
 
@@ -244,7 +253,8 @@ nextTask：`U2-primary-coverage-lifecycle-diagnosis`。goal：定位 READY 後 `
 
 nextTask：`U2-primary-coverage-runtime-check-resume`。goal：沿用已 takeover 的唯一 client，完成 coverage resolve 的可見 runtime 證據；primaryConcept：temporal on 的穩定 fixture frame 與 accepted/rejected glass 收斂。resumeCheckpoint：PID `939885`、`:122`、run directory `/tmp/lumen-u2-coverage-runtime-20261010/run`、baseline source hashes與 diagnosis report；先處理 Friends List modal，禁止 restart／replacement client。readScope：目前 framebuffer、runtime log、既有 fixture/control manifest；writeScope：ignored captures／runtime manifest 與本表，不改 renderer。focusedValidation：恢復世界畫面、確認 takeover 持續、固定 camera/time/weather、等待至少 64 completed frames、保存兩張可比較畫面並檢查 Vulkan error；temporal-off 若無安全 hot reload path 則明確保留。doneCriteria：保存 temporal-on/glass evidence 或具體 UI/runtime blocker；stopBoundary：不啟動 candidate、不量正式 FPS、不進 U3/Mac/server RGB profiling、不發布。
 
-### U2-primary-coverage-runtime-check-resume checkpoint（2026-10-10）
+<a id="u2-primary-coverage-runtime-check-resume-checkpoint2026-10-10"></a>
+### U2-primary-coverage-runtime-check-resume 檢查點（2026-10-10）
 
 本項 goal／primaryConcept：沿用已 takeover 的唯一 client 取得 temporal-on 與玻璃 runtime 證據。resumeCheckpoint：PID `939885`、`:122`、既有 run directory／source hashes／diagnosis evidence；未 restart、未啟動第二個 client。readScope 限目前 framebuffer、runtime log、既有 control manifest 與 temporal settings symbol；writeScope 僅 ignored captures/report 與本表；stopBoundary：不啟動 candidate、不量正式 FPS、不進 U3/Mac/server RGB profiling。
 
@@ -257,7 +267,8 @@ nextTask：`U2-primary-coverage-runtime-check-resume`。goal：沿用已 takeove
 
 nextTask：`U2-primary-coverage-visual-triage`。goal：判斷紫／洋紅污染與玻璃殘餘噪點是否由 post-lighting resolve／gamma ownership 引入；primaryConcept：final-linear color ownership。resumeCheckpoint：沿用 frozen PID `939885`、兩張 temporal-on samples、舊 representative-clean 與 full/reflection source hashes，不重啟 client。readScope：P12 mode 11 output、P16 final resolve/gamma、environment radiance、pixel pack/unpack、舊／新 capture；writeScope：ignored triage report 與本表，不改 renderer。focusedValidation：以 source path:line 與 channel/color-space invariants排除 fixture/time差異，區分 gamma、radiance packing、history aliasing或環境輸入；doneCriteria：形成可反證的 root-cause hypothesis 與單一最小實作任務，或證明需 native GPU 配對才能判定；stopBoundary：不修改 shader、不切 temporal、不啟動 candidate／第二 client、不做 FPS/U3/Mac/server profiling。
 
-### U2-primary-coverage-visual-triage checkpoint（2026-10-11）
+<a id="u2-primary-coverage-visual-triage-checkpoint2026-10-11"></a>
+### U2-primary-coverage-visual-triage 檢查點（2026-10-11）
 
 本項先處理使用者回報的「渲染仍是隨機區塊」。現存唯一 client 仍是 PID `939885`，實際為 `TOTEM_LUMEN`、`baseline`，full/reflection pipeline 與 post-lighting resolve 均 READY，沒有 VUID、validation error 或 device-lost；沒有重啟或啟動第二個 client。此 client 的隔離 fixture 只有 `16/128` resident sections，不能重現一般世界的容量邊界，且 software Vulkan 約每幀 18–20 秒，因此既有紫色／高頻噪點畫面仍不足以單獨證明使用者所見的 section popping。
 
@@ -268,7 +279,8 @@ nextTask：`U2-primary-coverage-visual-triage`。goal：判斷紫／洋紅污染
 
 nextTask：`U2-resident-section-selection-stability`。goal：消除 128-section cutoff 造成的隨機 resident replacement；primaryConcept：deterministic bounded resident selection。readScope：`nearestSections`、`RayScene.sectionSnapshots`、stable slot allocator、scene signature 與現有 section/lookup tests；writeScope：只限 owning selection helper、focused tests 與本表。focusedValidation：相同 camera/input 任意 insertion order 得到相同 keys、同距離完整 key tie-break、cutoff 附近小幅移動保留 resident hysteresis、移除／新增 section 才產生可解釋 replacement、lookup load factor 不再以 128 bucket 容納 128 resident entries；doneCriteria：deterministic tests 與 shader/build checks 通過，並明列仍需重啟後的 native Vulkan 實景確認；stopBoundary：不改 temporal/gamma/glass、不重啟或啟動 client、不做 FPS/Mac/server RGB profiling、不發布。
 
-### R0-performance-renderer-reference-study checkpoint（2026-10-11）
+<a id="r0-performance-renderer-reference-study-checkpoint2026-10-11"></a>
+### R0-performance-renderer-reference-study 檢查點（2026-10-11）
 
 依使用者「效能優先、先調查其他光影做法」要求，本項在 U2 resident 實作前插入唯讀研究。goal／primaryConcept：以官方原始碼與文件比較 Minecraft renderer／shader 的效能架構，將可移植結論映射到 Totem Lumen。readScope：Sodium、Iris、Complementary Reimagined、VulkanMod、Nvidium、Distant Horizons、Minecraft PTGI 的官方來源，以及本表已定位的 P5 resident/lookup/history symbols；writeScope：`docs/research/PERFORMANCE_RENDERER_REFERENCE_STUDY.md`、planning index 與本表。focusedValidation：每個結論可追溯 primary source，明確區分外部事實與 Lumen 推論，並以目前 `128/128`、`lookupMaxProbe=84`、full-upload history rejection 證據校核優先序。doneCriteria：形成有次序、可拆成單一概念微任務的執行方案；stopBoundary：文件研究完成即停，不改 renderer、不重啟或啟動 client、不做 native FPS/Mac/server RGB profiling、不發布。
 
@@ -279,7 +291,8 @@ nextTask：`U2-resident-section-selection-stability`。goal：消除 128-section
 
 nextTask 維持 `U2-resident-section-selection-stability`，但其 focused scope 只處理 deterministic total order、視錐優先與 cutoff hysteresis。lookup headroom／telemetry 拆為後續 `R2`，避免 selection 與 hash-layout 兩個主要概念同時修改。完成 R1 後才可進 R2；不重啟目前唯一 GPU client，native 實景證據延後至相關 implementation checkpoints。
 
-### U2-resident-section-selection-stability / R1 checkpoint（2026-10-12）
+<a id="u2-resident-section-selection-stability--r1-checkpoint2026-10-12"></a>
+### U2-resident-section-selection-stability / R1 檢查點（2026-10-12）
 
 本項 goal／primaryConcept：消除 unordered snapshot 與純距離 cutoff 引起的 resident replacement；只實作 deterministic bounded resident selection。readScope：P5 selection、`FrameSnapshot` camera ABI、`RayScene.sectionSnapshots()`、stable slot ownership、P5 roadmap 與 R0 研究；writeScope：`ResidentSectionSelector`、P5 owning call site、focused unit tests 與本表。focusedValidation：insertion-order independence、完整 section-key tie-break、相機視野／旋轉、近距離 off-screen 保留、cutoff hysteresis、resident 移除、dimension filter 與 capacity。stopBoundary：不改 lookup layout、temporal/gamma/glass、GPU section 上限，不重啟 client，不做 native FPS/Mac/server RGB profiling，不發布。
 
@@ -293,7 +306,8 @@ remainingRisks：本項未重啟或重新核對既有 client；任何先前已�
 
 nextTask：`R2-lookup-headroom-and-telemetry`。goal／primaryConcept：將 lookup capacity 與 resident capacity 解耦並量測 collision 行為。readScope：`GpuSectionLookupTable`、P5 Java/GLSL constants、scene buffer offsets、lookup verifier/tests 與 R1 selector output；writeScope：只限 lookup ABI constants／packing、probe/load telemetry、focused tests與本表。focusedValidation：128 residents 的 table load factor 不超過 0.5、Java/GLSL mask/offset 一致、slot zero/negative coordinates/collision/miss 上限、scene allocation delta 精確且無 voxel resident 增長、baseline/candidate shader compilation。doneCriteria：focused tests與 build checks 通過；stopBoundary：不增加 `MAX_SECTIONS`、不改 selection/history/color，不重啟 client、不做 native FPS/Mac/server RGB profiling、不發布。
 
-### R2-lookup-headroom-and-telemetry checkpoint（2026-10-14）
+<a id="r2-lookup-headroom-and-telemetry-checkpoint2026-10-14"></a>
+### R2-lookup-headroom-and-telemetry 檢查點（2026-10-14）
 
 taskId／primaryConcept：`R2-lookup-headroom-and-telemetry`；只將正式 full/P16 scene lookup 與 128 resident 上限解耦並加入 collision/load 觀測。repositoriesTouched：TotemLumen；branch：`main`；HEAD：`7fa11ec418dc02a253c8b60929f8c97a5b71c7a1`。R2 filesChanged：`GpuSectionLookupTable`／其 focused test、P5 stable renderer、P16 reflection shader、P14 shader verifier、shader variant hash verifier及本表；既有工作樹的 R1／coverage 變更保留。
 
@@ -306,7 +320,8 @@ remainingRisks：source/shader correctness 尚未證明新 ABI 在 native Vulkan
 
 nextTask：`R3-resident-change-invalidation-contract`。goal／primaryConcept：定義 section/slot revision 到 affected pixel/tile 的局部 history invalidation 契約。readScope：R1 selector identity、R2 lookup ABI、scene signature/full-upload 判定、P5/P16 8-word history metadata與所有 invalidation consumers；writeScope：只限 ignored contract evidence與本表。focusedValidation：列出 add/remove/replacement/unchanged/resize/rejoin 的 revision 語意、slot reuse 防混淆、tile/pixel conservative coverage、bounded memory與 full-reset fallback，核對 full/P16 consumers。doneCriteria：唯一可實作契約、受影響 symbols、記憶體上限與 deterministic regression 規格完成；stopBoundary：contract only，不修改 shader/runtime、不啟動 client、不做 FPS/Mac/server RGB profiling、不發布。
 
-### R3-resident-change-invalidation-contract checkpoint（2026-10-14）
+<a id="r3-resident-change-invalidation-contract-checkpoint2026-10-14"></a>
+### R3-resident-change-invalidation-contract 檢查點（2026-10-14）
 
 taskId／primaryConcept：`R3-resident-change-invalidation-contract`；只定義 resident section revision 到局部 final-history rejection 的契約。repositoriesTouched：TotemLumen；branch：`main`；HEAD：`7fa11ec418dc02a253c8b60929f8c97a5b71c7a1`。filesChanged：ignored `build/reports/update-plan/r3-resident-change-invalidation-contract.md`／`.json` 與本表；正式 Java／GLSL source 未改。
 
@@ -324,7 +339,7 @@ nextTask：`R4-primary-hit-reuse-profiling-contract`。goal／primaryConcept：�
 
 上表 U2 以後是階段清單，尚不是可直接委派的大包任務。輪到該階段時依具體 fixture／symbol 拆分，具備下列欄位後才交付執行；不得把整個 renderer 範圍直接傳給低階模型。
 
-| id | goal / primaryConcept | readScope | writeScope | focusedValidation / doneCriteria | stopBoundary |
+| ID | 目標／主要概念 | 讀取範圍 | 寫入範圍 | 聚焦驗證／完成條件 | 停止邊界 |
 | --- | --- | --- | --- | --- | --- |
 | U1a | 核對 baseline／candidate 同一選擇與轉換語意 | selector、filtered trace transform、P12/P16 source methods、variant verifier | ignored `build/reports/update-plan/u1a-routing-review.md` | path:line 靜態獨立 findings；沿用 U0 routing 結果，不冒充 runtime equivalence | 完成審查 checkpoint；不修改 shader，不延伸 tint／lifetime |
 | U1b | 核對 tint CPU/GPU stride 與位址一致 | cube/mesh pack、surface ABI、對應 GLSL sampler、tint verifier | ignored U1b review report | 核對首末合法 record／相鄰欄位／baseline-candidate 共用 layout；容量風險另列 | 完成 checkpoint；不順手擴增 registry 或材質 |

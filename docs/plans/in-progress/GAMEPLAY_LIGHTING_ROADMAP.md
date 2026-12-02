@@ -1,160 +1,170 @@
-# Server Gameplay Lighting Roadmap
+<a id="server-gameplay-lighting-roadmap"></a>
+# 伺服器遊戲光照路線圖
 
-This roadmap tracks the server-authoritative gameplay-lighting subsystem separately from the Vulkan renderer roadmap in `ROADMAP.md`.
+此路線圖追蹤由伺服器主導的遊戲光照子系統，與 `ROADMAP.md` 中的 Vulkan 渲染器路線圖分開。
 
-## GL0 — Server-owned lighting semantics
+<a id="gl0--server-owned-lighting-semantics"></a>
+## GL0 — 伺服器主導的光照語意
 
-Status: **completed in Alpha 31 / extended in Alpha 32**
+狀態：**Alpha 31 已完成／Alpha 32 已擴充**
 
-- World data-pack block lighting rules.
-- Server-owned `emission_color`.
-- Join and successful `/reload` synchronization to capable Totem Lumen clients.
-- Alpha 32 adds optional server-only `gameplay_strength`.
+- 世界資料包的方塊光照規則。
+- 由伺服器主導的 `emission_color`。
+- 玩家加入及 `/reload` 成功時，將資料同步給支援此功能的 Totem Lumen 客戶端。
+- Alpha 32 新增僅供伺服器使用、可選的 `gameplay_strength`。
 
-## GL1 — Deterministic packed RGB gameplay field
+<a id="gl1--deterministic-packed-rgb-gameplay-field"></a>
+## GL1 — 決定性的打包 RGB 遊戲光場
 
-Status: **implemented; runtime validation pending**
+狀態：**已實作；執行時驗證待完成**
 
-| Decision | Baseline |
+| 決策項目 | 基準 |
 | --- | --- |
-| Spatial unit | `16 x 16 x 16` output core |
-| Rebuild read area | output core + 15-block halo |
-| Voxel storage | packed 16-bit RGB |
-| Channels | 4 bits each, `0..15` |
-| Combination | component-wise maximum |
-| Propagation | deterministic six-neighbor Minecraft-like propagation |
-| Minimum falloff | 1 level / block |
-| Maximum influence | 15 blocks |
-| Empty section allocation | none |
-| Commit policy | staged solve, core-only write |
-| Chunk readiness | loaded halo chunks must finish source scanning before solve |
-| Stale-result guard | per-chunk generation/load/readiness snapshot |
+| 空間單位 | `16 x 16 x 16` 輸出核心 |
+| 重建讀取範圍 | 輸出核心加上 15 格的周邊緩衝區（halo） |
+| 體素儲存 | 打包的 16 位元 RGB |
+| 色頻 | 每個 4 位元，`0..15` |
+| 混合 | 各色頻分別取最大值 |
+| 傳播 | 決定性的六鄰格 Minecraft 式傳播 |
+| 最小衰減 | 每方塊 1 級 |
+| 最大影響範圍 | 15 格 |
+| 空區段配置 | 不配置 |
+| 提交策略 | 分階段求解，只寫入核心 |
+| 區塊就緒條件 | 已載入的周邊區塊必須先完成光源掃描，才能求解 |
+| 過期結果防護 | 每區塊的 generation、載入及就緒狀態快照 |
 
-Implemented pieces:
+已實作項目：
 
-- sparse vanilla-emissive source index;
-- budgeted chunk source scans with `SCANNING` / `READY` state;
-- deterministic source ordering;
-- primitive FIFO propagation queue containing position + packed RGB only;
-- core/halo rebuild isolation;
-- per-chunk input generation guards;
-- dirty/convergence tracking;
-- periodic timings and counters.
+- 稀疏原版發光方塊的光源索引；
+- 受預算限制、具備 `SCANNING`／`READY` 狀態的區塊光源掃描；
+- 決定性的光源排序；
+- 只包含位置與打包 RGB 的基本型別 FIFO 傳播佇列；
+- 核心／周邊緩衝區重建隔離；
+- 每區塊的輸入 generation 防護；
+- 髒區與收斂狀態追蹤；
+- 定期耗時與計數器。
 
-The settled field must depend only on world state and lighting rules. Source discovery order, chunk load order and per-tick work budget may change completion time but must not change the final RGB field.
+收斂後的光場只能取決於世界狀態與光照規則。光源發現順序、區塊載入順序以及每 tick 工作預算可以影響完成時間，但不能改變最終 RGB 光場。
 
-## GL1.5 — Server-authoritative client field
+<a id="gl15--server-authoritative-client-field"></a>
+## GL1.5 — 伺服器權威的客戶端光場
 
-Status: **implemented; runtime validation pending**
+狀態：**已實作；執行時驗證待完成**
 
-- The server publishes only stable RGB sections.
-- Initial join performs a bounded full section sync.
-- Subsequent stable changes are sent as bounded section deltas.
-- Every payload carries a monotonic field revision and stale revisions are rejected client-side.
-- Client prediction remains available for immediate visual response.
-- A delivered server section removes the corresponding prediction override; untouched client cells fall back to authoritative server data.
+- 伺服器只發布穩定的 RGB 區段。
+- 首次加入時執行有界的完整區段同步。
+- 後續穩定變化以有界的區段增量傳送。
+- 每筆 payload 都包含單調遞增的光場 revision；客戶端會拒絕過期 revision。
+- 客戶端預測仍可提供即時視覺反應。
+- 收到伺服器區段後，移除對應的預測覆寫；未觸及的客戶端格子回退至伺服器權威資料。
 
-## GL1.6 — Balanced reload persistence
+<a id="gl16--balanced-reload-persistence"></a>
+## GL1.6 — 平衡的重新載入持久化
 
-Status: **implemented; runtime validation pending**
+狀態：**已實作；執行時驗證待完成**
 
-Persistence is a warm cache, not authoritative world state.
+持久化資料是暖快取，不是權威世界狀態。
 
-Stored per dimension:
+每個維度儲存：
 
-- indexed gameplay RGB sources;
-- stable RGB section values;
-- field revision;
-- format version;
-- deterministic solver version;
-- effective lighting-rule hash.
+- 已索引的遊戲 RGB 光源；
+- 穩定 RGB 區段值；
+- 光場 revision；
+- 格式版本；
+- 決定性求解器版本；
+- 實際生效的光照規則雜湊。
 
-Reload behavior:
+重新載入行為：
 
-1. validate cache format, solver version and lighting-rule hash;
-2. stage cached data by chunk without force-loading chunks;
-3. install warm source/section data when that chunk loads;
-4. expose validated warm sections immediately to avoid a dark reload flash;
-5. run normal source scans and deterministic core/halo rebuilds;
-6. replace provisional warm sections with reconciled solver output.
+1. 驗證快取格式、求解器版本與光照規則雜湊；
+2. 依區塊暫存快取資料，不強制載入區塊；
+3. 區塊載入時安裝暖快取的光源／區段資料；
+4. 立即公開驗證通過的暖快取區段，避免重新載入時閃黑；
+5. 執行一般光源掃描及決定性的核心／周邊緩衝區重建；
+6. 以核對後的求解器輸出取代暫定暖快取區段。
 
-Corrupt, oversized, solver-incompatible or rule-incompatible caches are discarded. Cache replacement is atomic where supported.
+損毀、過大、求解器不相容或規則不相容的快取都會丟棄。平台支援時以原子方式取代快取。
 
-## GL2 — Hostile spawning integration
+<a id="gl2--hostile-spawning-integration"></a>
+## GL2 — 敵對生物生成整合
 
-Status: **implemented in Alpha 32; runtime validation pending**
+狀態：**Alpha 32 已實作；執行時驗證待完成**
 
-- Replace only the hostile dark-enough light predicate, preserving the rest of Vanilla spawn-rule flow.
-- Keep Vanilla sky/dimension thresholds.
-- Read Totem Lumen RGB block light in O(1) for stable sections.
-- Reject natural hostile dark-spawn checks in dirty sections until convergence.
-- Apply per-entity RGB spectral sensitivity.
-- Built-in Nether-mob profile reduces red-light sensitivity.
+- 只取代敵對生物生成所需的「夠暗」光照判定，保留其餘原版生成規則流程。
+- 保留原版天空與維度閾值。
+- 對穩定區段以 O(1) 讀取 Totem Lumen RGB 方塊光。
+- 髒區段尚未收斂前，拒絕自然敵對生物的暗度生成檢查。
+- 套用個別實體的 RGB 光譜敏感度。
+- 內建地獄生物設定降低紅光敏感度。
 
-## GL3 — Dimension and temporal semantics
+<a id="gl3--dimension-and-temporal-semantics"></a>
+## GL3 — 維度與時間語意
 
-Status: **baseline implemented; extensions deferred**
+狀態：**基礎版本已實作；擴充延後**
 
-Current:
+目前：
 
-- visual flicker uses one stable gameplay intensity instead of per-tick relighting;
-- daylight/sky remains a cheap query-time term rather than RGB-cache rebuild work;
-- optional dimension environment RGBA, with four integer channels from 0 through 15, can affect spawning without being stored in every voxel.
+- 視覺閃爍使用穩定的遊戲用光照強度，不會每 tick 重新照明；
+- 日光／天空光仍在查詢時低成本計算，不觸發 RGB 快取重建；
+- 可選的維度環境 RGBA 由四個 0 至 15 的整數色頻組成，能影響生成判定，但不會存入每個體素。
 
-Deferred:
+延後：
 
-- gameplay-significant pulsing lights with cached spatial contribution + dynamic scalar state;
-- custom daylight curves per dimension;
-- weather-specific spectral environment rules.
+- 對遊戲規則有影響的脈衝光，使用快取空間貢獻加動態純量狀態；
+- 各維度自訂日光曲線；
+- 天氣專屬的光譜環境規則。
 
-## GL4 — Profiling and scale validation
+<a id="gl4--profiling-and-scale-validation"></a>
+## GL4 — 效能分析與規模驗證
 
-Status: **next validation gate**
+狀態：**下一個驗收關卡**
 
-| Scenario | Acceptance target |
+| 情境 | 驗收目標 |
 | --- | --- |
-| Idle loaded world | < 0.2 ms/tick additional lighting work |
-| Normal play | < 0.75 ms/tick |
-| Heavy lighting changes | < 1.5 ms/tick typical |
-| Hard lighting processing ceiling | ~2.0 ms/tick server-wide |
-| Dirty backlog | safe: may suppress hostile spawns, never permits stale-dark spawns |
-| Dedicated server | no client/Vulkan class initialization |
+| 閒置且已載入的世界 | 額外光照工作 < 0.2 ms/tick |
+| 一般遊玩 | < 0.75 ms/tick |
+| 大量光照變更 | 一般 < 1.5 ms/tick |
+| 光照處理硬上限 | 全伺服器約 2.0 ms/tick |
+| 髒區待處理佇列 | 安全：可抑制敵對生物生成，但絕不允許依過期暗度生成 |
+| 專用伺服器 | 不初始化任何 client／Vulkan 類別 |
 
-Required tests:
+必要測試：
 
-1. same saved world loaded repeatedly produces the same settled field hash;
-2. source-order shuffle produces the same field hash;
-3. A→B and B→A chunk load order produce the same field hash;
-4. different per-tick work budgets produce the same settled field hash;
-5. repeated light placement/removal at section and chunk boundaries;
-6. four-chunk intersection propagation;
-7. chunk unload/reload rejects stale jobs;
-8. warm reload shows cached light immediately then reconciles without incorrect chunk flashes;
-9. `/reload` invalidates incompatible warm data and changes RGB/gameplay strength correctly;
-10. dedicated server/client stable-field parity;
-11. long-running memory/source-count stability.
+1. 重複載入同一存檔世界，得到相同的收斂光場雜湊；
+2. 打亂光源順序，得到相同光場雜湊；
+3. A→B 與 B→A 的區塊載入順序，得到相同光場雜湊；
+4. 使用不同每 tick 工作預算，得到相同收斂光場雜湊；
+5. 在區段與區塊邊界反覆放置／移除光源；
+6. 四區塊交會處的傳播；
+7. 卸載／重載區塊時拒絕過期工作；
+8. 暖快取重載立即顯示快取光照，隨後完成核對且不出現錯誤區塊閃爍；
+9. `/reload` 使不相容的暖資料失效，並正確改變 RGB／遊戲強度；
+10. 專用伺服器與客戶端的穩定光場一致；
+11. 長時間執行的記憶體／光源數量穩定。
 
-## GL5 — Production hardening
+<a id="gl5--production-hardening"></a>
+## GL5 — 正式環境強化
 
-Status: **planned after profiling**
+狀態：**效能分析後再規劃**
 
-Potential work, only if measurements justify it:
+僅在量測結果支持時考慮：
 
-- profile-driven sparse/compressed section persistence if disk/RAM measurements justify it;
-- selective data-pack reload invalidation by affected block IDs;
-- more compact source/index maps;
-- configurable server budgets;
-- administration/debug commands for RGB value, dirty status, field revision and queue depth;
-- compatibility hooks for other server mods that alter hostile-spawn rules.
+- 如果磁碟／RAM 量測結果支持，依分析結果採用稀疏／壓縮的區段持久化；
+- 依受影響的方塊 ID，選擇性使資料包重載資料失效；
+- 更精簡的光源／索引映射；
+- 可設定的伺服器預算；
+- 查詢 RGB 值、髒區狀態、光場 revision 與佇列深度的管理／除錯命令；
+- 與其他更改敵對生物生成規則的伺服器模組相容的掛接點。
 
-## Non-goals
+<a id="non-goals"></a>
+## 不在目標內
 
-The server subsystem will not become a second renderer. The following remain client-only unless a future gameplay mechanic explicitly requires a cheap deterministic approximation:
+伺服器子系統不會成為第二套渲染器。以下項目仍僅限客戶端，除非未來遊戲機制明確需要低成本、決定性的近似值：
 
-- GI/light bounce;
-- reflection/refraction;
-- temporal accumulation/denoise;
-- volumetrics;
-- physically correct sun shadows;
-- visual animation/flicker;
-- Vulkan compute or hardware ray tracing.
+- GI／光反彈；
+- 反射／折射；
+- 時間累積／降噪；
+- 體積效果；
+- 物理正確的日光陰影；
+- 視覺動畫／閃爍；
+- Vulkan compute 或硬體光線追蹤。

@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- In Video Settings, select Lumia to choose how often sunlight updates as the sun moves. The default is Every Frame. The 60 Hz and 30 Hz options retain the selected shadow quality. Block edits, moving entities and changes to the sampled area still refresh their shadows immediately.
-- Lumia now reuses terrain column heights as the camera moves.
-- In a fixed village view on an RTX 5060 Ti at 1920×1080, 32 chunks and full effects, changing Every Frame to 30 Hz reduced daylight probe updates from 57.7 to 29.9 per second. Average frame rate across three 12-second samples per setting rose from 57.8 to 64.0 FPS. Results vary by scene and GPU.
+- 在影像設定選擇 Lumia 後，可設定太陽移動時陽光更新的頻率，預設為 Every Frame。60 Hz 和 30 Hz 選項會保留所選陰影品質；方塊編輯、實體移動及取樣區域變化仍會立即刷新陰影。
+- Lumia 現在會在攝影機移動時重用地形柱高度。
+- 在 RTX 5060 Ti、1920×1080、32 區塊和完整效果的固定村莊視角中，從 Every Frame 改為 30 Hz，日光探針更新由每秒 57.7 次降為 29.9 次。每個設定各取三次 12 秒樣本，平均幀率由 57.8 升至 64.0 FPS；結果會依場景與 GPU 而異。

@@ -1,55 +1,60 @@
-# P16 MoltenVK pipeline stall
+# P16 MoltenVK 管線停滯
 
-## Runtime finding
+<a id="runtime-finding"></a>
+## 執行時發現
 
-Alpha 34 fixed the LWJGL `MemoryStack` overflow during `vkCreateShaderModule`, but Apple Silicon runtime logs exposed the next blocking stage:
+Alpha 34 修正了 `vkCreateShaderModule` 期間 LWJGL `MemoryStack` 溢位，但 Apple Silicon 執行日誌顯示下一個阻塞階段：
 
 ```text
 P14B Vulkan pipeline creation START: shader=totem_lumen_p12_one_bounce_gi.comp
 ```
 
-with no matching `COMPLETE` before the client became unresponsive. The Alpha 34 P16 monolithic compute shader was approximately 64k GLSL characters and 165k bytes of O0 SPIR-V.
+在客戶端失去回應前沒有對應的 `COMPLETE`。Alpha 34 的 P16 單體 compute 著色器約為 64k 個 GLSL 字元、165k 位元組的 O0 SPIR-V。
 
-MoltenVK must translate SPIR-V to MSL and compile a Metal pipeline during `vkCreateComputePipelines`. That work must never block Minecraft's render thread.
+MoltenVK 必須在 `vkCreateComputePipelines` 期間將 SPIR-V 轉換成 MSL 並編譯 Metal 管線；此工作絕不能阻塞 Minecraft 渲染執行緒。
 
-## Alpha 35 result
+<a id="alpha-35-result"></a>
+## Alpha 35 結果
 
-Alpha 35 moved main-GI pipeline creation to a dedicated daemon worker. Runtime testing on Apple M4 + MoltenVK 1.4.2 confirmed that Minecraft remained responsive, but the background pipeline still did not complete after more than five minutes. The player could enter the world and use debug controls, while Totem Lumen stayed on vanilla rendering because `P5 stable GPU lookup READY` could not occur until the monolithic pipeline existed.
+Alpha 35 將主要 GI 管線建立移至專屬 daemon worker。Apple M4 + MoltenVK 1.4.2 執行測試確認 Minecraft 保持回應，但背景管線超過五分鐘仍未完成。玩家可進入世界並使用除錯控制；由於單體管線建立前無法達到 `P5 stable GPU lookup READY`，Totem Lumen 維持原版繪圖。
 
-This established that background threading was necessary but insufficient: the monolithic P12-P16 driver compile itself had become impractical on the tested Apple path.
+這證明背景執行緒雖然必要，但還不夠：P12–P16 單體驅動編譯本身在測試的 Apple 路徑上已不切實際。
 
-## Alpha 36 accepted resolution
+<a id="alpha-36-accepted-resolution"></a>
+## Alpha 36 採納的解法
 
-Alpha 36 changes the pipeline boundary rather than extending timeouts:
+Alpha 36 調整管線邊界，不再延長逾時時間：
 
-1. P12-P15 becomes the base compute pipeline and remains the renderer readiness gate.
-2. P16 reflection/roughness becomes an independent second compute pass over the same scene SSBO.
-3. A compute-to-compute buffer barrier connects the base pixel writes to the reflection pass.
-4. P16 shader and driver pipeline compilation run independently on a daemon worker.
-5. If P16 compilation is slow or fails, the P12-P15 renderer remains usable; only reflections are unavailable.
-6. The P16 monolithic Java shader injection is disabled.
-7. Large SPIR-V data remains on native heap memory rather than LWJGL `MemoryStack`.
+1. P12–P15 成為基礎 compute 管線，並維持為渲染器就緒門檻。
+2. P16 反射／粗糙度成為使用同一場景 SSBO 的獨立第二個 compute pass。
+3. 透過 compute-to-compute buffer barrier 連接基礎像素寫入與反射 pass。
+4. P16 著色器和驅動管線由 daemon worker 獨立編譯。
+5. P16 編譯緩慢或失敗時，P12–P15 渲染器仍可使用；只有反射不可用。
+6. 停用 P16 單體 Java 著色器注入。
+7. 大型 SPIR-V 資料保留在 native heap，不使用 LWJGL `MemoryStack`。
 
-Alpha 36 CI records the following O0 shader sizes:
+Alpha 36 CI 記錄的 O0 著色器大小如下：
 
-| Pass | GLSL chars | SPIR-V bytes |
+| Pass | GLSL 字元數 | SPIR-V 位元組數 |
 | --- | ---: | ---: |
-| P12-P15 base | 60,796 | 157,952 |
-| P16 reflection | 40,898 | 107,128 |
+| P12–P15 基礎 | 60,796 | 157,952 |
+| P16 反射 | 40,898 | 107,128 |
 
-A shaderc performance-optimization experiment for the split reflection pass was rejected: it expanded that shader to 1,515,084 bytes and took about 20 seconds to compile in CI. O0 is therefore the accepted production path for both passes at this milestone.
+拆分反射 pass 的 shaderc 效能最佳化實驗遭否決：該著色器膨脹至 1,515,084 位元組，CI 編譯約需 20 秒。因此在此里程碑中，兩個 pass 的正式路徑皆採用 O0。
 
-The detailed synchronization and readiness contract is recorded in `P16_MULTIPASS_SPLIT.md`.
+詳細同步與就緒契約記錄於 `P16_MULTIPASS_SPLIT.md`。
 
-## Persistent pipeline cache follow-up
+<a id="persistent-pipeline-cache-follow-up"></a>
+## 持久管線快取後續工作
 
-A device/driver-compatible persistent `VkPipelineCache`, keyed by pipeline-cache compatibility and Totem Lumen shader revision, is still useful to reduce repeated startup compilation.
+依管線快取相容性與 Totem Lumen 著色器修訂識別、相容裝置／驅動的持久 `VkPipelineCache`，仍有助於減少重複啟動時的編譯。
 
-It is now an optimization only. Alpha 36 correctness and base-renderer availability must not depend on a warm cache or on P16 pipeline readiness.
+它現在僅是最佳化。Alpha 36 的正確性與基礎渲染器可用性不得依賴暖快取或 P16 管線就緒。
 
-## Runtime gates
+<a id="runtime-gates"></a>
+## 執行時驗收門檻
 
-The base renderer should become ready independently:
+基礎渲染器應能獨立就緒：
 
 ```text
 Background shader prewarm COMPLETE
@@ -58,7 +63,7 @@ Background Vulkan pipeline creation COMPLETE
 P5 stable GPU lookup READY
 ```
 
-P16 then has its own optional readiness sequence:
+P16 隨後具有獨立、可選的就緒序列：
 
 ```text
 P16 split pipeline creation START
@@ -66,8 +71,8 @@ P16 split pipeline creation COMPLETE
 P16 multipass reflection READY
 ```
 
-The critical Alpha 36 invariant is:
+Alpha 36 的關鍵不變條件：
 
-> `P5 stable GPU lookup READY` must not wait for `P16 split pipeline creation COMPLETE`.
+> `P5 stable GPU lookup READY` 不得等待 `P16 split pipeline creation COMPLETE`。
 
-If the second sequence is slow or fails, Minecraft and the P12-P15 Totem Lumen renderer must remain responsive and visible.
+若第二個序列緩慢或失敗，Minecraft 與 P12–P15 Totem Lumen 渲染器必須保持回應且可見。

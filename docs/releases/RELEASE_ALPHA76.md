@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Minecraft RGB now preloads nearby blocks that emit light in their current state. Shroomlights, glowstone and lit furnaces can illuminate terrain as it comes into view.
-- The preload gives nearby lights and lights along your route priority. Lava has a separate work budget so large pools leave time for other emitters.
-- Removing a nearby non-lava light or changing its color now prioritizes recomputing the surrounding terrain, reducing how long its old glow lingers.
+- Minecraft RGB 現在會預載附近當前狀態會發光的方塊。蕈光體、螢光石及點燃的熔爐能在地形進入視野時照亮它。
+- 預載會優先處理附近光源與路線上的光源。熔岩使用獨立工作預算，讓大熔岩池仍能留時間處理其他光源。
+- 移除附近非熔岩光源或改變其顏色時，現在會優先重新計算周圍地形，縮短舊光殘留時間。

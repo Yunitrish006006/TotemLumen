@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lit blast furnaces and smokers now cast the same warm light as a regular furnace. All three stop emitting light when idle.
-- Minecraft RGB preloads nearby emissive blocks and uses original texture colors when a block has no configured light color.
-- Pure Minecraft and Minecraft RGB are the default profile choices. Totem Lumen and Raster Ray remain opt-in beta rendering methods under Video Settings.
+- 點燃的高爐和煙燻爐現在會發出與一般熔爐相同的暖光。三者閒置時都不再發光。
+- Minecraft RGB 會預先載入附近的發光方塊；方塊沒有設定光色時，會使用原始紋理的顏色。
+- 預設可選的配置為純原版 Minecraft 與 Minecraft RGB。Totem Lumen 和 Raster Ray 仍是影像設定中需自行啟用的 Beta 繪圖方式。

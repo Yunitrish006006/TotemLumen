@@ -2,7 +2,7 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lumia now renders reflections and refraction on vanilla glass blocks and panes. Reflections strengthen at grazing angles, and thin panes bend the view less than full blocks.
-- Stained glass filters direct light by colour, so a lamp shining through red glass can cast red light onto the floor.
-- Refraction samples the visible opaque scene. Overlapping transparent surfaces are approximate.
-- Tested both classic transparency and improved transparency (OIT) in game on Linux with an NVIDIA RTX 5060 Ti. Windows and macOS passed shader pipeline checks.
+- Lumia 現在會在原版玻璃方塊和玻璃片上繪製反射與折射。斜視角會增強反射，薄玻璃片對背景的偏折小於完整方塊。
+- 染色玻璃會依顏色過濾直射光，因此穿過紅色玻璃的燈光可以在地板投下紅光。
+- 折射取樣可見的不透明場景；重疊透明表面的效果為近似計算。
+- 已在 Linux、NVIDIA RTX 5060 Ti 遊戲內測試傳統透明與改良透明（OIT）；Windows 與 macOS 已通過著色器管線檢查。

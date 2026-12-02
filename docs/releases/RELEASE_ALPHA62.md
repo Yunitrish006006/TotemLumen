@@ -2,8 +2,8 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Minecraft Pure now uses vanilla terrain lighting when you or another player holds a torch, lantern or other light source.
-- In Minecraft RGB, overlapping hand lights now keep the strongest contribution in each color channel. Two identical torches at the same position light a wall as brightly as one. Different colors can still mix.
-- The bundled default lighting pack now uses 1× brightness for a smoother gradient around placed lights. Custom packs can select their own multiplier.
+- 在 Minecraft Pure 中，自己或其他玩家手持火把、燈籠等光源時，地形現在使用原版光照。
+- Minecraft RGB 中重疊的手持光現在會在每個色頻保留最強的貢獻。同一位置的兩支相同火把照亮牆面的亮度與一支相同，不同顏色仍可混合。
+- 內建預設光照包現在使用 1× 亮度，使放置光源周圍的漸層更平順；自訂資料包可選擇自己的倍率。
 
-Raster Ray and the full Vulkan renderer remain experimental.
+Raster Ray 與完整 Vulkan 渲染器仍屬實驗性功能。

@@ -151,7 +151,7 @@ shaderc native SHA-256：
 以下是具完整 provenance 的 v2 單次 export，不是重複測試平均，也不是 compiler 效能排名。
 同一 JVM 依序編譯 bootstrap/full/reflection，首次 shaderc compile 的初始化／暖機效應與後兩者不同。
 
-| Shader | GLSL bytes | SPIR-V bytes | shaderc compile | functions | instructions |
+| Shader | GLSL 位元組 | SPIR-V 位元組 | shaderc 編譯時間 | 函式數 | 指令數 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | bootstrap | 6,815 | 19,308 | 726.079 ms | 9 | 1,206 |
 | full | 136,357 | 314,192 | 242.293 ms | 138 | 19,381 |
@@ -159,12 +159,12 @@ shaderc native SHA-256：
 
 先前初次 export 的 full/reflection 分別為 62.289/50.043 ms；兩輪三份 GLSL 與 SPIR-V SHA 完全一致。差異不是 shader 優化，顯示單次計時不能拿來宣稱 speedup。兩輪均未使用應用程式 SPIR-V cache。
 
-| Native probe | 觀測 | 可支持的結論 |
+| 原生探測 | 觀測 | 可支持的結論 |
 | --- | --- | --- |
-| bootstrap empty application cache | pipeline create 56.630 ms；feedback valid、applicationCacheHit=false | 此次未由傳入的應用程式快取命中；不代表 driver disk cache 全冷 |
+| bootstrap 應用程式空快取 | pipeline create 56.630 ms；feedback valid、applicationCacheHit=false | 此次未由傳入的應用程式快取命中；不代表 driver disk cache 全冷 |
 | bootstrap imported cache，獨立 JVM | pipeline create 4.558 ms；feedback valid、applicationCacheHit=true | 此 seed 確實可跨 process 重用；只有單對樣本，不外推到 full |
-| full empty application cache | process 120.236 s 超時；PIPELINE START 已觀測，無 COMPLETE/result.json | 無世界／dispatch 時仍在 driver 建立階段等待；不是完成耗時 120 秒 |
-| reflection empty application cache | process 120.207 s 超時；PIPELINE START 已觀測，無 COMPLETE/result.json | 與 full 相同，保留截尾觀測；不能宣稱編譯失敗或已完成 |
+| full 應用程式空快取 | process 120.236 s 超時；PIPELINE START 已觀測，無 COMPLETE/result.json | 無世界／dispatch 時仍在 driver 建立階段等待；不是完成耗時 120 秒 |
+| reflection 應用程式空快取 | process 120.207 s 超時；PIPELINE START 已觀測，無 COMPLETE/result.json | 與 full 相同，保留截尾觀測；不能宣稱編譯失敗或已完成 |
 
 原始證據：
 - `build/reports/compile-research/cr0-export-v2-20261001/manifest.json` 與三份 GLSL/SPIR-V。
@@ -262,7 +262,7 @@ shared-filtered-trace 將 p15TraceFiltered 的一般層與 terminal 層放入同
 
 暖快取資料支持此 harness 能跨 process 重用兩份 reflection pipeline。原版與候選時間範圍重疊，這裡不做暖快取速度優劣結論；玩家實際啟動還包含其他管線與初始化。
 
-| Shader | 原版 SPIR-V bytes | 候選 bytes | 原版／候選 OpFunctionCall 數 |
+| Shader | 原版 SPIR-V 位元組 | 候選位元組 | 原版／候選 OpFunctionCall 數 |
 | --- | ---: | ---: | ---: |
 | full | 314,192 | 313,952 | 378／377 |
 | reflection | 259,824 | 259,584 | 281／280 |
@@ -361,10 +361,10 @@ e136481ee4af3403408fe541cd25abfc8fbcd474f7fcd7aa329958b8778281c3。
 
 | 共用 helper 的 native 測試 | native 建立 | 回饋 |
 | --- | ---: | --- |
-| bootstrap empty cache | 66.756 ms | requested=true、valid=true、hit=false |
-| bootstrap imported cache | 19.446 ms | requested=true、valid=true、hit=true |
-| 原版 reflection imported cache | 35.904 ms | requested=true、valid=true、hit=true |
-| 候選 full imported cache | 36.015 ms | requested=true、valid=true、hit=true |
+| bootstrap 空快取 | 66.756 ms | requested=true、valid=true、hit=false |
+| bootstrap 匯入快取 | 19.446 ms | requested=true、valid=true、hit=true |
+| 原版 reflection 匯入快取 | 35.904 ms | requested=true、valid=true、hit=true |
+| 候選 full 匯入快取 | 36.015 ms | requested=true、valid=true、hit=true |
 
 這四筆驗證新 helper 的行為，**不拿來與舊 helper 的暖快取樣本計算速度提升**。皆通過 pNext 還原檢查，runtime provenance 的 helper／Result class 雜湊與實際 compiled bytes 相符；seed 未修改。
 
@@ -400,9 +400,9 @@ Java 25／Gradle 9.6.1 離線 `exportCompileResearch` 通過；三份 shaderc �
 
 | full SPIR-V 結構 | 原版 | direct-temporal |
 | --- | ---: | ---: |
-| bytes | 314,192 | 306,664 |
-| instructions | 19,381 | 18,930 |
-| functions | 138 | 135 |
+| 位元組 | 314,192 | 306,664 |
+| 指令數 | 19,381 | 18,930 |
+| 函式數 | 138 | 135 |
 | OpFunctionCall | 378 | 358 |
 
 候選 GLSL SHA：`f7ed7349bf52708d9f404da962407451c9947e903441cf926f857cc7926c3433`。
@@ -425,7 +425,7 @@ TotemWorkspace 仍無法辨識 `totem-lumen`；impact 回報無法辨識模組�
 
 ### CR3 原生結果與接續決策
 
-| RTX full probe | 結果 | 判讀 |
+| RTX full 探測 | 結果 | 判讀 |
 | --- | ---: | --- |
 | direct-temporal，empty application cache，120 秒窗口 | process 120.655 秒截止 | START、無 COMPLETE，沒有完成時間／seed |
 | 同一候選，新的獨立 JVM／empty application cache，900 秒窗口 | process 900.808 秒截止 | START、無 COMPLETE，沒有完成時間／seed |

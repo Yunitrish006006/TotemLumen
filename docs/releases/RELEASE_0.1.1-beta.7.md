@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Select **Lumia** in Video Settings to adjust shadow quality, local lights, world reflections and entity ray tracing. These controls use the existing settings shared with other profiles.
-- While Lumia prepares its shaders, the profile selector keeps showing Lumia and its controls remain available. Changes persist after restarting Minecraft.
+- 在影像設定選擇 **Lumia** 後，可調整陰影品質、局部光源、世界反射與實體光線追蹤。這些控制項沿用與其他配置共用的既有設定。
+- Lumia 準備著色器時，配置選擇器仍會顯示 Lumia，控制項也保持可用；變更在重新啟動 Minecraft 後仍會保留。
