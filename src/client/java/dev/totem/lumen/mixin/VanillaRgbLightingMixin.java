@@ -1,7 +1,7 @@
 package dev.totem.lumen.mixin;
 
 import com.mojang.blaze3d.vertex.QuadInstance;
-import dev.totem.lumen.integration.VanillaRgbLighting;
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.resources.model.geometry.BakedQuad;

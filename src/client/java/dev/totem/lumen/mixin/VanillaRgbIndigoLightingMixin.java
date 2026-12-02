@@ -3,7 +3,7 @@ package dev.totem.lumen.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.totem.lumen.integration.LumiaTerrainMaterials;
 import dev.totem.lumen.integration.LumiaPipelines;
-import dev.totem.lumen.integration.VanillaRgbLighting;
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import dev.totem.lumen.render.RendererSettings;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;

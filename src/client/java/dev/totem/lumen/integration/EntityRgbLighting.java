@@ -1,5 +1,7 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
+
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.Minecraft;

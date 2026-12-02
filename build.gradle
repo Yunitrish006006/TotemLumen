@@ -235,7 +235,7 @@ tasks.register('verifyRgbDaylightBalance', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('clientClasses')
     classpath = sourceSets.client.runtimeClasspath + sourceSets.main.runtimeClasspath
-    mainClass = 'dev.totem.lumen.integration.RgbDaylightBalanceVerifier'
+    mainClass = 'dev.totem.lumen.profile.rgb.RgbDaylightBalanceVerifier'
 }
 
 tasks.named('check') {

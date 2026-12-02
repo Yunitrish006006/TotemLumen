@@ -48,7 +48,7 @@
 從伺服器同步或本機預測取得每格 RGBA，再把結果套用到 Minecraft 的地形與實體。前置可先完成[共用光值、伺服器與連線](#共用基礎)。
 
 - [ ] **本機預測。** 在 [ClientGameplayLightPredictor](../../../src/client/java/dev/totem/lumen/integration/ClientGameplayLightPredictor.java) 依次重寫區塊掃描、單次編輯的即時預測、分 tick 重建。逐步保留 `ClientGameplayLightField` 對預測值、伺服器值與髒區段的管理。用 Minecraft RGB 快速放置與移除火把，確認延遲到達的伺服器結果能校正畫面，再切換 profile、世界並重連。執行 `gradle test --tests '*ClientRgbVisualLightSourceTest' --tests '*InactiveProfileWorkContractTest'` 及 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance`。
-- [ ] **地形與實體取樣。** 從 [VanillaRgbLighting](../../../src/client/java/dev/totem/lumen/integration/VanillaRgbLighting.java) 追區段光場、手持光到地形頂點和實體取樣。跑 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance verifyHeldLightShader`，在同一位置放燈、拆燈、手持光源並跨區塊，核對顏色與更新。
+- [ ] **地形與實體取樣。** 從 [VanillaRgbLighting](../../../src/client/java/dev/totem/lumen/profile/rgb/VanillaRgbLighting.java) 追區段光場、手持光到地形頂點和實體取樣。跑 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance verifyHeldLightShader`，在同一位置放燈、拆燈、手持光源並跨區塊，核對顏色與更新。
 - [ ] **重連與切換。** 測進入世界、切換維度、斷線重連與切換其他 profile。確認預測、伺服器區段和手持光的舊資料會清理，新資料能重新顯示。
 
 ## Totem Lumen

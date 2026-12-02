@@ -139,7 +139,7 @@ public final class ClientGameplayLightField {
     }
 
     /** Obtain once per terrain quad instead of doing a ThreadLocal lookup for every RGB sample. */
-    static LocalLookup localSampler() {
+    public static LocalLookup localSampler() {
         return localLookup.get();
     }
 
@@ -630,7 +630,7 @@ public final class ClientGameplayLightField {
     private record SpeculativeExpiry(Key key, long deadline) {
     }
 
-    static final class LocalLookup {
+    public static final class LocalLookup {
         private String dimension;
         private int x;
         private int y;
@@ -642,7 +642,7 @@ public final class ClientGameplayLightField {
         private long heldSectionKey = Long.MIN_VALUE;
         private char[] heldValues;
 
-        int packedAtCurrentDimension(int x, int y, int z) {
+        public int packedAtCurrentDimension(int x, int y, int z) {
             String dim = activeDimension;
             int sx = x >> 4, sy = y >> 4, sz = z >> 4;
             char[] section = sectionValues(dim, sx, sy, sz);
@@ -661,7 +661,7 @@ public final class ClientGameplayLightField {
 
         // The interpolation footprint is at most two cells on each axis. At a section
         // boundary the caller must still sample both sides, including held lighting.
-        boolean interpolationSectionEmpty(int x, int y, int z) {
+        public boolean interpolationSectionEmpty(int x, int y, int z) {
             if ((x & 15) == 15 || (y & 15) == 15 || (z & 15) == 15) return false;
             String dim = activeDimension;
             int sx = x >> 4, sy = y >> 4, sz = z >> 4;
