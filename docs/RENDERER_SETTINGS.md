@@ -36,7 +36,10 @@ The GPU path keeps using CPU terrain until its native pipelines and atlas are
 ready. It returns to CPU terrain when the atlas exceeds 1,024 non-empty light
 sections, an upload fails, or a draw pipeline is unavailable. Atlas updates are
 coalesced at intervals of 250 ms, so changes may appear later than on the CPU
-path. Diagnostics log the selected active path and upload bytes and duration.
+path. The GPU atlas stays resident; only changed sections are uploaded, and the
+section index is rebuilt when sections are added or removed. The CPU still
+constructs and compares a combined snapshot when the light field changes.
+Diagnostics log the active path, changed sections, uploaded bytes and duration.
 Vulkan resource ownership and completion fences are managed by Minecraft's GPU
 device; no additional player-side tools are required.
 

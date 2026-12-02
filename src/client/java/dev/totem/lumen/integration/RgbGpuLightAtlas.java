@@ -15,6 +15,7 @@ import dev.totem.lumen.TotemLumenClient;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * GPU copy of the combined server/predicted and held-light field.
@@ -27,7 +28,7 @@ public final class RgbGpuLightAtlas {
     private static final int TILE_WIDTH = 8;
     private static final int TILE_HEIGHT = 256;
     private static final int ATLAS_WIDTH = COLUMNS * TILE_WIDTH;
-    // Limit expensive snapshot merging and full texture uploads to four attempts per second.
+    // Coalesce light changes and snapshot merges to at most four attempts per second.
     private static final long UPDATE_INTERVAL_NANOS = 250_000_000L;
     private static final BindGroupLayout LAYOUT = BindGroupLayout.builder()
             .withUniform("RgbFieldAtlas", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -35,6 +36,7 @@ public final class RgbGpuLightAtlas {
             .build();
     private static final List<Retired> retired = new ArrayList<>();
     private static Resources current;
+    private static Map<RgbGpuAtlasPlan.Key, RgbGpuAtlasPlan.Entry> slots = Map.of();
     private static long generation = Long.MIN_VALUE;
     private static String activeDimension;
     private static long uploads;
@@ -60,7 +62,7 @@ public final class RgbGpuLightAtlas {
         pass.setUniform("RgbFieldIndex", current.indexView, sampler);
     }
 
-    /** Rebuilds a complete, immutable generation before making it available for drawing. */
+    /** Keeps stable atlas slots and uploads the changed sections before publishing a generation. */
     public static boolean prepare(String dimension) {
         reapRetired();
         long start = System.nanoTime();
@@ -85,61 +87,74 @@ public final class RgbGpuLightAtlas {
             return false;
         }
 
-        // Each row accommodates 64 sections. The shader uses this same tile layout.
-        int atlasHeight = Math.max(1, (snapshot.sections().size() + COLUMNS - 1) / COLUMNS) * TILE_HEIGHT;
+        GpuDevice gpu = RenderSystem.getDevice();
+        boolean reuse = ready && current != null && current.device == gpu && dimension.equals(activeDimension);
         Resources replacement = null;
-        try (var pixels = new NativeImage(ATLAS_WIDTH, atlasHeight, true);
-             var index = new NativeImage(HASH_SIZE, 4, true)) {
-            // Index row 3 holds slot+1, so zero remains the empty-bucket marker.
-            boolean[] occupied = new boolean[HASH_SIZE];
-            int slot = 0;
-            for (var section : snapshot.sections()) {
-                int bucket = hash(section.x(), section.y(), section.z()) & (HASH_SIZE - 1);
-                while (occupied[bucket]) bucket = (bucket + 1) & (HASH_SIZE - 1);
-                occupied[bucket] = true;
-                index.setPixelABGR(bucket, 0, section.x());
-                index.setPixelABGR(bucket, 1, section.y());
-                index.setPixelABGR(bucket, 2, section.z());
-                index.setPixelABGR(bucket, 3, slot + 1);
-                char[] values = section.values();
-                int x0 = (slot % COLUMNS) * TILE_WIDTH;
-                int y0 = (slot / COLUMNS) * TILE_HEIGHT;
-                for (int y = 0; y < 16; y++) {
-                    for (int z = 0; z < 16; z++) {
-                        for (int x = 0; x < 16; x += 2) {
-                            int cell = (y << 8) | (z << 4) | x;
-                            int pair = values[cell] | (values[cell + 1] << 16);
-                            pixels.setPixelABGR(x0 + x / 2, y0 + y * 16 + z, pair);
+        try {
+            RgbGpuAtlasPlan plan = RgbGpuAtlasPlan.build(snapshot.sections(), reuse ? slots : Map.of());
+            // A fixed allocation keeps slots stable as sections are added and removed. Only
+            // referenced slots are sampled; the unused texels need not be initialized.
+            Resources destination = reuse ? current : (replacement = Resources.create(gpu, MAX_SECTIONS / COLUMNS * TILE_HEIGHT));
+            boolean writeIndex = !reuse || plan.indexChanged();
+            long bytes = (long) plan.writes().size() * TILE_WIDTH * TILE_HEIGHT * 4;
+            try (var tile = new NativeImage(TILE_WIDTH, TILE_HEIGHT, false);
+                 var index = writeIndex ? new NativeImage(HASH_SIZE, 4, true) : null) {
+                var encoder = gpu.createCommandEncoder();
+                for (var entry : plan.writes()) {
+                    char[] values = entry.values();
+                    for (int y = 0; y < 16; y++) {
+                        for (int z = 0; z < 16; z++) {
+                            for (int x = 0; x < 16; x += 2) {
+                                int cell = (y << 8) | (z << 4) | x;
+                                tile.setPixelABGR(x / 2, y * 16 + z,
+                                        values[cell] | (values[cell + 1] << 16));
+                            }
                         }
                     }
+                    int slot = entry.slot();
+                    encoder.writeToTexture(destination.atlas, tile, 0, 0,
+                            (slot % COLUMNS) * TILE_WIDTH, (slot / COLUMNS) * TILE_HEIGHT);
                 }
-                slot++;
+                if (writeIndex) {
+                    int[] words = RgbGpuAtlasPlan.indexWords(plan.entries());
+                    for (int row = 0; row < 4; row++) {
+                        for (int bucket = 0; bucket < HASH_SIZE; bucket++) {
+                            index.setPixelABGR(bucket, row, words[row * HASH_SIZE + bucket]);
+                        }
+                    }
+                    encoder.writeToTexture(destination.index, index, 0, 0, 0, 0);
+                    bytes += HASH_SIZE * 4L * 4;
+                }
+                encoder.submit();
             }
-
-            GpuDevice gpu = RenderSystem.getDevice();
-            replacement = Resources.create(gpu, atlasHeight);
-            var encoder = gpu.createCommandEncoder();
-            encoder.writeToTexture(replacement.atlas, pixels, 0, 0, 0, 0);
-            encoder.writeToTexture(replacement.index, index, 0, 0, 0, 0);
-            encoder.submit();
-            retireCurrent();
-            current = replacement;
-            replacement = null;
+            if (!reuse) {
+                retireCurrent();
+                current = replacement;
+                replacement = null;
+            }
+            slots = plan.entries();
             activeDimension = dimension;
             generation = snapshot.generation();
             ready = true;
             rejectedDimension = null;
             rejectedGeneration = Long.MIN_VALUE;
             uploads++;
-            TotemLumenClient.LOGGER.info("RGB GPU atlas uploaded: sections={}, bytes={}, generation={}, uploads={}, ms={}",
-                    slot, (long) ATLAS_WIDTH * atlasHeight * 4 + HASH_SIZE * 4L * 4,
+            TotemLumenClient.LOGGER.info("RGB GPU atlas uploaded: sections={}, changed={}, index={}, bytes={}, residentBytes={}, generation={}, uploads={}, ms={}",
+                    slots.size(), plan.writes().size(), writeIndex, bytes,
+                    (long) ATLAS_WIDTH * (MAX_SECTIONS / COLUMNS * TILE_HEIGHT) * 4 + HASH_SIZE * 4L * 4,
                     generation, uploads, (System.nanoTime() - start) / 1_000_000.0);
             return true;
         } catch (RuntimeException | Error failure) {
             ready = false;
             rejectedDimension = dimension;
             rejectedGeneration = snapshot.generation();
-            if (replacement != null) replacement.close();
+            // A copy may have been submitted before the failure. Never reuse a possibly
+            // partially updated generation; retire it behind the GPU completion fence.
+            if (replacement != null) retire(replacement);
+            if (current != null) retireCurrent();
+            slots = Map.of();
+            activeDimension = null;
+            generation = Long.MIN_VALUE;
             TotemLumenClient.LOGGER.error("RGB GPU atlas upload failed", failure);
             return false;
         }
@@ -151,6 +166,7 @@ public final class RgbGpuLightAtlas {
         if (current != null) retireCurrent();
         activeDimension = null;
         generation = Long.MIN_VALUE;
+        slots = Map.of();
         rejectedDimension = null;
         rejectedGeneration = Long.MIN_VALUE;
         lastAttemptNanos = Long.MIN_VALUE;
@@ -182,16 +198,15 @@ public final class RgbGpuLightAtlas {
 
     private static void retireCurrent() {
         if (current == null) return;
-        var encoder = current.device.createCommandEncoder();
-        GpuFence fence = encoder.createFence();
-        encoder.submit();
-        retired.add(new Retired(current, fence));
+        retire(current);
         current = null;
     }
 
-    // Must match rgb_light_field.glsl; Java integer overflow matches GLSL uint wrapping.
-    private static int hash(int x, int y, int z) {
-        return x * 0x8da6b343 ^ y * 0xd8163841 ^ z * 0xcb1ab31f;
+    private static void retire(Resources resources) {
+        var encoder = resources.device.createCommandEncoder();
+        GpuFence fence = encoder.createFence();
+        encoder.submit();
+        retired.add(new Retired(resources, fence));
     }
 
     private record Retired(Resources resources, GpuFence fence) {}
