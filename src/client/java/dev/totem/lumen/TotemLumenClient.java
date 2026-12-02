@@ -143,7 +143,6 @@ public final class TotemLumenClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.totem.lumen.vulkan.VulkanDeferredDestruction.drain();
             LumiaPreparation.tick();
-            dev.totem.lumen.integration.RgbGpuLighting.tick(client);
             RasterLightingRenderer.tickPreparation();
             RendererBootstrap.tick();
             RendererSettings.RenderProfile renderProfile = RendererSettings.renderProfile();
@@ -284,7 +283,6 @@ public final class TotemLumenClient implements ClientModInitializer {
             RasterLightingScene.clear();
             LumiaScene.close();
             RasterLightingRenderer.reload();
-            dev.totem.lumen.integration.RgbGpuLighting.close();
             RasterMaterialCapture.close();
             RendererCompileProgressNotifier.reset();
             ClientGameplayLightPredictor.clear();

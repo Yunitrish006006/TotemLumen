@@ -185,7 +185,6 @@ public final class RendererSettings {
     private static final List<RenderProfile> STABLE_PROFILES = List.of(RenderProfile.MINECRAFT_PURE, RenderProfile.MINECRAFT_RGB);
     private static final List<RenderProfile> ALL_PROFILES = List.of(RenderProfile.values());
     private static volatile boolean betaRendering;
-    private static volatile boolean rgbGpuLightingEnabled;
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
     private static GiQuality giQuality = GiQuality.BALANCED;
@@ -216,7 +215,6 @@ public final class RendererSettings {
         try (InputStream input = Files.newInputStream(CONFIG_PATH)) {
             properties.load(input);
             betaRendering = parseBoolean(properties, "betaRendering", false);
-            rgbGpuLightingEnabled = parseBoolean(properties, "rgbGpuLightingEnabled", false);
             String savedProfile = properties.getProperty("renderProfile");
             if (savedProfile != null) {
                 renderProfile = parseRenderProfile(savedProfile, renderProfile);
@@ -313,16 +311,6 @@ public final class RendererSettings {
             return RenderProfile.MINECRAFT_PURE;
         }
         return preferred;
-    }
-
-    /** 玩家為 Minecraft RGB 選擇的光照路徑；預設使用 CPU 頂點光照。 */
-    public static boolean rgbGpuLightingEnabled() {
-        return rgbGpuLightingEnabled;
-    }
-
-    public static synchronized void toggleRgbGpuLighting() {
-        rgbGpuLightingEnabled = !rgbGpuLightingEnabled;
-        changed();
     }
 
     public static synchronized boolean rendererEnabled() {
@@ -704,7 +692,6 @@ public final class RendererSettings {
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
-        properties.setProperty("rgbGpuLightingEnabled", Boolean.toString(rgbGpuLightingEnabled));
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));
         properties.setProperty("giQuality", giQuality.name());

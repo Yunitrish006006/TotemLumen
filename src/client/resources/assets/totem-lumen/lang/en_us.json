@@ -1,7 +1,4 @@
 {
-  "screen.totem-lumen.rgb_lighting_path": "RGB lighting: %s",
-  "screen.totem-lumen.rgb_lighting_path.cpu": "CPU",
-  "screen.totem-lumen.rgb_lighting_path.gpu": "GPU RGBA terrain (experimental)",
   "hud.totem-lumen.raster.title": "Raster Ray",
   "hud.totem-lumen.raster.failed": "Raster Ray failed",
   "hud.totem-lumen.raster.world": "Waiting for world",
