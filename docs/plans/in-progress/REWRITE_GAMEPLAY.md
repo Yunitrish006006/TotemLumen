@@ -64,7 +64,7 @@
 `RASTER_RAY` 使用原生繪製的畫面和近景光照體積。其場景光源從方塊狀態和同步規則建立，相關規則先看[共用基礎](#共用基礎)。
 
 - [ ] **光源與體積。** 從 [RasterLightingScene](../../../src/client/java/dev/totem/lumen/integration/RasterLightingScene.java) 追方塊狀態到光照體積與區塊更新。跑 `gradle test --tests '*Raster*'`，確認光源、遮擋及視窗移動後的內容。
-- [ ] **材質與合成。** 從 [RasterMaterialCapture](../../../src/client/java/dev/totem/lumen/integration/RasterMaterialCapture.java) 到 [RasterLightingRenderer](../../../src/client/java/dev/totem/lumen/integration/RasterLightingRenderer.java) 追材質和畫面輸入。依[Raster Ray 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)測光照體積邊緣、解析度切換與資源重載。
+- [ ] **材質與合成。** 從 [RasterMaterialCapture](../../../src/client/java/dev/totem/lumen/profile/raster/RasterMaterialCapture.java) 到 [RasterLightingRenderer](../../../src/client/java/dev/totem/lumen/profile/raster/RasterLightingRenderer.java) 追材質和畫面輸入。依[Raster Ray 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)測光照體積邊緣、解析度切換與資源重載。
 
 ## Lumia
 

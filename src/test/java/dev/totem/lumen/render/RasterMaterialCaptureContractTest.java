@@ -39,7 +39,7 @@ class RasterMaterialCaptureContractTest {
     }
 
     @Test void captureIsOptInProfileGatedAndNeverEditsGameplayOrMeshes() throws Exception {
-        String source = Files.readString(Path.of("src/client/java/dev/totem/lumen/integration/RasterMaterialCapture.java"));
+        String source = Files.readString(Path.of("src/client/java/dev/totem/lumen/profile/raster/RasterMaterialCapture.java"));
         assertTrue(source.contains("Boolean.getBoolean(\"totem.lumen.rasterMaterialCapture\")"));
         assertTrue(source.contains("ENABLED && !failed && RendererSettings.rasterLightingEnabled()"));
         assertTrue(source.contains("finally { clearPending(); }"));
@@ -52,8 +52,8 @@ class RasterMaterialCaptureContractTest {
 
     @Test void rgbPreviewRequiresSameFrameCaptureAndNeverReadsNativeLitColour() throws Exception {
         var root = Path.of("src/client/java/dev/totem/lumen");
-        String capture = Files.readString(root.resolve("integration/RasterMaterialCapture.java"));
-        String renderer = Files.readString(root.resolve("integration/RasterLightingRenderer.java"));
+        String capture = Files.readString(root.resolve("profile/raster/RasterMaterialCapture.java"));
+        String renderer = Files.readString(root.resolve("profile/raster/RasterLightingRenderer.java"));
         String hook = Files.readString(root.resolve("mixin/LevelRendererTakeoverMixin.java"));
         assertTrue(capture.contains("ENABLED && RGB_PREVIEW"));
         assertTrue(capture.contains("ENABLED && PREVIEW && !RGB_PREVIEW"));

@@ -1,5 +1,9 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.raster.RasterMaterialCapture;
+
+import dev.totem.lumen.profile.raster.RasterLightingRenderer;
+
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.GpuDevice;

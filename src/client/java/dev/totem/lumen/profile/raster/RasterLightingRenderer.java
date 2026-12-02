@@ -1,5 +1,7 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.raster;
 
+import dev.totem.lumen.integration.CachedPipelinePreparation;
+import dev.totem.lumen.integration.RasterLightingScene;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -85,14 +87,14 @@ public final class RasterLightingRenderer {
         tickPreparation(RendererSettings.betaRendering());
     }
 
-    static void tickPreparation(boolean enabled) {
+    public static void tickPreparation(boolean enabled) {
         preparation.tick(enabled, sources -> {
             if (!BackendProbe.detect().vulkan()) throw new IllegalStateException("Raster Ray requires Vulkan");
             return preparationVariants();
         });
     }
 
-    static LinkedHashSet<RenderPipeline> preparationVariants() {
+    public static LinkedHashSet<RenderPipeline> preparationVariants() {
         var variants = new LinkedHashSet<>(List.of(LIGHTING, COMPOSITE));
         RasterMaterialCapture.addPreparationVariants(variants);
         return variants;

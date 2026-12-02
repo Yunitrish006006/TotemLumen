@@ -4,7 +4,7 @@ import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.totem.lumen.integration.LumiaGlassShaders;
 import dev.totem.lumen.integration.LumiaPreparation;
-import dev.totem.lumen.integration.RasterLightingRenderer;
+import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.render.RendererBootstrap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

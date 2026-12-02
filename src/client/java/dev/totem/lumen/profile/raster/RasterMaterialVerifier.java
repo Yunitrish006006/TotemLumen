@@ -1,4 +1,4 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.raster;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;

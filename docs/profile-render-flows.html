@@ -34,12 +34,12 @@ const flows={
    step('條件接管','完整幀就緒才取代原版','readyForWorldTakeover() → presentToWorldTarget()','在世界 render 入口檢查，成功呈現後取消原版世界繪製；HUD 仍由後續階段處理。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('P5StableLookupRenderer.java',C+'vulkan/P5StableLookupRenderer.java')])]}]},
  raster:{label:'RASTER_RAY',title:'Raster Ray',intro:'保留 Minecraft 原生世界幾何，再使用光照體積與後續合成處理支援的近景畫面。',boundary:'場景快照由 tick 更新，並非每幀都重新完整建立；資源或上傳尚未就緒時保留原版畫面。材質擷取是有條件的路徑。',lanes:[
   {title:'準備光照資料',time:'客戶端 tick／區塊變動',steps:[
-   step('tick','準備管線','RasterLightingRenderer.tickPreparation()','檢查可用性，準備 Raster Ray 需要的管線。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java'),ref('RasterLightingRenderer.java',C+'integration/RasterLightingRenderer.java')]),
+   step('tick','準備管線','RasterLightingRenderer.tickPreparation()','檢查可用性，準備 Raster Ray 需要的管線。',[ref('TotemLumenClient.java',C+'TotemLumenClient.java'),ref('RasterLightingRenderer.java',C+'profile/raster/RasterLightingRenderer.java')]),
    step('tick','更新光照體積快照','RasterLightingScene.tick()','依世界與區段更新場景資料，提供後續渲染。',[ref('RasterLightingScene.java',C+'integration/RasterLightingScene.java')])]},
   {title:'世界繪製與合成',time:'Minecraft LevelRenderer.render()',steps:[
-   step('世界入口','開始材質擷取幀','RasterMaterialCapture.beginFrame()','在世界 render 入口重設本幀狀態；Minecraft 繼續原生繪製。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('RasterMaterialCapture.java',C+'integration/RasterMaterialCapture.java')]),
+   step('世界入口','開始材質擷取幀','RasterMaterialCapture.beginFrame()','在世界 render 入口重設本幀狀態；Minecraft 繼續原生繪製。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('RasterMaterialCapture.java',C+'profile/raster/RasterMaterialCapture.java')]),
    step('可選擷取','記錄原生不透明材質','RasterMaterialCaptureMixin.totemLumen$rememberOpaque()','只有符合材質擷取條件時記錄。',[ref('RasterMaterialCaptureMixin.java',C+'mixin/RasterMaterialCaptureMixin.java')]),
-   step('世界 render 結尾','處理材質並呼叫光照渲染','RasterMaterialCapture.render() → RasterLightingRenderer.render()','檢查 profile、管線與資料；必要時按預算上傳光場。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('RasterLightingRenderer.java',C+'integration/RasterLightingRenderer.java')]),
+   step('世界 render 結尾','處理材質並呼叫光照渲染','RasterMaterialCapture.render() → RasterLightingRenderer.render()','檢查 profile、管線與資料；必要時按預算上傳光場。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('RasterLightingRenderer.java',C+'profile/raster/RasterLightingRenderer.java')]),
    step('GPU pass','先光照，再與原畫面合成','raster_ray.fsh → raster_ray_composite.fsh','依就緒狀態執行光照與合成；失敗時回到原版畫面。',[ref('raster_ray.fsh',S+'core/raster_ray.fsh'),ref('raster_ray_composite.fsh',S+'core/raster_ray_composite.fsh')])]}]},
  lumia:{label:'LUMIA',title:'Lumia',intro:'保留 Minecraft 原生世界繪製，在支援的 draw pass 綁定 Lumia 場景並選用 shader variant。',boundary:'地形、實體、雲、粒子與天氣有不同繪製接點；下方地形路線不能代表所有物件。資源或管線未就緒時使用對應的原生備援。',lanes:[
   {title:'資料與管線準備',time:'客戶端 tick／區塊更新',steps:[
