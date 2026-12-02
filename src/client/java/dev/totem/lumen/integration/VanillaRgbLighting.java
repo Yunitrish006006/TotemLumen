@@ -67,8 +67,7 @@ public final class VanillaRgbLighting {
             BlockPos pos,
             Direction faceDirection
     ) {
-        if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB
-                || RgbGpuLighting.active()) {
+        if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB) {
             return;
         }
         if (DIAGNOSTIC_LOGS.get() < 8) {
@@ -175,8 +174,7 @@ public final class VanillaRgbLighting {
             BlockPos pos,
             Direction faceDirection
     ) {
-        if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB
-                || RgbGpuLighting.active()) {
+        if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB) {
             return;
         }
         ClientGameplayLightField.LocalLookup light = ClientGameplayLightField.localSampler();
