@@ -7,7 +7,7 @@ Totem Lumen is a Minecraft 26.3 Fabric lighting mod with two deliberately separa
 
 The server gameplay subsystem never initializes or depends on Vulkan. A dedicated server can run Totem Lumen only for authoritative lighting/world rules, while compatible clients render the same server-owned emission colors with their local Vulkan renderer.
 
-開始人工重寫請看[人工重寫總綱與工作清單](docs/plans/MANUAL_REWRITE.md)；其他文件可從[文件分類索引](docs/README.md)查找。
+開始人工重寫請看[人工重寫總綱與工作清單](docs/plans/in-progress/MANUAL_REWRITE.md)；其他文件可從[文件分類索引](docs/README.md)查找。
 
 ## Project goals
 
@@ -144,7 +144,7 @@ Stop `runClient` before rebuilding, then start it again. The development client 
 - [`docs/technical/P16_MULTIPASS_SPLIT.md`](docs/technical/P16_MULTIPASS_SPLIT.md) — Alpha 36 pass boundaries, synchronization, fallback semantics and runtime validation.
 - [`docs/technical/PERSISTENT_VULKAN_PIPELINE_CACHE.md`](docs/technical/PERSISTENT_VULKAN_PIPELINE_CACHE.md) — Alpha 37 startup measurements, Alpha 38 VkPipelineCache persistence design, fallback semantics and validation gate.
 - [`docs/technical/SERVER_GAMEPLAY_LIGHTING.md`](docs/technical/SERVER_GAMEPLAY_LIGHTING.md) — authoritative RGB gameplay-lighting design, resource estimates, budgets and validation plan.
-- [`docs/plans/GAMEPLAY_LIGHTING_ROADMAP.md`](docs/plans/GAMEPLAY_LIGHTING_ROADMAP.md) — implementation phases and follow-up work for the server subsystem.
+- [`docs/plans/in-progress/GAMEPLAY_LIGHTING_ROADMAP.md`](docs/plans/in-progress/GAMEPLAY_LIGHTING_ROADMAP.md) — implementation phases and follow-up work for the server subsystem.
 - [`docs/technical/LIGHTING_WORLD_RULES.md`](docs/technical/LIGHTING_WORLD_RULES.md) — data-pack block lighting rule format.
 - [`docs/plans/PLANNING_INDEX.md`](docs/plans/PLANNING_INDEX.md) — index of planning documents and decision tables.
 
