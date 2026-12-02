@@ -2,10 +2,12 @@
 
 This file is the repository index for design plans and decision tables. Architectural decisions should be recorded in GitHub docs instead of existing only in chat history.
 
+計畫狀態分類：[進行中](in-progress/) · [已完成](completed/) · [功能總表](FEATURE_CATALOG.md)。目前各計畫仍有未完成工作或驗收，尚無整份已完成的計畫。完成後請依功能總表的維護方式歸檔並更新功能紀錄。
+
 | Area | Primary document | What is recorded |
 | --- | --- | --- |
-| Manual rewrite | [人工重寫總綱](MANUAL_REWRITE.md) | Source map, ordered subsystem checklists and verification steps in Traditional Chinese |
-| Current update execution | [`UPDATE_EXECUTION_PLAN.md`](UPDATE_EXECUTION_PLAN.md) | ordered update tasks, dependencies, acceptance gates and per-task execution checkpoints |
+| Manual rewrite | [人工重寫總綱](in-progress/MANUAL_REWRITE.md) | Source map, ordered subsystem checklists and verification steps in Traditional Chinese |
+| Current update execution | [`UPDATE_EXECUTION_PLAN.md`](in-progress/UPDATE_EXECUTION_PLAN.md) | ordered update tasks, dependencies, acceptance gates and per-task execution checkpoints |
 | Performance renderer references | [`PERFORMANCE_RENDERER_REFERENCE_STUDY.md`](../research/PERFORMANCE_RENDERER_REFERENCE_STUDY.md) | official-source comparison of Sodium, Iris, Complementary, VulkanMod, Nvidium, Distant Horizons and PTGI; Lumen residency/per-pass priorities |
 | Whole project architecture | [`ARCHITECTURE.md`](../ARCHITECTURE.md) | Vulkan/client vs common/server boundaries, authority model, package direction |
 | Renderer phases | [`ROADMAP.md`](../ROADMAP.md) | P0+ renderer milestones and runtime validation gates |
@@ -20,10 +22,10 @@ This file is the repository index for design plans and decision tables. Architec
 | P17 dynamic entities | [`P17_DYNAMIC_ENTITIES.md`](../technical/P17_DYNAMIC_ENTITIES.md) | Player/LivingEntity renderer capture, section/global broad phase, generic material ABI, upload optimizations, runtime coverage and remaining renderer families |
 | P18 resource-pack / LabPBR | [`P18_RESOURCE_PACK_LABPBR.md`](../technical/P18_RESOURCE_PACK_LABPBR.md) | renderer-resolved texture identity, LabPBR decode/shading, animated PBR textures, alpha coverage and P18D fidelity follow-ups |
 | Renderer settings / render profiles | [`RENDERER_SETTINGS.md`](../technical/RENDERER_SETTINGS.md) | Alpha 59 Video Settings integration, Quality & Performance render profile UI, current quality ranges and runtime ABI |
-| Lumen profile performance experiments | [`LUMEN_PROFILE_PERFORMANCE_PLAN.md`](LUMEN_PROFILE_PERFORMANCE_PLAN.md) | Alpha 60 Apple M4 baseline, reproducible measurements, lookup/lifecycle gates, primary-hit reuse, GI follow-up and conditional rasterized-primary prototype |
-| Lumen profile compilation research | [`LUMEN_COMPILE_RESEARCH_PLAN.md`](LUMEN_COMPILE_RESEARCH_PLAN.md) | CR0 exact-shader exports, CR2 shared trace/cache diagnostics, CR3 direct-temporal specialization; isolated Vulkan timing with unchanged quality and FPS gates |
+| Lumen profile performance experiments | [`LUMEN_PROFILE_PERFORMANCE_PLAN.md`](in-progress/LUMEN_PROFILE_PERFORMANCE_PLAN.md) | Alpha 60 Apple M4 baseline, reproducible measurements, lookup/lifecycle gates, primary-hit reuse, GI follow-up and conditional rasterized-primary prototype |
+| Lumen profile compilation research | [`LUMEN_COMPILE_RESEARCH_PLAN.md`](in-progress/LUMEN_COMPILE_RESEARCH_PLAN.md) | CR0 exact-shader exports, CR2 shared trace/cache diagnostics, CR3 direct-temporal specialization; isolated Vulkan timing with unchanged quality and FPS gates |
 | Lumen profile handoff | [`LUMEN_PROFILE_HANDOFF_2026-09-30.md`](../validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md) | current 26.3 evidence, P12/P16 scene lifecycle change, open runtime gates and exact continuation order |
-| Server gameplay-light phases | [`GAMEPLAY_LIGHTING_ROADMAP.md`](GAMEPLAY_LIGHTING_ROADMAP.md) | GL0–GL5 implementation/validation roadmap |
+| Server gameplay-light phases | [`GAMEPLAY_LIGHTING_ROADMAP.md`](in-progress/GAMEPLAY_LIGHTING_ROADMAP.md) | GL0–GL5 implementation/validation roadmap |
 | Authoritative gameplay-light design | [`SERVER_GAMEPLAY_LIGHTING.md`](../technical/SERVER_GAMEPLAY_LIGHTING.md) | storage, propagation, spawn policy, sky/environment, budgets, resource estimates, validation matrix |
 | Data-pack block lighting | [`LIGHTING_WORLD_RULES.md`](../technical/LIGHTING_WORLD_RULES.md) | `emission_color`, `gameplay_strength`, reload/sync semantics |
 | Vulkan interoperability | [`VULKAN_INTEROP.md`](../technical/VULKAN_INTEROP.md) | Minecraft Vulkan ownership/interoperability constraints |

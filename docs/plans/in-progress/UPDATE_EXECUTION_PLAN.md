@@ -339,9 +339,9 @@ U3 的 resize、reflection toggle、world rejoin、cold-close、warm-close 各�
 
 ## 原始計劃與證據入口
 
-- [整體 roadmap](../ROADMAP.md)
-- [目前接續紀錄](../validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md)
-- [候選 runtime 與 tint](../technical/SHADER_CANDIDATE_RUNTIME.md)
+- [整體 roadmap](../../ROADMAP.md)
+- [目前接續紀錄](../../validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md)
+- [候選 runtime 與 tint](../../technical/SHADER_CANDIDATE_RUNTIME.md)
 - [編譯研究](LUMEN_COMPILE_RESEARCH_PLAN.md)
 - [效能實驗計劃](LUMEN_PROFILE_PERFORMANCE_PLAN.md)
 - [Server gameplay-light roadmap](GAMEPLAY_LIGHTING_ROADMAP.md)
