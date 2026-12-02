@@ -1,6 +1,4 @@
-package dev.totem.lumen.profile.lumia;
-
-import dev.totem.lumen.integration.*;
+package dev.totem.lumen.integration;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.totem.lumen.mixin.LumiaSpritePixelsAccessor;
@@ -19,8 +17,8 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 
 /** World-oriented 16x16 panel silhouettes from the current baked model and stitched sprite. */
-final class LumiaPanelMasks {
-    static final int WIDTH = 1024, HEIGHT = 32;
+public final class LumiaPanelMasks {
+    public static final int WIDTH = 1024, HEIGHT = 32;
     private static final int WORDS = 8, MASKS_PER_ROW = WIDTH / WORDS;
     private static final Direction[] DIRECTIONS = Direction.values();
     private final IdentityHashMap<BlockState, Integer> states = new IdentityHashMap<>();
@@ -119,9 +117,9 @@ final class LumiaPanelMasks {
         }
     }
 
-    long revision() { return revision; }
+    public long revision() { return revision; }
 
-    void write(NativeImage image) {
+    public void write(NativeImage image) {
         for (int i = 0; i < masks.size(); i++) {
             int id = i + 1, x = (id % MASKS_PER_ROW) * WORDS, y = id / MASKS_PER_ROW;
             int[] words = masks.get(i).words;

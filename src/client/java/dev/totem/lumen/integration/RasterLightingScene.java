@@ -4,7 +4,7 @@ import dev.totem.lumen.profile.raster.RasterMaterialCapture;
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.profile.lumia.LumiaScene;
 import dev.totem.lumen.profile.lumia.LumiaGlassMaterials;
-import dev.totem.lumen.profile.lumia.LumiaPanelMasks;
+import dev.totem.lumen.integration.LumiaPanelMasks;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.material.MaterialFlags;
@@ -30,7 +30,7 @@ public final class RasterLightingScene {
         Arrays.fill(sectionPixels, RasterLightingVolume.AIR);
         AIR = new RasterLightingVolume.Section(sectionPixels);
     }
-    static final LumiaPanelMasks panelMasks = new LumiaPanelMasks();
+    public static final LumiaPanelMasks panelMasks = new LumiaPanelMasks();
     private static ClientLevel level;
     private static RasterLightingWindow window;
     private static long epoch, extracted;

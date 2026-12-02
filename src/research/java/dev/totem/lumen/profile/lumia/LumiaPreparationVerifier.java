@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.lumia;
+
+import dev.totem.lumen.integration.*;
 
 import dev.totem.lumen.profile.raster.RasterMaterialCapture;
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;

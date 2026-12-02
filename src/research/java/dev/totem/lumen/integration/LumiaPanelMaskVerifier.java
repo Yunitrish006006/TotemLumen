@@ -1,6 +1,6 @@
 package dev.totem.lumen.integration;
 
-import dev.totem.lumen.profile.lumia.LumiaPanelMasks;
+import dev.totem.lumen.integration.LumiaPanelMasks;
 
 
 import com.mojang.blaze3d.platform.NativeImage;
@@ -16,8 +16,8 @@ import org.joml.Vector3f;
 import java.util.Arrays;
 
 /** Asymmetric stitched fixture exercises all three projection axes, both windings and rotated UVs. */
-final class LumiaPanelMaskVerifier {
-    static void verify() {
+public final class LumiaPanelMaskVerifier {
+    public static void verify() {
         var id = Identifier.fromNamespaceAndPath("fixture", "rotated_panel");
         var image = new NativeImage(32, 16, true);
         try (var contents = new SpriteContents(id, new FrameSize(32, 16), image)) {

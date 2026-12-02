@@ -362,6 +362,6 @@ tasks.register('verifyLumiaPipelines', JavaExec) {
     description = 'Compiles and links Lumia shader variants against Minecraft pipeline layouts.'
     dependsOn tasks.named('researchClasses')
     classpath = sourceSets.research.runtimeClasspath
-    mainClass = 'dev.totem.lumen.integration.LumiaPipelineVerifier'
+    mainClass = 'dev.totem.lumen.profile.lumia.LumiaPipelineVerifier'
 }
 tasks.named('check') { dependsOn tasks.named('verifyLumiaPipelines') }

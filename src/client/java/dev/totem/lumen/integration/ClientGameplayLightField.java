@@ -671,7 +671,7 @@ public final class ClientGameplayLightField {
                     || !held.sections().containsKey(net.minecraft.core.SectionPos.asLong(sx, sy, sz));
         }
 
-        int packedAtCurrentDimension(BlockPos pos) {
+        public int packedAtCurrentDimension(BlockPos pos) {
             return packedAtCurrentDimension(pos.getX(), pos.getY(), pos.getZ());
         }
 

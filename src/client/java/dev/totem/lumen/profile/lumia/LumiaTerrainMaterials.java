@@ -15,7 +15,7 @@ public final class LumiaTerrainMaterials {
 
     private LumiaTerrainMaterials() {}
 
-    static void invalidate() {
+    public static void invalidate() {
         metalTags = new ConcurrentHashMap<>();
     }
 

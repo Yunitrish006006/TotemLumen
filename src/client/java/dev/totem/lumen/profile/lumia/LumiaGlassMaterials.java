@@ -42,7 +42,7 @@ public final class LumiaGlassMaterials {
         return 0x100 | (material >= COLOURS ? 0x200 : 0) | ((material % COLOURS) << 10);
     }
 
-    static int voxel(BlockState state, int emission) {
+    public static int voxel(BlockState state, int emission) {
         int material = id(state);
         if (material < 0) return emission;
         int rgb = emission & 0xffffff;

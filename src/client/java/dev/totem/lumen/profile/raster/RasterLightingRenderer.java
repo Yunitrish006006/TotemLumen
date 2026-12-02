@@ -1,5 +1,7 @@
 package dev.totem.lumen.profile.raster;
 
+import dev.totem.lumen.integration.ClientLightingWorldRules;
+
 import dev.totem.lumen.integration.CachedPipelinePreparation;
 import dev.totem.lumen.integration.RasterLightingScene;
 import com.mojang.blaze3d.pipeline.PipelineCache;
