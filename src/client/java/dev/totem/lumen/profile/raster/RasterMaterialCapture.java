@@ -1,4 +1,4 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.raster;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
@@ -113,7 +113,7 @@ public final class RasterMaterialCapture {
         } finally { clearPending(); }
     }
 
-    static void addPreparationVariants(Set<RenderPipeline> variants) {
+    public static void addPreparationVariants(Set<RenderPipeline> variants) {
         if (!ENABLED) return;
         for (var layer : ChunkSectionLayerGroup.OPAQUE.layers()) {
             variants.add(pipeline(layer.pipeline(false)));

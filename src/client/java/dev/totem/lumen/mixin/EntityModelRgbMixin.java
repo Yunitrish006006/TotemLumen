@@ -1,7 +1,7 @@
 package dev.totem.lumen.mixin;
 
 import dev.totem.lumen.integration.EntityRgbLighting;
-import dev.totem.lumen.integration.LumiaEntityGeometry;
+import dev.totem.lumen.profile.lumia.LumiaEntityGeometry;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.ARGB;

@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.lumia;
+
+import dev.totem.lumen.integration.*;
 
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
@@ -13,7 +15,7 @@ public final class LumiaTerrainMaterials {
 
     private LumiaTerrainMaterials() {}
 
-    static void invalidate() {
+    public static void invalidate() {
         metalTags = new ConcurrentHashMap<>();
     }
 

@@ -2,7 +2,7 @@ package dev.totem.lumen.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import dev.totem.lumen.integration.LumiaActors;
+import dev.totem.lumen.profile.lumia.LumiaActors;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 

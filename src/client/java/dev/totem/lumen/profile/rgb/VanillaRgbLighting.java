@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.rgb;
+
+import dev.totem.lumen.integration.*;
 
 import dev.totem.lumen.render.RendererSettings;
 import dev.totem.lumen.gameplay.light.DefaultEmissionColors;
@@ -318,7 +320,7 @@ public final class VanillaRgbLighting {
         return Math.max(0, Math.min(255, Math.round(source * Math.min(1.0f, illumination))));
     }
 
-    static int modelTint(double x, double y, double z, int skyLevel, int emissionFloor) {
+    public static int modelTint(double x, double y, double z, int skyLevel, int emissionFloor) {
         float[] rgb = RGB_SAMPLE.get();
         sampleRgbAt(x, y, z, null, ClientGameplayLightField.localSampler(), rgb);
         rgb[1] = RgbSurfaceLightMath.torchGreen(rgb[0], rgb[1], rgb[2]);

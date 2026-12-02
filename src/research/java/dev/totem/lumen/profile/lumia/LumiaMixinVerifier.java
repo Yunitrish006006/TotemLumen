@@ -1,4 +1,11 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.lumia;
+
+import dev.totem.lumen.integration.*;
+
+import dev.totem.lumen.profile.lumia.LumiaGlassDemand;
+import dev.totem.lumen.profile.lumia.LumiaWaterPlanes;
+import dev.totem.lumen.profile.lumia.LumiaGlassShaders;
+
 
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.pipeline.PipelineCache;

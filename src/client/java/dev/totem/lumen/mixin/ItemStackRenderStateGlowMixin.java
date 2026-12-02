@@ -1,7 +1,7 @@
 package dev.totem.lumen.mixin;
 
 import dev.totem.lumen.integration.ItemStackRenderStateGlowAccess;
-import dev.totem.lumen.integration.LumiaActors;
+import dev.totem.lumen.profile.lumia.LumiaActors;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import org.spongepowered.asm.mixin.Mixin;

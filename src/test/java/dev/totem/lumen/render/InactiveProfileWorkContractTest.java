@@ -14,7 +14,7 @@ class InactiveProfileWorkContractTest {
     }
 
     @Test void environmentExtractionChecksActiveRendererBeforeWorldReads() throws Exception {
-        String source = read("integration/P13EnvironmentCapture.java");
+        String source = read("profile/totem/P13EnvironmentCapture.java");
         int method = source.indexOf("private static void capture(ClientLevel level)");
         int guard = source.indexOf("if (!RendererSettings.rendererEnabled())", method);
         int worldRead = source.indexOf("level.dimension()", method);

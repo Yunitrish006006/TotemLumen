@@ -1,5 +1,7 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;

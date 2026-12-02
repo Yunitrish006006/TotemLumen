@@ -1,6 +1,6 @@
 package dev.totem.lumen.render;
 
-import dev.totem.lumen.integration.RasterMaterialCapture;
+import dev.totem.lumen.profile.raster.RasterMaterialCapture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;

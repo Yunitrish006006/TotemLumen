@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.rgb;
+
+import dev.totem.lumen.integration.*;
 
 /** Combines baked sky and block light for Minecraft RGB terrain vertices. */
 final class RgbSurfaceLightMath {

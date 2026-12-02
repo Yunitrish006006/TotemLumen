@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.rgb;
+
+import dev.totem.lumen.integration.*;
 
 import net.minecraft.util.Mth;
 import org.joml.Vector3fc;

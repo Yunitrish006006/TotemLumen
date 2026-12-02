@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.rgb;
+
+import dev.totem.lumen.integration.*;
 
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import net.minecraft.util.LightCoordsUtil;

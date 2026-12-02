@@ -21,7 +21,7 @@ import dev.totem.lumen.integration.RendererRuntimeTuningRegistry;
 import dev.totem.lumen.integration.SceneExtractionBridge;
 import dev.totem.lumen.render.RendererSettings;
 import dev.totem.lumen.render.HybridTerrainPolicy;
-import dev.totem.lumen.integration.HybridTerrainRenderer;
+import dev.totem.lumen.profile.totem.HybridTerrainRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import dev.totem.lumen.scene.FrameSnapshot;
 import dev.totem.lumen.scene.ResidentSectionSelector;

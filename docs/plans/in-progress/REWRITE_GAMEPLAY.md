@@ -48,7 +48,7 @@
 從伺服器同步或本機預測取得每格 RGBA，再把結果套用到 Minecraft 的地形與實體。前置可先完成[共用光值、伺服器與連線](#共用基礎)。
 
 - [ ] **本機預測。** 在 [ClientGameplayLightPredictor](../../../src/client/java/dev/totem/lumen/integration/ClientGameplayLightPredictor.java) 依次重寫區塊掃描、單次編輯的即時預測、分 tick 重建。逐步保留 `ClientGameplayLightField` 對預測值、伺服器值與髒區段的管理。用 Minecraft RGB 快速放置與移除火把，確認延遲到達的伺服器結果能校正畫面，再切換 profile、世界並重連。執行 `gradle test --tests '*ClientRgbVisualLightSourceTest' --tests '*InactiveProfileWorkContractTest'` 及 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance`。
-- [ ] **地形與實體取樣。** 從 [VanillaRgbLighting](../../../src/client/java/dev/totem/lumen/integration/VanillaRgbLighting.java) 追區段光場、手持光到地形頂點和實體取樣。跑 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance verifyHeldLightShader`，在同一位置放燈、拆燈、手持光源並跨區塊，核對顏色與更新。
+- [ ] **地形與實體取樣。** 從 [VanillaRgbLighting](../../../src/client/java/dev/totem/lumen/profile/rgb/VanillaRgbLighting.java) 追區段光場、手持光到地形頂點和實體取樣。跑 `gradle verifyRgbSectionRefresh verifyRgbHotPaths verifyRgbDaylightBalance verifyHeldLightShader`，在同一位置放燈、拆燈、手持光源並跨區塊，核對顏色與更新。
 - [ ] **重連與切換。** 測進入世界、切換維度、斷線重連與切換其他 profile。確認預測、伺服器區段和手持光的舊資料會清理，新資料能重新顯示。
 
 ## Totem Lumen
@@ -64,14 +64,14 @@
 `RASTER_RAY` 使用原生繪製的畫面和近景光照體積。其場景光源從方塊狀態和同步規則建立，相關規則先看[共用基礎](#共用基礎)。
 
 - [ ] **光源與體積。** 從 [RasterLightingScene](../../../src/client/java/dev/totem/lumen/integration/RasterLightingScene.java) 追方塊狀態到光照體積與區塊更新。跑 `gradle test --tests '*Raster*'`，確認光源、遮擋及視窗移動後的內容。
-- [ ] **材質與合成。** 從 [RasterMaterialCapture](../../../src/client/java/dev/totem/lumen/integration/RasterMaterialCapture.java) 到 [RasterLightingRenderer](../../../src/client/java/dev/totem/lumen/integration/RasterLightingRenderer.java) 追材質和畫面輸入。依[Raster Ray 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)測光照體積邊緣、解析度切換與資源重載。
+- [ ] **材質與合成。** 從 [RasterMaterialCapture](../../../src/client/java/dev/totem/lumen/profile/raster/RasterMaterialCapture.java) 到 [RasterLightingRenderer](../../../src/client/java/dev/totem/lumen/profile/raster/RasterLightingRenderer.java) 追材質和畫面輸入。依[Raster Ray 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)測光照體積邊緣、解析度切換與資源重載。
 
 ## Lumia
 
 `LUMIA` 使用原生繪製流程，讓 Lumia 場景與 shader 對支援的表面計算光照。
 
-- [ ] **場景資料。** 從 [LumiaScene](../../../src/client/java/dev/totem/lumen/integration/LumiaScene.java) 追近景體素、實體、探針和手持光。以固定時間跨區塊移動、編輯遮光方塊，核對場景與陰影更新；跑 `gradle test --tests '*Lumia*'`。
-- [ ] **管線與表面。** 從 [LumiaPreparation](../../../src/client/java/dev/totem/lumen/integration/LumiaPreparation.java) 到 [LumiaPipelines](../../../src/client/java/dev/totem/lumen/integration/LumiaPipelines.java) 追地形、玻璃、水和實體的繪製。跑 `gradle verifyLumiaPipelines`，並依[Lumia 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)檢查遮擋、設定與資源重載。
+- [ ] **場景資料。** 從 [LumiaScene](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaScene.java) 追近景體素、實體、探針和手持光。以固定時間跨區塊移動、編輯遮光方塊，核對場景與陰影更新；跑 `gradle test --tests '*Lumia*'`。
+- [ ] **管線與表面。** 從 [LumiaPreparation](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPreparation.java) 到 [LumiaPipelines](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPipelines.java) 追地形、玻璃、水和實體的繪製。跑 `gradle verifyLumiaPipelines`，並依[Lumia 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)檢查遮擋、設定與資源重載。
 
 ## 所有 Profile 的設定與管理
 

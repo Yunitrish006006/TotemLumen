@@ -9,15 +9,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Stateless source rules shared by Minecraft RGB and Raster Ray; server gameplay light is unchanged. */
-final class ClientRgbVisualLightSource {
+public final class ClientRgbVisualLightSource {
     private ClientRgbVisualLightSource() {
     }
 
-    static boolean isFire(BlockState state) {
+    public static boolean isFire(BlockState state) {
         return state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE);
     }
 
-    static char packedFor(BlockState state) {
+    public static char packedFor(BlockState state) {
         String sourceId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
         // 從同步規則算出光源色，再調亮客戶端顯示用的強度。這個值只送往畫面，生怪仍由伺服器的光場判定。

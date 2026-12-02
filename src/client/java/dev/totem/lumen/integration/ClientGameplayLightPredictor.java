@@ -1,5 +1,7 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
+
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import dev.totem.lumen.render.RendererSettings;

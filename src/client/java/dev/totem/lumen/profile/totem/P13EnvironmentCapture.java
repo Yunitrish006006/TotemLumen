@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.totem;
+
+import dev.totem.lumen.integration.*;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.scene.EnvironmentFrameState;

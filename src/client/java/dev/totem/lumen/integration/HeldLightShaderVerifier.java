@@ -1,5 +1,7 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.raster.RasterMaterialVerifier;
+
 import org.lwjgl.util.shaderc.Shaderc;
 
 import java.io.InputStream;

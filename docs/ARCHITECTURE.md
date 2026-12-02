@@ -152,8 +152,15 @@ dev.totem.lumen
 ├── material            # 渲染器材質模型
 ├── gpu                 # 渲染器 GPU ABI／輔助工具
 └── [客戶端 source set]
-    ├── integration      # Minecraft 客戶端擷取
+    ├── profile
+    │   ├── rgb          # RGB 地形與天空光照
+    │   ├── raster       # Raster Ray 渲染與材質擷取
+    │   ├── lumia        # Lumia 畫面管線與場景
+    │   └── totem        # Totem 專屬整合入口
+    ├── integration      # 共用光場與 Minecraft 客戶端擷取
     ├── render
     ├── platform
     └── vulkan
 ```
+
+目前這是分階段整理：跨模式共用的場景、Vulkan 基礎設施、Mixin 接點與部分尚未拆分的類別仍在原套件。原版模式使用 Minecraft 自身的渲染器，不另複製一份實作。

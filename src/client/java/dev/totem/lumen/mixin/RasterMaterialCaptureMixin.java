@@ -3,7 +3,7 @@ package dev.totem.lumen.mixin;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import dev.totem.lumen.integration.RasterMaterialCapture;
+import dev.totem.lumen.profile.raster.RasterMaterialCapture;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import org.spongepowered.asm.mixin.Mixin;

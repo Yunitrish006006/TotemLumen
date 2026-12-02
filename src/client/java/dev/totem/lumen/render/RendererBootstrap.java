@@ -3,7 +3,7 @@ package dev.totem.lumen.render;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.integration.CachedPipelinePreparation;
-import dev.totem.lumen.integration.HybridTerrainRenderer;
+import dev.totem.lumen.profile.totem.HybridTerrainRenderer;
 import dev.totem.lumen.platform.PlatformProfile;
 import dev.totem.lumen.render.ProfilePreparation.Status;
 import dev.totem.lumen.vulkan.MinecraftVulkanBridge;

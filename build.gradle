@@ -235,7 +235,7 @@ tasks.register('verifyRgbDaylightBalance', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('clientClasses')
     classpath = sourceSets.client.runtimeClasspath + sourceSets.main.runtimeClasspath
-    mainClass = 'dev.totem.lumen.integration.RgbDaylightBalanceVerifier'
+    mainClass = 'dev.totem.lumen.profile.rgb.RgbDaylightBalanceVerifier'
 }
 
 tasks.named('check') {
@@ -362,6 +362,6 @@ tasks.register('verifyLumiaPipelines', JavaExec) {
     description = 'Compiles and links Lumia shader variants against Minecraft pipeline layouts.'
     dependsOn tasks.named('researchClasses')
     classpath = sourceSets.research.runtimeClasspath
-    mainClass = 'dev.totem.lumen.integration.LumiaPipelineVerifier'
+    mainClass = 'dev.totem.lumen.profile.lumia.LumiaPipelineVerifier'
 }
 tasks.named('check') { dependsOn tasks.named('verifyLumiaPipelines') }

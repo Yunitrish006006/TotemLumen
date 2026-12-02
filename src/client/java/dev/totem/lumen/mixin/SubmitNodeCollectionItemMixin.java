@@ -2,7 +2,7 @@ package dev.totem.lumen.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.totem.lumen.integration.EntityRenderGeometryCapture;
-import dev.totem.lumen.integration.LumiaEntityGeometry;
+import dev.totem.lumen.profile.lumia.LumiaEntityGeometry;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.geometry.ItemQuads;

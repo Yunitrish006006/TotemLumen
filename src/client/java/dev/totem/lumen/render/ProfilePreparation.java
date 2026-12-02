@@ -1,7 +1,7 @@
 package dev.totem.lumen.render;
 
-import dev.totem.lumen.integration.LumiaPreparation;
-import dev.totem.lumen.integration.RasterLightingRenderer;
+import dev.totem.lumen.profile.lumia.LumiaPreparation;
+import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.render.RendererSettings.RenderProfile;
 
 /** Shader readiness is independent of active-world resources and the saved profile preference. */

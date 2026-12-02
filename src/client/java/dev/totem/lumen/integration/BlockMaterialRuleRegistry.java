@@ -1,5 +1,8 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.lumia.LumiaTerrainMaterials;
+
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

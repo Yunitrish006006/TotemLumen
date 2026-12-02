@@ -2,6 +2,8 @@
 
 從「哪一種模式畫這一幀」開始追程式。先在同一個世界固定位置、視角和畫質，保存改動前的畫面與診斷數值。每格處理一個責任，跑完該格的驗證、記下差異後再勾。以下「拆出」描述的是重寫目標，類別名稱與連結則指向目前的入口。
 
+目前可先從客戶端 `profile/rgb`、`profile/raster`、`profile/lumia` 和 `profile/totem` 找各模式已拆出的實作。整理仍在進行：共用光場、共用場景、Mixin 及部分尚未拆分的類別仍在 `integration`、`vulkan` 等套件。
+
 ## 一幀從哪裡來
 
 [TotemLumenClient](../../../src/client/java/dev/totem/lumen/TotemLumenClient.java) 註冊 Fabric 事件。tick 處理準備狀態、模式切換和世界狀態。Totem 模式在 extraction 結束後啟動 compute，而 Minecraft 的 world draw 透過 [LevelRendererTakeoverMixin](../../../src/client/java/dev/totem/lumen/mixin/LevelRendererTakeoverMixin.java) 決定如何呈現。讀取畫面問題時，先選下面對應的一列。
