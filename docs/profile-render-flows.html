@@ -11,7 +11,7 @@
 <header><div class="top"><span class="brand">TOTEM LUMEN / CODE FLOWS</span><a class="back" href="architecture-topology.html">← 回整體架構圖</a></div><div class="hero"><h1>每條 Profile<br>怎麼畫出畫面？</h1><p>RGB 以箭頭追到畫面；每個步驟都說明函式在哪裡被呼叫、負責什麼及結果交給誰。</p></div><div class="notice">每個框線是一個步驟；直線箭頭表示該欄內的主要順序。<strong>不同欄位是不同時機或分支，不代表同一條同步呼叫鏈。</strong>程式碼連結會在瀏覽器開啟原始檔，可在 VS Code 搜尋框內顯示的函式名稱。</div></header>
 <nav class="tabs" aria-label="選擇渲染 profile" id="tabs"></nav>
 <main><div class="heading"><div><span class="label" id="profile-label"></span><h2 id="profile-title"></h2></div><a id="guide-link" href="plans/in-progress/REWRITE_CLIENT.md">用戶端重寫清單 ↗</a></div><p class="intro" id="profile-intro"></p><section class="preview-shell" id="rgb-preview" hidden aria-label="RGB 互動示意預覽"><div class="preview-top"><div><h3>互動預覽與函式說明</h3><p class="preview-help">拖動預覽下方的步驟滑桿，可看該步驟的函式用途；下方流程圖也逐一列出呼叫位置。</p></div><div class="preview-actions"><button type="button" id="jump-to-functions">直接查看所有函式 ↓</button><a href="rgb-render-preview.html" target="_blank" rel="noopener">在新分頁開啟預覽 ↗</a></div></div><iframe id="preview-frame" class="preview-frame" title="RGB 渲染步驟互動示意預覽" src="rgb-render-preview.html?embed=1" loading="lazy"></iframe></section><div id="lanes" class="lanes"></div><div class="boundary" id="boundary"></div></main>
-<footer class="guide"><a href="architecture-topology.html">整體架構圖</a><a href="README.md">文件索引</a><span>以目前程式為準；Minecraft 原版函式由遊戲提供，並非本專案內的原始碼。</span></footer>
+<footer class="guide"><a href="architecture-topology.html">整體架構圖</a><a href="server-torch-light-flow.html">伺服器火把計算流程</a><a href="README.md">文件索引</a><span>以目前程式為準；Minecraft 原版函式由遊戲提供，並非本專案內的原始碼。</span></footer>
 </div>
 <script src="rgb-function-guide.js"></script>
 <script>
