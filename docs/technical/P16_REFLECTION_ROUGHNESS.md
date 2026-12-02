@@ -1,12 +1,14 @@
-# P16 Reflection / Roughness
+<a id="p16-reflection--roughness"></a>
+# P16 反射與粗糙度
 
-Status: **Alpha 33 implementation baseline**
+狀態：**Alpha 33 實作基準**
 
-P16 turns Totem Lumen's existing client material roughness/metallic concepts into visible reflection behavior without changing the 32-bit voxel storage ABI or adding a second renderer path.
+P16 將 Totem Lumen 既有的客戶端材質粗糙度／金屬度概念轉為可見反射行為，不改變 32-bit voxel 儲存 ABI，也不新增第二條渲染路徑。
 
-## Scope
+<a id="scope"></a>
+## 範圍
 
-The Alpha 33 baseline adds one deterministic secondary reflection ray for opaque/full-cube surfaces in the GI composite path.
+Alpha 33 基準在 GI composite 路徑中，對不透明／完整立方體表面新增一條確定性的次級反射射線。
 
 ```text
 primary hit
@@ -19,35 +21,37 @@ primary hit
   -> add reflection to GI composite
 ```
 
-This is deliberately a bounded baseline. P16 does **not** add recursive specular transport, multi-bounce reflections, ReSTIR, SSR, a second render pass, or hardware-RT requirements.
+這刻意是一個有界的基準。P16 **不會**加入遞迴鏡面傳輸、多次反彈反射、ReSTIR、SSR、第二個 render pass 或硬體 RT 要求。
 
-## Material fallback model
+<a id="material-fallback-model"></a>
+## 材質備援模型
 
-Until resource-pack/LabPBR metadata is integrated, the client owns a deterministic built-in fallback through `BaselineSurfaceProperties`.
+在整合資源包／LabPBR metadata 之前，客戶端透過 `BaselineSurfaceProperties` 提供確定性的內建備援。
 
-Representative values:
+代表值：
 
-| Surface | Roughness | Metallic |
+| 表面 | 粗糙度 | 金屬度 |
 | --- | ---: | ---: |
-| Water | 0.04 | 0.00 |
-| Clear/stained glass metadata | 0.05 | 0.00 |
-| Ice | 0.12 | 0.00 |
-| Gold block | 0.22 | 0.95 |
-| Iron block | 0.30 | 0.88 |
-| Netherite block | 0.38 | 0.82 |
-| Copper block / cut copper | 0.32 | 0.78 |
-| Exposed copper | 0.44 | 0.56 |
-| Weathered copper | 0.58 | 0.32 |
-| Oxidized copper | 0.72 | 0.12 |
-| Dirt / ordinary fallback | 0.80 | 0.00 |
+| 水 | 0.04 | 0.00 |
+| 透明／染色玻璃 metadata | 0.05 | 0.00 |
+| 冰 | 0.12 | 0.00 |
+| 金磚 | 0.22 | 0.95 |
+| 鐵磚 | 0.30 | 0.88 |
+| 獄髓磚 | 0.38 | 0.82 |
+| 銅磚／切製銅 | 0.32 | 0.78 |
+| 斑駁銅 | 0.44 | 0.56 |
+| 鏽蝕銅 | 0.58 | 0.32 |
+| 氧化銅 | 0.72 | 0.12 |
+| 泥土／一般備援 | 0.80 | 0.00 |
 
-These are renderer fallbacks, not server gameplay rules. A future resource-pack PBR layer should replace them client-side.
+這些是渲染器備援，不是伺服器遊戲規則。未來的資源包 PBR 層應在客戶端取代它們。
 
+<a id="voxel-abi"></a>
 ## Voxel ABI
 
-The low 16 bits of every voxel word remain the material ID and the high 16 bits remain geometry metadata.
+每個 voxel word 的低 16 bits 仍為材質 ID，高 16 bits 仍為幾何 metadata。
 
-P16 adds geometry family:
+P16 新增幾何系列：
 
 ```text
 0x9000 = SURFACE_CUBE
@@ -57,53 +61,56 @@ low parameter bits:
 4..7  metallic  0..15
 ```
 
-Both values are quantized to four bits. The family is intentionally treated as a normal full-cube fast path by P14 geometry traversal.
+兩個值均量化為四個 bits。P14 幾何遍歷刻意將此系列當作一般完整立方體快速路徑。
 
-Consequences:
+影響：
 
-- voxel size remains **32 bits**;
-- no new per-voxel GPU buffer is allocated;
-- section upload size remains unchanged;
-- the existing P14/P15 geometry families remain compatible.
+- voxel 大小維持 **32 bits**；
+- 不配置新的逐 voxel GPU buffer；
+- section 上傳大小不變；
+- 既有 P14/P15 幾何系列維持相容。
 
-P15 transmissive glass keeps its existing `0x8000` / pane metadata rather than being rewritten as `SURFACE_CUBE`.
+P15 透射玻璃保留既有 `0x8000`／玻璃片 metadata，不改寫為 `SURFACE_CUBE`。
 
-## Reflection model
+<a id="reflection-model"></a>
+## 反射模型
 
-P16 performs one secondary ray from the primary hit point.
+P16 從主要命中點發出一條次級射線。
 
-- Maximum reflection distance: **64 blocks**.
-- Direction starts from ideal mirror `reflect()`.
-- Roughness broadens the ray direction using one deterministic sample.
-- Roughness spread scales approximately with `roughness²`.
-- Fresnel uses the Schlick approximation.
-- Dielectric F0 baseline is `0.04`.
-- Metallic materials tint F0 toward the material base color.
-- Rough surfaces reduce reflected-energy contribution.
+- 最大反射距離：**64 格**。
+- 方向從理想鏡面 `reflect()` 開始。
+- 粗糙度以一次確定性取樣擴大射線方向。
+- 粗糙度擴散大致與 `roughness²` 成比例。
+- Fresnel 使用 Schlick 近似。
+- 電介質 F0 基準為 `0.04`。
+- 金屬材質使 F0 趨向材質基礎色。
+- 粗糙表面減少反射能量貢獻。
 
-The reflected ray uses P15's filtered trace path, so stained/clear glass encountered **along the reflection ray** can tint/attenuate reflected radiance.
+反射射線使用 P15 過濾式追蹤路徑，因此**沿反射射線**遇到的染色／透明玻璃可為反射輻射染色／衰減。
 
-## Current limitations
+<a id="current-limitations"></a>
+## 目前限制
 
-| Item | Alpha 33 status |
+| 項目 | Alpha 33 狀態 |
 | --- | --- |
-| One secondary reflection ray | Implemented |
-| Roughness-controlled spread | Implemented |
-| Metallic F0 response | Implemented |
-| Schlick Fresnel | Implemented |
-| Reflection through P15 glass along the ray | Implemented |
-| Full-cube roughness/metallic metadata | Implemented |
-| Shaped-block per-material roughness metadata | Deferred |
-| Clear/stained glass surface Fresnel | Deferred with refraction work |
-| Recursive/multi-bounce specular | Excluded |
-| Texture/PBR-driven surface properties | Future resource-pack/LabPBR phase |
-| True texture albedo in RT material response | Future resource-pack integration |
+| 一條次級反射射線 | 已實作 |
+| 粗糙度控制擴散 | 已實作 |
+| 金屬 F0 響應 | 已實作 |
+| Schlick Fresnel | 已實作 |
+| 沿射線穿過 P15 玻璃的反射 | 已實作 |
+| 完整立方體粗糙度／金屬度 metadata | 已實作 |
+| 形狀方塊的逐材質粗糙度 metadata | 延後 |
+| 透明／染色玻璃表面 Fresnel | 隨折射工作延後 |
+| 遞迴／多次反彈鏡面光 | 不包含 |
+| 貼圖／PBR 驅動的表面屬性 | 未來資源包／LabPBR 階段 |
+| RT 材質響應中的真實貼圖 albedo | 未來資源包整合 |
 
-P15 currently allows camera rays to pass through transmissive clear/stained glass before returning the opaque primary hit. P16 therefore does not claim a physically correct glass-surface Fresnel reflection yet. That belongs with the later refraction/interface transport work.
+P15 目前允許鏡頭射線穿過可透射透明／染色玻璃後才回傳不透明主要命中。因此 P16 尚不宣稱物理上正確的玻璃表面 Fresnel 反射；這屬於之後的折射／介面傳輸工作。
 
-## Performance model
+<a id="performance-model"></a>
+## 效能模型
 
-For the current `GI Composite` path, a hit pixel gains at most one additional reflection trace.
+目前 `GI Composite` 路徑中，每個命中像素最多增加一次反射追蹤。
 
 ```text
 P12/P15 GI composite:
@@ -113,20 +120,21 @@ P16 GI composite:
   previous work + <= 1 reflection secondary ray
 ```
 
-The reflection distance is capped at 64 blocks and uses the existing hashed section lookup / DDA / P14 geometry / P15 transmission path.
+反射距離上限為 64 格，並使用既有雜湊 section 查找／DDA／P14 幾何／P15 透射路徑。
 
-No CPU scene-buffer growth is introduced by the P16 surface profile encoding.
+P16 表面 profile 編碼不會增加 CPU 場景 buffer 大小。
 
-Runtime performance must be measured before optimization. In particular, Apple M4 / MoltenVK validation should compare GPU/frame cost before and after P16 in the same scene rather than relying on theoretical ray counts alone.
+優化前必須測量執行時效能。尤其 Apple M4／MoltenVK 驗證應在相同場景比較 P16 前後的 GPU／影格成本，不能只依賴理論射線數。
 
-## Validation plan
+<a id="validation-plan"></a>
+## 驗證計畫
 
-1. Shader transform compiles to SPIR-V in CI with the full P12 -> P16 transform chain.
-2. Compare gold/iron/netherite blocks with dirt: metals should show substantially stronger reflected radiance.
-3. Compare polished/obsidian/ice/water-like low-roughness surfaces with ordinary rough blocks.
-4. Move the camera across grazing angles and confirm Schlick Fresnel strengthens reflection toward grazing incidence.
-5. Place stained glass between a reflective surface and reflected environment/light and confirm the reflected ray is tinted/attenuated rather than treating glass as opaque.
-6. Confirm ordinary rough terrain does not become mirror-like.
-7. Confirm live block edits still invalidate the existing temporal/GI history correctly.
-8. Confirm no Vulkan validation, shaderc, MoltenVK, or scene-upload errors.
-9. Record client frame-time/GPU-cost observations before changing ray count, distance, or sampling strategy.
+1. CI 使用完整 P12 -> P16 轉換鏈，將 shader transform 編譯為 SPIR-V。
+2. 比較金磚／鐵磚／獄髓磚和泥土：金屬應顯示明顯較強的反射輻射。
+3. 比較拋光／黑曜石／冰／水等低粗糙度表面與一般粗糙方塊。
+4. 移動鏡頭經過掠射角，確認 Schlick Fresnel 朝掠射入射時增強反射。
+5. 在反射表面與反射環境／光源之間放染色玻璃，確認反射射線被染色／衰減，而不是把玻璃當成不透明。
+6. 確認一般粗糙地形不會變成鏡面。
+7. 確認即時方塊編輯仍正確使既有 temporal/GI history 失效。
+8. 確認沒有 Vulkan validation、shaderc、MoltenVK 或場景上傳錯誤。
+9. 在改變射線數、距離或取樣策略前，記錄客戶端影格時間／GPU 成本觀察。

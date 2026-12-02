@@ -1,40 +1,44 @@
-# Lumen Profile Performance Experiment Plan
+<a id="lumen-profile-performance-experiment-plan"></a>
+# Lumen Profile 效能實驗計畫
 
-Status: **planned; no renderer changes have been made for this plan**. This plan is scoped to the `TOTEM_LUMEN` client renderer. It does not change `MINECRAFT_RGB`, dedicated-server gameplay lighting, or spawning rules. Vulkan compute ray tracing remains the supported baseline; a rasterized-primary experiment is conditional, not a replacement decision.
+狀態：**已規劃；本計畫尚未對渲染器做任何修改**。範圍限於 `TOTEM_LUMEN` 客戶端渲染器，不更動 `MINECRAFT_RGB`、專用伺服器遊戲光照或生怪規則。Vulkan compute 光線追蹤仍是支援的基準；光柵化主射線僅是有條件的實驗，並非取代決定。
 
-## Alpha 60 evidence that motivates the work
+<a id="alpha-60-evidence-that-motivates-the-work"></a>
+## 促成本工作的 Alpha 60 證據
 
-The 2026-09-26 Minecraft 26.3 / Apple M4 / MoltenVK 1.4.2 run used Totem Lumen `0.1.0-alpha.60`. These are existing-pipeline measurements from `logs/latest.log`, not measurements of a G-buffer or rasterized implementation:
+2026-09-26 的 Minecraft 26.3／Apple M4／MoltenVK 1.4.2 執行使用 Totem Lumen `0.1.0-alpha.60`。以下是 `logs/latest.log` 的現有管線量測，並非 G-buffer 或光柵化實作的量測：
 
-| Configuration and mode | Observed submit-to-complete time | Interpretation |
+| 設定與模式 | 觀察到從提交至完成的時間 | 解讀 |
 | --- | --- | --- |
-| 512×288, GI Low, Shadow Low, 32-block primary distance, reflections on, GI Composite | 204.180 ms (one 30-frame sample window) | Reflection is a likely major cost; repeat before treating the ratio as a controlled result. |
-| Same configuration, reflections off | 56.071 and 56.844 ms (two sample windows) | Strong directional evidence for isolating P16. |
-| 427×240, reflections off, F9 Normal | 13.866–20.698 ms in a later set of four windows | Approximate primary-visibility/control baseline, not GPU-only time. |
-| 427×240, reflections off, F9 Indirect GI | 48.862–53.454 ms across five windows | Secondary GI work needs separate measurement. |
-| 427×240, reflections off, F9 GI Composite | 63.465–64.238 ms across two windows | Includes more than primary visibility; modes are not additive timing slices. |
+| 512×288、GI Low、Shadow Low、主射線距離 32 格、開啟反射、GI Composite | 204.180 ms（一個 30 幀取樣窗口） | 反射可能是主要成本；必須重複測試，才能把比例視為受控結果。 |
+| 相同設定，關閉反射 | 56.071 和 56.844 ms（兩個取樣窗口） | 將 P16 分開量測有強烈的方向性依據。 |
+| 427×240、關閉反射、F9 Normal | 後續四個窗口為 13.866–20.698 ms | 約略的主可見性／控制基準，不是純 GPU 時間。 |
+| 427×240、關閉反射、F9 Indirect GI | 五個窗口為 48.862–53.454 ms | 次級 GI 工作需獨立量測。 |
+| 427×240、關閉反射、F9 GI Composite | 兩個窗口為 63.465–64.238 ms | 不只包含主可見性；各模式不是能相加的耗時切片。 |
 
-The same run recorded a 128/128-resident section lookup with `lookupMaxProbe=89`, a P14 model-mesh warning at 65,527/65,536 quads followed by a 65,535-quad GPU registry, and one P16 binding failure after its previous scene buffer had closed. Base Vulkan driver pipeline creation took approximately 24.2 minutes; P16 creation took approximately 5.3 minutes. Startup time, visual capacity, lifecycle correctness, and steady-state frame time must be tracked separately.
+同次執行記錄了 128/128 常駐區段查找，`lookupMaxProbe=89`；P14 模型網格在 65,527/65,536 quads 時出現警告，之後 GPU 登錄為 65,535 個 quad；另有一次 P16 綁定失敗，當時其前一個場景 buffer 已關閉。基礎 Vulkan 驅動程式管線建立約耗時 24.2 分鐘；P16 建立約 5.3 分鐘。啟動時間、視覺容量、生命週期正確性與穩定狀態幀時間必須分開追蹤。
 
-`avgSubmitToCompleteMs` is a fence/completion interval, **not** an isolated GPU timestamp or the game's displayed FPS. Changing resolution, world content, chunk loading, resource packs, or quality settings invalidates direct A/B comparison. The currently available reflection-on observation is only one sample window.
+`avgSubmitToCompleteMs` 是 fence／完成區間，**不是**獨立 GPU 時間戳或遊戲顯示的 FPS。改變解析度、世界內容、區塊載入、資源包或品質設定，就不能直接進行 A/B 比較。目前開啟反射的觀察只有一個取樣窗口。
 
-## Execution plan and decision gates
+<a id="execution-plan-and-decision-gates"></a>
+## 執行計畫與決策關卡
 
-| Stage | Work | Evidence and exit gate |
+| 階段 | 工作 | 證據與通過條件 |
 | --- | --- | --- |
-| LP-0 — reproducible baseline | Add or use per-pass GPU timestamps where the running Vulkan device supports them; retain labeled submit-to-complete and CPU pack/upload measurements. Record device/driver, source and JAR hashes, viewport/internal extent, scene, resource packs, ray/quality settings, and in-flight scene changes. Run repeated A/B/A windows after warm-up in a stationary, fully loaded world. | Report per-pass and end-to-end median/p95 frame times with sample counts. Existing F9 modes remain useful diagnostics but are not interpreted as additive GPU costs. |
-| LP-1 — correctness and lookup | Fix the closed-scene-buffer P16 bind lifecycle. Measure section-lookup occupancy, successful and missing probe lengths; test a lower-load-factor lookup table without changing the number of resident sections or the 32-bit voxel record. | World exit/re-entry, resize, settings changes, and recompile have no stale-buffer error. Negative coordinates, collisions, misses, and full resident-window correctness pass. Same-scene A/B shows whether the lookup change actually helps. |
-| LP-2 — primary-hit reuse | Keep the current compute path selectable. Prototype a bounded current-frame primary-hit/G-buffer record produced by the full base pass and consumed by P16, so P16 can avoid a second full camera ray where the record is valid. Include hit kind/identity, depth, material/surface coordinates, normal, and transmission information as required by existing P14E/P15/P17/P18 semantics. Synchronize writes/reads through the existing Vulkan submission path. | Shader compilation and ABI checks pass; opaque blocks, alpha cutouts, glass, exact water/lava, moving entities, animated PBR, scene edits, and resize are visually compared against the old path. Adopt only if repeated same-scene end-to-end and P16 timings improve beyond measurement noise without correctness regressions. |
-| LP-3 — GI follow-up | With LP-2 measured, isolate secondary-GI tracing, visibility, and material-resolution costs. Test one bounded optimization at a time while preserving the existing one-bounce GI quality contract. | Repeated same-scene timing improves without unacceptable light leaks, ghosting, or material/texture mismatches. Reject changes that only shift cost to uploads or compilation. |
-| LP-4 — conditional rasterized-primary prototype | Only if LP-1–LP-3 do not meet the desired performance/quality balance, prototype rasterizing a small representative block-model scene to primary-hit data while retaining Vulkan compute secondary rays. Do not replace the production renderer during this experiment. | Compare like-for-like frame time, memory, update cost, compile/startup cost, and rendered screenshots on Apple Silicon/MoltenVK and a native Vulkan desktop GPU. Continue only for a repeatable net benefit with viable transparent/fluid/entity behavior. |
+| LP-0 — 可重現基準 | 執行中的 Vulkan 裝置支援時新增或使用各 pass GPU 時間戳；保留標示清楚的提交至完成及 CPU 打包／上傳量測。記錄裝置／驅動、來源與 JAR 雜湊、視窗／內部範圍、場景、資源包、射線／品質設定及執行中的場景變化。在靜止、完全載入的世界中，預熱後重複進行 A/B/A 窗口。 | 報告各 pass 與端到端幀時間的中位數／p95 和樣本數。既有 F9 模式仍可作診斷，但不能解讀為可相加的 GPU 成本。 |
+| LP-1 — 正確性與查找 | 修正已關閉場景 buffer 的 P16 綁定生命週期。量測區段查找佔用率、命中與未命中探測長度；在不變更常駐區段數或 32 位元體素紀錄下測試較低負載因子的查找表。 | 離開／重進世界、調整大小、更改設定及重新編譯均無過期 buffer 錯誤。負座標、碰撞、未命中及完整常駐視窗正確性通過。同場景 A/B 顯示查找變更是否真正有幫助。 |
+| LP-2 — 重用主要命中 | 保持現有 compute 路徑可選。試作由完整 base pass 產生、供 P16 使用的有界當幀主要命中／G-buffer 紀錄；紀錄有效時，P16 可避免第二次完整相機射線。依現有 P14E／P15／P17／P18 語意需要納入命中種類／身分、深度、材質／表面座標、法線及透射資訊。透過既有 Vulkan 提交流程同步讀寫。 | shader 編譯與 ABI 檢查通過；將不透明方塊、alpha 裁切、玻璃、精確水／熔岩、移動實體、動畫 PBR、場景編輯及調整大小的畫面與舊路徑比較。只有在無正確性退化，且重複同場景端到端與 P16 耗時改善超過量測雜訊時才採用。 |
+| LP-3 — GI 後續工作 | 在 LP-2 已量測後，分離次級 GI 追蹤、可見性及材質解析成本。維持現有單次反彈 GI 品質契約，每次測試一項有界最佳化。 | 重複同場景計時改善，且沒有不可接受的漏光、殘影或材質／紋理不符。若變更只是將成本轉移到上傳或編譯，則拒絕。 |
+| LP-4 — 有條件的光柵化主命中原型 | 僅在 LP-1–LP-3 未達所需效能／品質平衡時，試作把小型代表性方塊模型場景光柵化為主命中資料，同時保留 Vulkan compute 次級射線。實驗期間不取代正式渲染器。 | 在 Apple Silicon／MoltenVK 與原生 Vulkan 桌面 GPU 上比較相同條件的幀時間、記憶體、更新成本、編譯／啟動成本及畫面截圖。只有可重現的淨收益，且透明物／流體／實體行為可行時才繼續。 |
 
-Two parallel acceptance tracks remain visible rather than being misclassified as GPU speedups:
+以下兩條平行驗收路線應持續追蹤，不可誤判成 GPU 加速：
 
-- **Geometry capacity:** investigate the P14 mesh-quad fallback and representative resource-pack/world coverage; preserve visible model fidelity while changing any capacity or residency policy.
-- **Startup:** investigate why an SPIR-V cache hit still led to a roughly 24-minute base driver pipeline creation in this run, and measure cold/warm launches separately from in-world frame time. Never block Minecraft's render thread while compiling.
+- **幾何容量：**調查 P14 網格 quad 的回退，以及代表性資源包／世界涵蓋範圍；變更任何容量或常駐策略時，都保留可見模型的保真度。
+- **啟動：**調查本次即使 SPIR-V 快取命中，基礎驅動程式管線仍建立約 24 分鐘的原因；冷啟動與暖啟動應和遊戲內幀時間分開量測。編譯時絕不可阻塞 Minecraft 渲染執行緒。
 
-Each stage is independently reviewable and should produce a test JAR, a source/JAR identity, matched runtime logs, and visual evidence when appearance changes. Do not claim an optimization from compilation alone. Preserve Minecraft's world-render fallback until a complete Totem frame is ready.
+每個階段都應可獨立審查，並產生測試 JAR、來源／JAR 身分、匹配的執行時日誌，以及外觀變動時的視覺證據。不能只憑編譯成功宣稱最佳化。在完整 Totem 畫面就緒之前，保留 Minecraft 的世界渲染回退。
 
-## First next step
+<a id="first-next-step"></a>
+## 首個下一步
 
-Start with LP-0 and LP-1. The full section lookup and P16 lifecycle error affect the reliability of later A/B results. Only then compare a primary-hit reuse prototype with the unchanged compute baseline. The roadmap's broader P14D/P14E/P17/P18 coverage and server-light milestones remain separate work.
+從 LP-0 和 LP-1 開始。區段查找表滿載及 P16 生命週期錯誤會影響後續 A/B 結果的可靠性。之後才將主要命中重用原型與未變更的 compute 基準比較。路線圖中較廣泛的 P14D／P14E／P17／P18 涵蓋範圍與伺服器光照里程碑仍是獨立工作。

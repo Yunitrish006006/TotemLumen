@@ -1,244 +1,219 @@
-# P17 Dynamic Entities — Alpha 42
+<a id="p17-dynamic-entities--alpha-42"></a>
+# P17 動態實體——Alpha 42
 
-## Status
+<a id="status"></a>
+## 狀態
 
-- **P17A capture + CPU broad phase: IMPLEMENTED / CI PASS**
-- **P17B bounded Vulkan scene ABI + independent tail upload: IMPLEMENTED / CI PASS**
-- **P17C shared nearest-hit shader integration: IMPLEMENTED / CI PASS, RUNTIME VALIDATION ACTIVE**
-- **P17D generic entity material ABI: IMPLEMENTED / CI GATED; spider-eye emissive behavior runtime-validated**
-- **Alpha 49 upload path: runtime-validated performance baseline; pose-only CPU material repack avoided, one contiguous MoltenVK-friendly GPU upload restored**
+- **P17A 擷取 + CPU 粗篩：已實作／CI 通過**
+- **P17B 有界 Vulkan 場景 ABI + 獨立尾部上傳：已實作／CI 通過**
+- **P17C 共用最近命中 shader 整合：已實作／CI 通過，執行時驗證進行中**
+- **P17D 通用實體材質 ABI：已實作／CI 關卡；蜘蛛眼發光行為已經執行時驗證**
+- **Alpha 49 上傳路徑：已經執行時驗證的效能基準；避免僅姿勢變動時 CPU 材質重打包，恢復單次連續、適合 MoltenVK 的 GPU 上傳**
 
-The core Player/LivingEntity path is active, but P17 does not claim complete Minecraft entity-renderer coverage. Non-Model renderer families, armor/equipment, alpha silhouettes and first-person view-model rendering remain explicit follow-ups.
+核心 Player／LivingEntity 路徑已啟用，但 P17 不宣稱涵蓋 Minecraft 的所有實體渲染器。非 Model 渲染器類別、盔甲／裝備、alpha 輪廓與第一人稱視圖模型渲染仍是明確的後續工作。
 
-## Alpha 59 item-renderer adapter — compiled; runtime acceptance pending
+<a id="alpha-59-item-renderer-adapter--compiled-runtime-acceptance-pending"></a>
+## Alpha 59 物品渲染器配接器——已編譯；執行時驗收待完成
 
-The next coverage slice adds a client mixin at Minecraft 26.2's
-`SubmitNodeCollection.submitItem(...)` boundary. While an `minecraft:item` entity submission is
-active, the adapter copies renderer-resolved `BakedQuad` positions and packed UVs into the same
-immutable P17 snapshot path used by living entities. It does not alter vanilla item rendering and
-does not yet claim item-specific material identity, alpha fidelity, or special-model renderer
-support; those remain separate material/renderer follow-ups.
+下一個涵蓋切片在 Minecraft 26.2 的 `SubmitNodeCollection.submitItem(...)` 邊界新增客戶端 mixin。當 `minecraft:item` 實體提交作用中時，配接器將渲染器解析的 `BakedQuad` 位置與打包 UV 複製至與生物實體相同的不可變 P17 快照路徑。不改動原版物品渲染，也尚不宣稱支援物品專屬材質身分、alpha 保真度或特殊模型渲染器；這些仍屬獨立材質／渲染器後續工作。
 
-Required acceptance evidence for this slice:
+本切片所需驗收證據：
 
-1. Java 25 `check` passes, including the P17 item-submit descriptor gate.
-2. The client starts with no mixin application error for `SubmitNodeCollection.submitItem`.
-3. Dropped items produce `P17 dynamic entity geometry capture active: type=minecraft:item` and a
-   nonzero quad count in the log.
-4. The P17 GPU diagnostic reports the item geometry in its entity/quad totals without section
-   overflow or renderer disablement.
-5. With the Totem Lumen render profile active, a dropped stone, a flat item and a block-shaped item
-   remain visible in the ray-traced world while the vanilla item submission remains visually intact.
-6. Item movement/despawn and world exit/rejoin do not leave stale P17 geometry.
+1. Java 25 `check` 通過，包含 P17 物品提交描述符關卡。
+2. 客戶端啟動時，`SubmitNodeCollection.submitItem` 沒有 mixin 套用錯誤。
+3. 掉落物品在日誌產生 `P17 dynamic entity geometry capture active: type=minecraft:item` 與非零 quad 數量。
+4. P17 GPU 診斷在實體／quad 總數中回報物品幾何，且無區段溢位或渲染器停用。
+5. Totem Lumen 渲染模式啟用時，掉落的石頭、扁平物品及方塊形物品在光線追蹤世界中保持可見，同時原版物品提交的外觀保持完整。
+6. 物品移動／消失與離開／重新加入世界不留下過期 P17 幾何。
 
-This is an implementation/runtime gate, not a claim that the runtime gate has passed.
+這是實作／執行時關卡，不代表執行時關卡已通過。
 
-## Alpha 59 vehicle/projectile model-family expansion
+<a id="alpha-59-vehicleprojectile-model-family-expansion"></a>
+## Alpha 59 載具／投射物模型類別擴充
 
-The existing `EntityRenderDispatcher.submit(...)` scope now admits explicit vehicle and projectile
-families that use Minecraft's `submitModel(...)` path: boats, chest boats, minecarts, arrows,
-tridents, firework rockets and the common thrown/fireball projectile types. This reuses the already
-verified model capture and bounded P17 scene path; it does not claim support for text/display or
-custom geometry command families.
+既有 `EntityRenderDispatcher.submit(...)` 範圍現在允許使用 Minecraft `submitModel(...)` 路徑的明確載具與投射物類別：船、儲物船、礦車、箭、三叉戟、煙火火箭及一般投擲物／火球投射物類型。此處重用已驗證模型擷取與有界 P17 場景路徑；不宣稱支援文字／顯示或自訂幾何命令類別。
 
-Runtime acceptance for this slice requires at least one boat or minecart and two projectile types
-to produce nonzero P17 geometry without stale snapshots, section overflow or vanilla renderer
-regression.
+本切片執行時驗收至少需要一艘船或一輛礦車與兩種投射物產生非零 P17 幾何，且沒有過期快照、區段溢位或原版渲染器退化。
 
-## Goal
+<a id="goal"></a>
+## 目標
 
-Alpha 42 makes players and ordinary living entities first-class geometry in Totem Lumen's ray-traced scene instead of leaving them as a vanilla-only layer over a ray-traced world.
+Alpha 42 讓玩家與一般生物實體成為 Totem Lumen 光線追蹤場景的第一級幾何，而非在光線追蹤世界上保留僅有原版的圖層。
 
-The first accepted domain is:
+第一個接受的領域包括：
 
-- local/remote players;
-- ordinary `LivingEntity` renderers that submit Minecraft `Model` geometry;
-- renderer/model animation and pose changes captured every visible frame.
+- 本地／遠端玩家；
+- 提交 Minecraft `Model` 幾何的一般 `LivingEntity` 渲染器；
+- 每個可見幀擷取的渲染器／模型動畫與姿勢變化。
 
-The implementation must be generic. Do not add player-, zombie-, cow-, or other mob-specific ray geometry tables.
+實作必須通用，不得新增玩家、殭屍、牛或其他生物專屬的射線幾何表。
 
-## Source of truth
+<a id="source-of-truth"></a>
+## 權威來源
 
-Minecraft 26.2 entity rendering is submission based. `EntityRenderDispatcher.submit(...)` scopes one entity renderer call, while living-entity bodies and many render layers ultimately submit `Model` geometry through `SubmitNodeCollector.submitModel(...)` / ordered submit collections.
+Minecraft 26.2 實體渲染以提交為基礎。`EntityRenderDispatcher.submit(...)` 限定一次實體渲染器呼叫的範圍；生物實體身體及許多渲染圖層最終透過 `SubmitNodeCollector.submitModel(...)`／有序提交集合提交 `Model` 幾何。
 
-P17 therefore reuses the same architectural principle as P14D:
+因此 P17 重用 P14D 的架構原則：
 
-1. bind Minecraft's temporary render state to the stable source entity identity during `EntityRenderer.createRenderState(...)`;
-2. establish a capture scope around one entity submission;
-3. observe renderer-resolved `Model` commands already selected by Minecraft;
-4. apply the exact render state to the model before copying geometry;
-5. copy only transformed primitive positions into Totem Lumen-owned arrays;
-6. retain no live Minecraft `Entity`, `Model`, `ModelPart`, render-state, or `PoseStack` objects in the ray-tracing scene.
+1. 在 `EntityRenderer.createRenderState(...)` 期間將 Minecraft 暫時渲染狀態綁定至穩定來源實體身分；
+2. 在一次實體提交周圍建立擷取範圍；
+3. 觀察 Minecraft 已選定、由渲染器解析的 `Model` 命令；
+4. 複製幾何前，將精確渲染狀態套用至模型；
+5. 僅將轉換後的基本型別位置複製至 Totem Lumen 擁有的陣列；
+6. 光線追蹤場景中不保留即時 Minecraft `Entity`、`Model`、`ModelPart`、render-state 或 `PoseStack` 物件。
 
-Alpha 42 initially captures only `LivingEntityRenderState` scopes. Other entity command families are explicit follow-ups.
+Alpha 42 初始只擷取 `LivingEntityRenderState` 範圍；其他實體命令類別是明確的後續工作。
 
-## Coordinate model
+<a id="coordinate-model"></a>
+## 座標模型
 
-Entity render submission receives a camera-relative placement `(renderX, renderY, renderZ)` plus a `PoseStack`. Totem Lumen captures the dispatcher entry pose and removes only the dispatcher placement from submitted model vertices.
+實體渲染提交接收相對相機的位置 `(renderX, renderY, renderZ)` 與 `PoseStack`。Totem Lumen 擷取 dispatcher 入口姿勢，只從提交模型頂點移除 dispatcher 的位置偏移。
 
-The retained geometry is therefore entity-local but already includes renderer-selected orientation, animation, baby/adult scaling, sleeping/swimming/crouching transforms, model-part transforms, and other pose changes applied by the renderer.
+因此保留的幾何是實體局部座標，但已包含渲染器選定的方向、動畫、幼體／成體縮放、睡眠／游泳／潛行轉換、模型部件轉換與其他姿勢變動。
 
-The immutable snapshot separately stores the entity render state's absolute world position. World-space bounds are derived as:
+不可變快照另外儲存實體渲染狀態的絕對世界位置。世界空間邊界計算：
 
 ```text
 worldBound = entityWorldPosition + capturedEntityLocalVertex
 ```
 
-Absolute world positions and AABBs remain double precision on the CPU. The P17B GPU ABI converts them to integer section origins plus section-local float coordinates, avoiding premature far-world precision loss.
+絕對世界位置與 AABB 在 CPU 保持雙精度。P17B GPU ABI 將其轉為整數區段原點加相對區段的 float 座標，避免遠距世界座標過早損失精度。
 
-## Immutable snapshot
+<a id="immutable-snapshot"></a>
+## 不可變快照
 
-`DynamicEntitySnapshot` is the common/client boundary. It contains:
+`DynamicEntitySnapshot` 是共用／客戶端邊界，包含：
 
-- Totem Lumen instance id;
-- dimension id;
-- entity type id;
-- absolute world position;
-- world-space AABB;
-- copied entity-local quad positions;
-- copied per-vertex UV coordinates used for data-driven entity material sampling.
+- Totem Lumen 實例 ID；
+- 維度 ID；
+- 實體類型 ID；
+- 絕對世界位置；
+- 世界空間 AABB；
+- 複製的實體局部 quad 位置；
+- 用於資料驅動實體材質取樣的複製逐頂點 UV 座標。
 
-The constructor defensively copies geometry and rejects malformed/non-finite data. No Minecraft client classes appear in this common scene type.
+建構子防禦性複製幾何，並拒絕格式錯誤／非有限數值。此共用場景類型沒有 Minecraft 客戶端類別。
 
-## Broad phase
+<a id="broad-phase"></a>
+## 粗篩
 
-Voxel DDA cannot discover arbitrary moving entity meshes through an owner voxel the way P14C/P14D do. P17 therefore adds a dynamic broad phase before the GPU trace path is enabled.
+體素 DDA 無法像 P14C／P14D 一樣透過所屬體素發現任意移動實體網格，因此 P17 在啟用 GPU 追蹤路徑前新增動態粗篩。
 
-The Alpha 42 baseline bins every dynamic entity AABB into each overlapping 16x16x16 `SectionKey`.
+Alpha 42 基準將每個動態實體 AABB 放入所有重疊的 16x16x16 `SectionKey`。優先選擇區段分桶的原因：
 
-Reasons for choosing section bins first:
+- 重用 Totem Lumen 既有區段座標系統；
+- 負座標已有定義清楚的向下取整語意；
+- 移動實體只使少量區段成員關係變髒；
+- 射線走訪可查詢目前區段的有界候選清單，而不線性掃描場景中所有實體；
+- 同一機制日後可支援 P14D 跨格方塊實體幾何。
 
-- it reuses Totem Lumen's established section coordinate system;
-- negative coordinates already have well-defined floor semantics;
-- moving entities only dirty a small number of section memberships;
-- ray traversal can query a bounded candidate list for the current section rather than linearly scanning every entity in the scene;
-- the same mechanism can later support P14D out-of-cell block-entity geometry.
+CPU 粗篩每區段預設固定容量為 32 個實體參照。溢位會明確計數，絕不能靜默破壞幾何。最終 GPU 容量僅可在執行時量測後調整。
 
-The CPU broad phase uses a fixed default capacity of 32 entity references per section. Overflow is counted explicitly; it must never silently corrupt geometry. The final GPU capacity can be adjusted only after runtime measurements.
+<a id="capture-cache-and-lifecycle"></a>
+## 擷取快取與生命週期
 
-## Capture cache and lifecycle
+Minecraft 渲染狀態不被視為持久實體身分。`EntityRendererStateMixin` 觀察 Minecraft 26.2 官方映射的 `EntityRenderer.createRenderState(Entity, float)`，並將回傳的渲染狀態物件綁定至以 `(dimension id, Entity.getId())` 為鍵的 Totem Lumen 實例。後續 dispatcher／模型擷取使用該綁定處理目前幀。
 
-Minecraft render states are not treated as persistent entity identity. `EntityRendererStateMixin` observes Minecraft 26.2's official-mapped `EntityRenderer.createRenderState(Entity, float)` and binds the returned render-state object to a Totem Lumen instance keyed by `(dimension id, Entity.getId())`. The later dispatcher/model capture uses that binding for the current frame.
+這使每幀配置的渲染狀態使用一個穩定 Totem Lumen 實例 ID，同時確保保留場景不含即時 `Entity` 參照。Minecraft 改變擷取順序時，僅有診斷相容路徑會使用回退暫時 ID。
 
-This keeps one stable Totem Lumen instance id across per-frame render-state allocation while still ensuring the retained scene contains no live `Entity` reference. A fallback temporary id exists only as a diagnostic compatibility path if Minecraft changes extraction ordering.
+少數世界 tick 內未觀察到的項目會與穩定實體 ID 映射一併移除。斷線／關閉客戶端會清除所有綁定與快照。
 
-Entries not observed for a small number of level ticks are removed together with their stable entity-id mapping. Disconnect/client shutdown clears all bindings and snapshots.
-
-The first runtime diagnostic is:
+第一個執行時診斷為：
 
 ```text
 P17 dynamic entity geometry capture active: type=<entity type> quads=<count>
 ```
 
-A fallback identity path additionally logs a warning and must not appear in a successful Alpha 42 runtime gate.
+回退身分路徑另外記錄警告；成功的 Alpha 42 執行時關卡不得出現該警告。
 
-This proves Minecraft's live entity submit path reached the generic capture layer. It does **not** by itself prove GPU rendering is complete.
+這證明 Minecraft 即時實體提交路徑已到達通用擷取層；**單憑此結果不證明 GPU 渲染已完成**。
 
-## Build-time Minecraft ABI gate
+<a id="build-time-minecraft-abi-gate"></a>
+## 建置時 Minecraft ABI 關卡
 
-The existing mixin descriptor verifier checks all P17 Minecraft-facing methods against the actual Minecraft 26.2 client runtime classes:
+既有 mixin 描述符驗證器會對照實際 Minecraft 26.2 客戶端執行時類別，檢查所有 P17 面向 Minecraft 的方法：
 
-- `EntityRenderer.createRenderState(Entity, float) -> EntityRenderState`;
-- `EntityRenderDispatcher.submit(EntityRenderState, CameraRenderState, double, double, double, PoseStack, SubmitNodeCollector)`;
-- the two `submitModel(...)` implementations already shared with P14D.
+- `EntityRenderer.createRenderState(Entity, float) -> EntityRenderState`；
+- `EntityRenderDispatcher.submit(EntityRenderState, CameraRenderState, double, double, double, PoseStack, SubmitNodeCollector)`；
+- 與 P14D 共用的兩個 `submitModel(...)` 實作。
 
-These are required mixins. A descriptor drift must fail CI instead of being discovered as an `InvalidInjectionException` at player startup.
+這些是必要 mixin。描述符漂移必須令 CI 失敗，不能等到玩家啟動時才以 `InvalidInjectionException` 發現。
 
-## Alpha 45 runtime performance work
+<a id="alpha-45-runtime-performance-work"></a>
+## Alpha 45 執行時效能工作
 
-Alpha 45 adds a no-quality-loss P17 broad-phase optimization for the low-FPS path observed during
-Alpha 44 validation.
+Alpha 45 對 Alpha 44 驗證時觀察到的低 FPS 路徑新增不損失品質的 P17 粗篩最佳化。
 
-The P17 GPU header now carries conservative global min/max entity section bounds. Every entity-aware
-ray first intersects this global region. Rays that do not cross the region return immediately
-without walking the 512-bucket section hash at all. Rays that do cross it begin their section DDA at
-the global-bounds entry point instead of walking empty sections from the original camera, GI,
-shadow, transmission or reflection ray origin.
+P17 GPU 標頭現在帶有保守的全域實體區段最小／最大邊界。每條考慮實體的射線都先與此全域區域求交。未穿過區域的射線立即回傳，完全不走訪 512 bucket 區段雜湊；穿過的射線從全域邊界入口開始區段 DDA，不從原始相機、GI、陰影、透射或反射射線原點走過空區段。
 
-This changes only broad-phase work. Dynamic entity triangle/AABB tests and nearest-hit ordering are
-unchanged.
+這只改變粗篩工作；動態實體三角形／AABB 測試與最近命中排序不變。
 
-The capture path also removes two high-frequency Java allocation patterns:
+擷取路徑也移除兩種高頻 Java 配置：
 
-- primitive positions/UVs use growable float arrays instead of `ArrayList<Float>` boxing;
-- per-vertex `Vector3f` creation and temporary 16-float matrix arrays are removed from the hot path.
+- 基本型別位置／UV 使用可增長 float 陣列，取代 `ArrayList<Float>` 裝箱；
+- 移除熱路徑逐頂點建立 `Vector3f` 與臨時 16-float 矩陣陣列。
 
-These changes specifically target fixed P17 cost that remained active even when internal resolution,
-GI quality, shadow quality and reflections were reduced.
+這些變更專門針對即使降低內部解析度、GI 品質、陰影品質及反射時仍存在的固定 P17 成本。
 
-## GPU integration
+<a id="gpu-integration"></a>
+## GPU 整合
 
-Alpha 42 is developed in explicit gates.
+Alpha 42 依明確關卡開發。
 
-### P17A — capture + CPU broad phase
+<a id="p17a--capture--cpu-broad-phase"></a>
+### P17A — 擷取 + CPU 粗篩
 
-Status: **IMPLEMENTED / CI PASS**
+狀態：**已實作／CI 通過**
 
-- Player/general LivingEntity model submissions captured.
-- Stable source entity identity survives temporary per-frame render states.
-- Immutable scene snapshots produced.
-- Section-binned broad phase implemented and unit tested.
-- Minecraft-facing mixin descriptors verified against 26.2 during CI.
+- 已擷取 Player／一般 LivingEntity 模型提交。
+- 穩定來源實體身分跨每幀暫時渲染狀態保留。
+- 產生不可變場景快照。
+- 已實作並以單元測試驗證區段分桶粗篩。
+- CI 對照 26.2 驗證面向 Minecraft 的 mixin 描述符。
 
-### P17B — Vulkan scene ABI + upload
+<a id="p17b--vulkan-scene-abi--upload"></a>
+### P17B — Vulkan 場景 ABI + 上傳
 
-Status: **IMPLEMENTED / CI PASS**
+狀態：**已實作／CI 通過**
 
-`GpuDynamicEntityScene` adds a separate bounded tail after the existing pixel target and P14 model-mesh tail. It does not widen the 32-bit voxel record.
+`GpuDynamicEntityScene` 在既有像素目標及 P14 模型網格尾部之後新增獨立有界尾部，不擴大 32 位元體素紀錄。
 
-Baseline capacities:
+基準容量：
 
-- 256 dynamic entity descriptors;
-- 65,536 entity quads;
-- 512 open-addressed section-candidate buckets;
-- 32 entity candidates per section.
+- 256 個動態實體描述符；
+- 65,536 個實體 quad；
+- 512 個開放定址的區段候選 bucket；
+- 每區段 32 個實體候選。
 
-Each entity descriptor stores:
+每個實體描述符儲存穩定 64 位元 Totem Lumen 實例 ID、整數原點區段座標、相對區段的實體原點與世界 AABB、首個 quad 偏移與 quad 數量，以及通用實體材質 slot。
 
-- stable 64-bit Totem Lumen instance id;
-- integer origin-section coordinates;
-- section-local entity origin;
-- section-local world AABB;
-- first-quad offset and quad count;
-- a generic entity-material slot.
+每個 quad 儲存四個實體局部位置與四組 UV。實體材質使用固定 16 字描述符表和共用有界紋理池。Slot 0 是穩定基礎材質；額外 slot 由 CPU 根據實體類型 ID 解析。
 
-Each quad stores four entity-local positions plus four UV pairs. Entity materials use a fixed
-16-word descriptor table and a shared bounded texture pool. Slot 0 is the stable baseline material;
-additional slots are resolved from entity type ids on the CPU.
+區段候選表重用靜態體素查找的區段雜湊語意。候選溢位與最大探測長度均為明確診斷。
 
-The section-candidate table reuses the same section hash semantics used by the static voxel lookup. Candidate overflow and maximum probe length are explicit diagnostics.
+`P17DynamicEntityGpuUploader` 追蹤實體快取 revision；僅相機變動／靜態世界幀時，可只重打包／flush／複製 P17 尾部。因此實體動畫不會強制重打包所有區段體素。
 
-`P17DynamicEntityGpuUploader` tracks the entity-cache revision and can repack/flush/copy only the P17 tail on camera-only/static-world frames. Entity animation therefore does not force a full section-voxel repack.
-
-The upload path logs:
+上傳路徑日誌：
 
 ```text
 P17 entity GPU scene: entities=<n>, quads=<n>, sectionBuckets=<n>, overflow=<n>, maxProbe=<n>, ...
 ```
 
-When the entity scene changes, Alpha 42 conservatively disables temporal-history reads for that frame. This prevents moving entities from leaving stale P10/P11/P12 history trails before P17-specific hit identity is incorporated into per-pixel history validation.
+實體場景改變時，Alpha 42 保守地停用該幀的時間 history 讀取；在逐像素 history 驗證納入 P17 專屬命中身分前，這能避免移動實體留下過期 P10／P11／P12 history 軌跡。
 
-### P17C — trace integration
+<a id="p17c--trace-integration"></a>
+### P17C — 追蹤整合
 
-Status: **IMPLEMENTED / CI PASS, RUNTIME VALIDATION ACTIVE**
+狀態：**已實作／CI 通過，執行時驗證進行中**
 
-Dynamic entity triangles compete with voxel/static-model hits for nearest distance. The same dynamic-geometry hit result is visible to:
+動態實體三角形與體素／靜態模型命中競爭最近距離。同一動態幾何命中結果可供相機射線、日月可見性、局部光陰影、漫射 GI、環境／天空可見性、實體材質允許時的 P15 透射，以及 P16 反射使用。不使用僅反射或僅陰影的獨立實體幾何實作。
 
-- camera rays;
-- sun/moon visibility;
-- local-light shadows;
-- diffuse GI;
-- environment/sky visibility;
-- P15 transmission where the entity material permits it;
-- P16 reflection.
+共用追蹤路徑現在供應通用 P17D 材質 ABI。核心 albedo／發光取樣由資料驅動；剩餘保真度缺口列於 P17D／後續工作，不需要實體專屬 shader 分支。
 
-No separate reflection-only or shadow-only entity geometry implementation is used.
+<a id="apple-m4--moltenvk-cold-compile-architecture"></a>
+### Apple M4／MoltenVK 冷編譯架構
 
-The shared trace path now feeds the generic P17D material ABI. Core albedo/emissive sampling is data-driven; remaining fidelity gaps are listed under P17D/follow-ups rather than requiring entity-specific shader branches.
-
-### Apple M4 / MoltenVK cold-compile architecture
-
-Runtime measurements on Apple M4 + MoltenVK 1.4.2 showed that the former split solved readiness isolation but created a much larger cold-start cost:
+Apple M4 + MoltenVK 1.4.2 執行時量測顯示，舊拆分雖解決就緒隔離，但造成大得多的冷啟動成本：
 
 ```text
 full lighting Vulkan pipeline:        992,772 ms  (~16m33s)
@@ -246,21 +221,21 @@ separate entity-enhanced base:      1,217,001 ms  (~20m17s)
 warm-cache repeats:                         7–8 ms
 ```
 
-The separate entity pipeline was not small: it rebuilt almost the entire GI / environment / block geometry / fluid / transmission / PBR control flow and then added entity tracing. That made the driver compile two near-duplicate 100k+ character compute shaders.
+獨立實體管線並不小：它重建幾乎整套 GI／環境／方塊幾何／流體／透射／PBR 控制流程，再加入實體追蹤，令驅動程式編譯兩份近乎重複、超過 10 萬字元的 compute shader。
 
-The current architecture therefore uses one production full-lighting pipeline:
+目前架構因此使用一條正式完整光照管線：
 
-1. the tiny bootstrap remains the only early Vulkan readiness bridge and is never shown to the player;
-2. the production full-lighting shader includes static geometry, exact fluids, PBR/material shading and P17 dynamic-entity nearest-hit tracing in one source;
-3. there is no second `totem_lumen_p17_dynamic_entities.comp` Vulkan pipeline at runtime;
-4. the existing `P17EnhancedBasePipeline` class is only a compatibility facade for dispatch/status hooks and delegates to the unified full-lighting program;
-5. P17 entity geometry still participates in primary rays, sun/moon/local-light visibility, diffuse GI and P15 transmission because the shared `traceRayLimited()` path remains entity-aware;
-6. P16 reflection remains a separate optional pass and includes P17 tracing independently;
-7. Minecraft's normal presentation remains visible until the unified full-lighting pipeline is ready, so a long first-run Metal compile never exposes a partial Totem renderer.
+1. 小型 bootstrap 仍是唯一早期 Vulkan 就緒橋接，絕不向玩家顯示；
+2. 正式完整光照 shader 在同一來源包含靜態幾何、精確流體、PBR／材質著色與 P17 動態實體最近命中追蹤；
+3. 執行時沒有第二條 `totem_lumen_p17_dynamic_entities.comp` Vulkan 管線；
+4. 既有 `P17EnhancedBasePipeline` 類別僅是 dispatch／狀態掛接的相容介面，委派給統一完整光照程式；
+5. 共用 `traceRayLimited()` 路徑仍能辨識實體，因此 P17 實體幾何仍參與主射線、日月／局部光可見性、漫射 GI 與 P15 透射；
+6. P16 反射仍是獨立可選 pass，並獨立包含 P17 追蹤；
+7. 統一完整光照管線就緒前仍顯示 Minecraft 一般畫面，因此首次 Metal 編譯很久也不會顯示不完整 Totem 渲染器。
 
-CI now enforces the inverse of the old isolation rule: the unified production base **must** contain the P17 entity markers, and there is no second full-base shaderc compile for a P17 variant.
+CI 現在強制執行舊隔離規則的反面：統一正式 base **必須**包含 P17 實體標記，且不對 P17 變體進行第二次完整 base shaderc 編譯。
 
-The key build diagnostic is:
+主要建置診斷：
 
 ```text
 Unified full-lighting verification PASS:
@@ -268,32 +243,22 @@ staticWorld=true, fluids=true, pbr=true, dynamicEntities=true,
 duplicateEntityPipeline=false
 ```
 
-### P17D — generic entity material ABI
+<a id="p17d--generic-entity-material-abi"></a>
+### P17D — 通用實體材質 ABI
 
-Status: **IMPLEMENTED / CI GATED; spider-eye emissive behavior runtime-validated**
+狀態：**已實作／CI 關卡；蜘蛛眼發光行為已經執行時驗證**
 
-Entity materials no longer require entity-specific shader branches. The production shader consumes a
-fixed material slot range and a generic descriptor containing:
+實體材質不再需要實體專屬 shader 分支。正式 shader 使用固定材質 slot 範圍與通用描述符，包含可選 albedo 紋理、可選發光紋理、發光增益、alpha cutoff、粗糙度、金屬度、反射倍率，以及供後續材質欄位使用的保留字。
 
-- optional albedo texture;
-- optional emissive texture;
-- emissive gain;
-- alpha cutoff;
-- roughness;
-- metallic;
-- reflection scale;
-- reserved words for later material fields.
-
-Entity type ids, resource paths and per-entity tuning are resolved entirely on the CPU through:
+實體類型 ID、資源路徑及個別實體調整完全由 CPU 透過下列檔案解析：
 
 ```text
 assets/totem-lumen/entity_material_rules.json
 ```
 
-For example, spider/cave-spider albedo and eye overlays are data entries only. The shader does not
-contain spider identifiers, spider flags or spider-specific sampling functions.
+例如蜘蛛／洞穴蜘蛛的 albedo 與眼睛覆蓋層只是資料項目；shader 不含蜘蛛識別符、旗標或蜘蛛專屬取樣函式。
 
-This is the required cache-invalidation boundary:
+必要的快取失效邊界：
 
 ```text
 add/tune entity material rule or texture
@@ -306,54 +271,40 @@ change entity tracing algorithm or material ABI layout
     -> one-time pipeline rebuild
 ```
 
-The generic ABI currently handles entity albedo/emissive sampling and optical scalars. Armor,
-equipment, render-layer-specific materials, texture-alpha hit rejection and non-Model renderer
-families remain separate follow-ups.
+通用 ABI 目前處理實體 albedo／發光取樣及光學純量。盔甲、裝備、渲染圖層專屬材質、紋理 alpha 命中拒絕與非 Model 渲染器類別仍是獨立後續工作。
 
-## Runtime validation state
+<a id="runtime-validation-state"></a>
+## 執行時驗證狀態
 
-Already exercised on the current Apple M4 / MoltenVK path:
+目前 Apple M4／MoltenVK 路徑已實際測試：
 
-- Player/LivingEntity dynamic geometry is present in the unified full-lighting scene.
-- Generic entity material data reaches the shader path.
-- Spider/cave-spider eye emissive material behavior is visually validated.
-- Alpha 49's contiguous P17 upload path materially improved runtime performance compared with the Alpha 48 split-copy regression.
+- Player／LivingEntity 動態幾何存在於統一完整光照場景。
+- 通用實體材質資料到達 shader 路徑。
+- 蜘蛛／洞穴蜘蛛眼睛發光材質行為通過視覺驗證。
+- Alpha 49 的連續 P17 上傳路徑，相比 Alpha 48 分割複製退化，實質改善執行時效能。
 
-Still required before P17 is considered broadly complete:
+P17 被視為廣泛完成前仍需：
 
-1. validate at least two ordinary living mobs with different models across walking/turning/pose animation;
-2. validate despawn/chunk movement/world rejoin cleanup with no stale entities;
-3. validate directional/local-light shadowing on representative entities;
-4. validate P16 reflection visibility when reflections are enabled;
-5. validate armor/equipment and texture-alpha hit rejection after the remaining P17D/P18D material work lands;
-6. add adapters and runtime gates for dropped items, vehicles, projectiles, leashes/flames, text/display and custom renderer families;
-7. validate first-person hand/held-item rendering as its own view-model domain;
-8. replace the current global temporal-history invalidation on entity-scene revision with per-hit/per-entity history identity.
+1. 以至少兩種不同模型的一般生物驗證行走／轉向／姿勢動畫；
+2. 驗證消失／區塊移動／重新加入世界的清理，不留過期實體；
+3. 驗證代表實體的方向／局部光陰影；
+4. 啟用反射時驗證 P16 反射可見性；
+5. 剩餘 P17D／P18D 材質工作完成後，驗證盔甲／裝備與紋理 alpha 命中拒絕；
+6. 為掉落物品、載具、投射物、繩索／火焰、文字／顯示及自訂渲染器類別新增配接器及執行時關卡；
+7. 將第一人稱手／手持物品渲染作為獨立視圖模型領域驗證；
+8. 將目前實體場景 revision 改變時的全域時間 history 失效，替換為逐命中／逐實體 history 身分。
 
-The production architecture no longer creates a second enhanced-base Vulkan pipeline. P17 tracing is compiled into the unified full-lighting base, while P16 remains an independent optional reflection pass.
+正式架構不再建立第二條增強 base Vulkan 管線。P17 追蹤編入統一完整光照 base，P16 仍是獨立可選反射 pass。
 
-## Explicit follow-ups
+<a id="explicit-follow-ups"></a>
+## 明確的後續工作
 
-The first Alpha 42 domain does not claim complete support for every Minecraft entity renderer.
+第一個 Alpha 42 領域不宣稱完整支援每個 Minecraft 實體渲染器。預期另需配接器／後續工作：掉落物品／物品渲染器提交；若船、木筏與礦車使用非 Model 命令路徑則需配接；箭／投射物與特殊自訂幾何；繩索；火焰；文字／顯示實體；自訂幾何回呼；紋理 alpha 輪廓測試；盔甲／裝備／材質保真度；以及與世界實體分開的第一人稱手／手持物品視圖模型渲染。
 
-Separate adapters/follow-ups are expected for:
+<a id="relationship-to-later-scene-quality-work"></a>
+## 與後續場景品質工作的關係
 
-- dropped items / item renderer submissions;
-- boats, rafts and minecarts if they use non-Model command paths;
-- arrows/projectiles and special custom geometry;
-- leashes;
-- flames;
-- text/display entities;
-- custom geometry callbacks;
-- texture-alpha silhouette testing;
-- armor/equipment/material fidelity;
-- first-person hand/held-item rendering, which is a separate view-model domain from world entities.
-
-## Relationship to later scene-quality work
-
-P14E exact fluid geometry and P18A/P18B/P18C LabPBR integration are now implemented, so P17 is no longer a prerequisite blocking those milestones.
-
-Current sequence is:
+P14E 精確流體幾何與 P18A／P18B／P18C LabPBR 整合現已實作，因此 P17 不再是阻礙這些里程碑的前置條件。目前順序：
 
 ```text
 Alpha 59 baseline

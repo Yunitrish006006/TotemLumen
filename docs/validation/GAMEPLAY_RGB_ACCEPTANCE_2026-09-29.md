@@ -1,30 +1,24 @@
-# Gameplay RGB numerical acceptance — 2026-09-29
+# 遊戲 RGB 數值驗收 — 2026-09-29
 
-## Scope
+<a id="scope"></a>
+## 範圍
 
-Minecraft 26.3, Java 25, Fabric Loader 0.19.5, Fabric API 0.160.5+26.3,
-Totem Lumen Alpha 61. All world changes used isolated local dedicated-server
-worlds or their copies. The existing player world was not edited. The server
-field was read from its saved gzip warm cache with
-`scripts/inspect-gameplay-light-cache.mjs`. This parser checks the cache header,
-source index and 4,096-cell section payloads, then reports requested block
-coordinates and section SHA-256 hashes. Values below are packed RGBA gameplay
-light, where the high nibble is the light level.
+Minecraft 26.3、Java 25、Fabric Loader 0.19.5、Fabric API 0.160.5+26.3、Totem Lumen Alpha 61。所有世界變更均使用隔離的本機專用伺服器世界或其副本，既有玩家世界未被編輯。伺服器光場以 `scripts/inspect-gameplay-light-cache.mjs` 從已儲存的 gzip 暖快取讀取。此解析器檢查快取標頭、來源索引與每區段 4,096 格資料，再報告指定方塊座標及區段 SHA-256 雜湊。以下數值為打包的 RGBA 遊戲光，其中最高半位元組為光照等級。
 
-## Numerical matrix
+<a id="numerical-matrix"></a>
+## 數值測試矩陣
 
-| Case | Observation | Result |
+| 案例 | 觀察結果 | 結果 |
 | --- | --- | --- |
-| Placement and x/z/y boundaries | A torch at `(-1,80,-1)` saved as `e5af`; its four horizontal face neighbors and the block above were `d5af`; the stone below was `0`; five blocks away along the open ray was `85af`. The light crossed x=0, z=0 and y=80 section boundaries. A second torch at `(255,80,255)` produced `e5af` at its source, `d5af` across x=256 and z=256, `b5af` at `(256,80,256)`, and `0` in the stone below. | Pass |
-| Settled saves and restart | Two settled saves of the first torch had identical queried section hashes. At `(0,80,0)`, the source and all queried samples and four section hashes matched exactly before rule reload and after a server restart, despite revision changing from 228 to 297. | Pass |
-| Remove and immediate save | Removing `(-1,80,-1)` then immediately saving cleared the source index, while the cache still held the previous committed field (`e5af` at the former source). A later save after queued propagation had `0` at the source and all queried neighbors. This is the expected provisional-cache interval; the immediate save alone is not a settled field. | Pass after convergence |
-| Actual `/reload` rule change | A test data pack changed `minecraft:torch` to blue. Reload queued one Overworld rebuild; source changed from `e5af` to `ef00` and face neighbors from `d5af` to `df00`. Disabling the pack restored the original source, neighbor values and all four queried section hashes. A reload with unchanged rules queued zero rebuilds. | Pass |
-| Offline emitter removal | An unmodified Minecraft 26.3 server removed `(0,80,0)` from a world copy while Totem Lumen was absent. The copy was then opened with a *valid old warm cache* containing that torch (`2,118` sources, `206` sections loaded). After live chunk reconciliation, the source index, former source, five neighboring cells and a five-block ray all saved as `0`. | Pass |
-| Cold chunk load order | Two copies of the same world started without an Overworld warm cache. In A→B, the force-load command for chunk `(15,15)` containing the torch preceded the three neighbor commands by ten seconds. In B→A, the three neighbor commands preceded `(15,15)` by ten seconds. Both settled twice with unchanged revision (352 and 347 respectively). Their source value, seven queried samples, and five section hashes matched exactly. | Pass |
-| Dedicated server/client field parity | A 26.3 development client connected to the loopback dedicated server. Its received revision 752 section values were `e5af` at `(255,80,255)`, `d5af` across x, `d5af` across z, and `b5af` diagonally across both boundaries. These match the server's saved field at the same positions. | Pass |
+| 放置及 x／z／y 邊界 | `(-1,80,-1)` 的火把儲存為 `e5af`；四個水平面鄰格和上方方塊為 `d5af`，下方石頭為 `0`，沿開放射線距五格處為 `85af`。光跨過 x=0、z=0 和 y=80 區段邊界。第二支火把位於 `(255,80,255)`，來源為 `e5af`，跨 x=256 與 z=256 為 `d5af`，`(256,80,256)` 為 `b5af`，下方石頭為 `0`。 | 通過 |
+| 收斂後存檔與重啟 | 第一支火把兩次收斂後存檔的查詢區段雜湊相同。`(0,80,0)` 的光源、全部查詢樣本與四個區段雜湊，在規則重載之前和伺服器重啟後完全一致，儘管 revision 從 228 變為 297。 | 通過 |
+| 移除並立即存檔 | 移除 `(-1,80,-1)` 後立即存檔會清除光源索引，但快取仍保留先前已提交光場（原光源處為 `e5af`）。佇列中的傳播完成後再次存檔，光源與全部查詢鄰格均為 `0`。這是預期的暫定快取期間；僅憑立即存檔不能視為已收斂光場。 | 收斂後通過 |
+| 實際 `/reload` 規則變更 | 測試資料包將 `minecraft:torch` 改為藍色。重載將一次主世界重建加入佇列；光源由 `e5af` 變為 `ef00`，面鄰格由 `d5af` 變為 `df00`。停用資料包後，原光源、鄰格數值及全部四個查詢區段雜湊均恢復。規則不變的重載未將任何重建加入佇列。 | 通過 |
+| 離線移除發光源 | 未安裝 Totem Lumen 的未修改 Minecraft 26.3 伺服器，從世界副本移除 `(0,80,0)`。隨後以包含該火把的*有效舊暖快取*開啟副本（載入 `2,118` 個光源、`206` 個區段）。即時區塊核對後，光源索引、原光源、五個鄰格及五格射線均存為 `0`。 | 通過 |
+| 冷區塊載入順序 | 同一世界的兩份副本皆在沒有主世界暖快取時啟動。A→B 中，包含火把的區塊 `(15,15)` 強制載入命令比另外三個鄰區塊命令早十秒；B→A 中，三個鄰區塊命令比 `(15,15)` 早十秒。兩者皆在 revision 不變（分別為 352 與 347）的情況下收斂兩次；光源值、七個查詢樣本與五個區段雜湊完全相同。 | 通過 |
+| 專用伺服器／客戶端光場一致性 | 26.3 開發客戶端連線至 loopback 專用伺服器。收到的 revision 752 區段值：`(255,80,255)` 為 `e5af`、跨 x 為 `d5af`、跨 z 為 `d5af`、同時跨兩個邊界的對角位置為 `b5af`；這些都與伺服器相同位置的存檔光場一致。 | 通過 |
 
-The five cold-load section SHA-256 values, in section order `(15,5,15)`,
-`(16,5,15)`, `(15,5,16)`, `(16,5,16)`, `(15,4,15)`, were:
+五個冷載入區段依 `(15,5,15)`、`(16,5,15)`、`(15,5,16)`、`(16,5,16)`、`(15,4,15)` 順序的 SHA-256 值如下：
 
 ```text
 5efc71b39d0d2a4970dc2ec1ae51985d83a357e298e33ccfe2246d8693976b85
@@ -34,20 +28,9 @@ dd09791ca0caf9bc04fcfed787f8f11e26b0d619585af53c34c0e73b3aeb1cf5
 0c8135a0a074f7e2c1e632916aa4f9906f8cf4de154e030bc1efb54eee9e14fa
 ```
 
-## Validation boundary
+<a id="validation-boundary"></a>
+## 驗證界線
 
-`gradle --offline check` passed before and after the runtime matrix, including the unit
-tests, RGB hot-path and section-refresh verifiers, daylight-balance verifier,
-mixin descriptor checks and shader compilation. The client/server comparison
-asserts the received RGB *field*, not rendered pixel equality. The player's
-six Minecraft RGB visual checks and smooth sky-light confirmation are recorded
-in `GAMEPLAY_RGB_RUNTIME_2026-09-28.md`. Matched frame-time and response-latency
-measurements, large-world convergence at scale, and broader Totem renderer
-coverage remain separate performance and rendering gates.
-The force-load commands were issued and acknowledged in the stated order;
-individual Minecraft chunk-load callbacks were not timestamped.
+`gradle --offline check` 在執行時矩陣前後均通過，包含單元測試、RGB 熱路徑與區段刷新驗證器、日光平衡驗證器、mixin 描述符檢查及著色器編譯。客戶端／伺服器比較驗證的是接收到的 RGB *光場*，不是渲染像素相等。玩家的六項 Minecraft RGB 視覺檢查和平滑天空光確認記錄於 `GAMEPLAY_RGB_RUNTIME_2026-09-28.md`。匹配條件的幀時間與反應延遲量測、大型世界的規模收斂，以及更廣泛的 Totem 渲染器覆蓋，仍是獨立的效能與渲染驗收門檻。強制載入命令已按所述順序送出並收到確認，但未記錄個別 Minecraft 區塊載入 callback 的時間戳。
 
-The client readout was a temporary, opt-in diagnostic and was removed after
-the comparison. The local test server's temporary loopback-only account and
-whitelist changes were restored. No test world or generated cache was added
-to the repository.
+客戶端讀取功能是暫時、選擇性啟用的診斷，比較後已移除。本機測試伺服器暫時僅允許 loopback 的帳號及白名單變更均已還原；測試世界與產生的快取均未加入儲存庫。

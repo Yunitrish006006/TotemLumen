@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Minecraft RGB now lights the area around fire, soul fire and magma blocks earlier when Nether chunks load. Lava lighting continues in batches while these smaller sources are processed.
-- Dense lava pools now skip redundant propagation from cells surrounded on all six sides by lava of the same color and intensity. Exposed cells and section edges still propagate light.
+- Minecraft RGB 載入地獄區塊時，現在會更早照亮火、靈魂火及岩漿方塊周圍。處理這些較小光源期間，熔岩光照仍會分批進行。
+- 密集熔岩池現在略過從六面皆被相同顏色與強度熔岩包圍的格子進行重複傳播；暴露格子與區段邊緣仍會傳光。

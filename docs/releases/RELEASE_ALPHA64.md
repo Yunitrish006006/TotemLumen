@@ -2,7 +2,7 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- In Minecraft RGB, players and mobs can light their surroundings with luminous items in either hand. Nearby holders beyond the previous four-light limit now contribute. Client-side held lighting also works on vanilla servers, and Totem Lumen servers can disable it.
-- When a hand clips into a wall, the light stays on the holder’s side. Moving a light updates its source cell on the next client tick while light spreads to more distant surfaces. Nearby stationary lights keep their illumination.
-- Large mobs can show different light colors and brightness across their bodies. First-person vignette brightness now follows both held and placed lights.
-- Bright artificial lights roll off smoothly, preserving more detail where multiple colors overlap. Minecraft Pure keeps held lighting disabled. Held lights remain purely visual.
+- Minecraft RGB 中，玩家與生物的左右手都可持發光物品照亮周圍。先前四個手持光的限制之外，附近持有者現在也會提供光照。客戶端手持光在原版伺服器上也可運作，Totem Lumen 伺服器可將其停用。
+- 手穿入牆面時，光會留在持有者一側。移動光源會在下一個客戶端 tick 更新來源格，光同時繼續擴散到更遠表面；附近靜止光源維持照明。
+- 大型生物的身體不同位置可以呈現不同光色與亮度。第一人稱暈影亮度現在同時跟隨手持與放置光源。
+- 較亮的人造光會平順壓縮亮部，在多種顏色重疊時保留更多細節。Minecraft Pure 維持停用手持光照；手持光仍純屬視覺效果。

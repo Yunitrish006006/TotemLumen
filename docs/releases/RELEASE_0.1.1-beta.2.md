@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Fixed a brief flash in the Lumia profile when crossing chunk boundaries. Nearby terrain now retains its lighting as the player enters a new chunk.
-- Verified on Linux with an NVIDIA RTX 5060 Ti. All six crossings reproduced the flash in Beta 1. The same six crossings in this build kept the test wall at a consistent brightness.
+- 修正 Lumia 配置跨越區塊邊界時短暫閃爍的問題。玩家進入新區塊時，附近地形現在會保留光照。
+- 已在 Linux、NVIDIA RTX 5060 Ti 驗證。Beta 1 的六次跨越皆重現閃爍；此版本在相同六次跨越中，測試牆面的亮度保持一致。

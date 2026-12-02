@@ -1,71 +1,41 @@
-# LP-1 isolated worker shutdown probe — 2026-10-03
+# LP-1 隔離工作執行緒關閉探測 — 2026-10-03
 
-The research harness now exercises the production `VulkanWorkerLifetime` gate
-while an isolated worker creates a real Vulkan compute pipeline. This closes a
-test-coverage gap between the existing Java lifetime tests and the previous
-Minecraft zero-worker shutdown smoke. It does **not** complete LP-1 Minecraft
-runtime acceptance.
+研究測試程式現在會在隔離工作執行緒建立真實 Vulkan compute 管線時，測試正式版 `VulkanWorkerLifetime` 門檻。這補足既有 Java 生命週期測試與先前 Minecraft 零工作執行緒關閉冒煙測試之間的覆蓋缺口；但它**不代表** LP-1 Minecraft 執行時驗收已完成。
 
-## What the probe establishes
+<a id="what-the-probe-establishes"></a>
+## 此探測所確認的事項
 
-- A device lease is reserved before starting the worker; shutdown rejects new leases.
-- The worker waits until the shutdown caller is observed waiting before entering
-  native creation. Thus even a fast cache hit overlaps the shutdown wait.
-- Completion is sampled immediately when the gate returns, before defensive
-  waiting or thread joining can conceal an early return.
-- Ordinary and pre-interrupted shutdown retain that ordering. The interrupt flag
-  is recorded, then cleared by the standalone harness before report/cache I/O.
-- The harness destroys its pipeline, cache, shader/layouts and device only after
-  the worker has finished. The runner requires successful creation, gate evidence,
-  returned device destruction and a zero process exit code.
-- Timeout still kills only the supervisor's isolated process group. It does not
-  call device destruction concurrently with a native compiler or target a game process.
+- 啟動 worker 前先保留裝置租約；關閉流程會拒絕新租約。
+- worker 等到觀察到關閉呼叫端正在等待，才進入 native 建立程序，因此即使快速命中快取也會與關閉等待重疊。
+- 門檻返回時立即取樣完成狀態，避免防禦性等待或執行緒 join 掩蓋過早返回。
+- 一般關閉和預先中斷的關閉都維持此順序。獨立測試程式會記錄中斷旗標，並在報告／快取 I/O 前清除。
+- 測試程式只在 worker 完成後才銷毀管線、快取、著色器／layout 與裝置。執行器要求建立成功、門檻證據、裝置銷毀返回，以及程序退出碼為零。
+- 逾時仍只終止監督程序的隔離程序群組，不會在 native 編譯器運作時同時呼叫裝置銷毀，也不會針對遊戲程序。
 
-`verifyWorkerShutdownResearch` checks successful and throwing work, each with
-ordinary and interrupted shutdown. A fifth, negative control deliberately skips
-the first gate wait and must be rejected, while defensive cleanup still waits.
-The tool is in the research source set and is excluded from the player JAR.
-Production rendering algorithms and lifetime implementations are unchanged by
-this probe addition.
+`verifyWorkerShutdownResearch` 分別以一般與中斷關閉測試成功及拋出例外的工作。第五個負向對照刻意略過第一次門檻等待，必須被拒絕，而防禦性清理仍會等待。工具位於 research source set，不包含在玩家 JAR 中；新增此探測不會改變正式渲染演算法或生命週期實作。
 
-## Native evidence
+<a id="native-evidence"></a>
+## 原生環境證據
 
-Linux x86-64, Java 25.0.3+9, RTX 5060 Ti / NVIDIA 595.84, the existing isolated
-Vulkan research device configuration. No Minecraft instance, surface or shader
-dispatch is involved; device features are not equivalent to Minecraft's device.
+Linux x86-64、Java 25.0.3+9、RTX 5060 Ti／NVIDIA 595.84，使用既有隔離 Vulkan 研究裝置設定。未涉及 Minecraft 實例、surface 或著色器 dispatch；裝置功能不等同 Minecraft 的裝置。
 
-| Shader / application cache | Shutdown | Native create | Gate through worker join | Outcome |
+| 著色器／應用程式快取 | 關閉方式 | 原生建立 | 門檻至 worker join | 結果 |
 | --- | --- | ---: | ---: | --- |
-| bootstrap / empty | ordinary | 24.235 ms | 25.456 ms | passed |
-| bootstrap / empty | interrupted | 15.354 ms | 16.750 ms | passed, interrupt restored |
-| reflection / imported seed | ordinary | 25.752 ms | 27.180 ms | passed |
-| reflection / imported seed | interrupted | 34.184 ms | 36.100 ms | passed, interrupt restored |
+| bootstrap／空 | 一般 | 24.235 ms | 25.456 ms | 通過 |
+| bootstrap／空 | 中斷 | 15.354 ms | 16.750 ms | 通過，已恢復中斷 |
+| reflection／匯入 seed | 一般 | 25.752 ms | 27.180 ms | 通過 |
+| reflection／匯入 seed | 中斷 | 34.184 ms | 36.100 ms | 通過，已恢復中斷 |
 
-All four recorded one outstanding lease at shutdown, refusal of new work,
-observed waiting, work completion before gate return, worker termination before
-cleanup, `VK_SUCCESS`, device destruction and exit code 0. Reflection feedback
-reported application-cache hits; bootstrap feedback reported misses. Empty
-application cache does not establish a cold driver cache. These timings are
-single observations, not performance comparisons or FPS measurements.
+四次執行都記錄到關閉時有一個未完成租約、拒絕新工作、觀察到等待、門檻返回前工作已完成、清理前 worker 已終止、`VK_SUCCESS`、裝置銷毀與退出碼 0。Reflection 回饋顯示應用程式快取命中；bootstrap 回饋顯示未命中。應用程式快取為空不代表驅動快取為冷快取。這些時間均為單次觀察，不是效能比較或 FPS 量測。
 
-Reports are under ignored `build/reports/compile-research/`:
-`lp1-bootstrap-{wait,interrupt}-20261003/` and
-`lp1-reflection-{wait,interrupt}-20261003/`. Each contains provenance, started,
-native result, process log and runner result. Provenance includes the actual
-compiled production lifetime classes as well as client/research bytecode and
-the export/shader identities. Existing cache seeds are read without modification.
+報告位於已忽略的 `build/reports/compile-research/`，包括 `lp1-bootstrap-{wait,interrupt}-20261003/` 與 `lp1-reflection-{wait,interrupt}-20261003/`。各目錄包含來源資訊、started、native 結果、程序日誌和執行器結果。來源資訊包含實際編譯的正式生命週期類別、client／research 位元碼及匯出／著色器識別。既有快取 seed 僅讀取，不會修改。
 
-Java 25 / Gradle 9.6.1 `--offline build verifyWorkerShutdownResearch --no-daemon`
-passed. The unchanged 152-test result was reused by Gradle (`test UP-TO-DATE`);
-shader and mixin verifiers ran successfully. After strengthening the probe's
-early-return check and adding its negative control, the isolated verification
-task was rebuilt and passed before all four native runs. The development JAR
-SHA-512 remained unchanged, and contains no research classes.
+Java 25／Gradle 9.6.1 的 `--offline build verifyWorkerShutdownResearch --no-daemon` 通過。Gradle 重用未變更的 152 項測試結果（`test UP-TO-DATE`）；著色器及 mixin 驗證器成功執行。加強探測的過早返回檢查並新增負向對照後，四次原生執行前已重新建置並通過隔離驗證任務。開發 JAR 的 SHA-512 未變，且不含研究類別。
 
-## Reproduction
+<a id="reproduction"></a>
+## 重現方式
 
-Use Java 25 and the repository's documented Gradle 9.6.1 installation (the
-repository does not yet contain a wrapper). First prepare a fresh export:
+使用 Java 25 與儲存庫記載的 Gradle 9.6.1 安裝版本（儲存庫當時尚未提供 wrapper）。先準備新的匯出：
 
 ```sh
 gradle --offline exportCompileResearch verifyWorkerShutdownResearch -PresearchOutput=build/reports/compile-research/lp1-export --no-daemon
@@ -73,20 +43,9 @@ python3 scripts/run-compile-research.py --export build/reports/compile-research/
 python3 scripts/run-compile-research.py --export build/reports/compile-research/lp1-export --shader bootstrap --output build/reports/compile-research/lp1-bootstrap-interrupt --device 'RTX 5060 Ti' --seconds 120 --shutdown-probe interrupt
 ```
 
-Set `JAVA_HOME` or pass `--java` to the runner. Select the actual unique GPU name
-on the test machine; the runner must never silently select software Vulkan.
-Every output directory must be new. For the reflection check, use
-`--shader reflection --cache-mode import --cache <matching-research-seed-directory>`.
-A missing or incompatible seed is not permission to transplant a game cache.
-Omitting `--shutdown-probe` retains the original synchronous compile experiment.
+設定 `JAVA_HOME` 或向執行器傳入 `--java`。選擇測試機上實際且唯一的 GPU 名稱；執行器絕不能默默選用軟體 Vulkan。每個輸出目錄都必須是新目錄。反射檢查使用 `--shader reflection --cache-mode import --cache <matching-research-seed-directory>`。seed 缺失或不相容不表示可以移植遊戲快取；省略 `--shutdown-probe` 則保留原本同步編譯實驗。
 
-## Remaining gates
+<a id="remaining-gates"></a>
+## 尚餘驗收門檻
 
-This deliberately starts native creation after shutdown has begun, using a
-previously reserved worker lease. It does not test the full Minecraft
-`VulkanDevice.close()` mixin, prepared-pipeline publication, descriptor retirement,
-in-flight GPU dispatch, or a long-running full shader compilation at game exit.
-The existing LP-1 requirements remain: full-lighting readiness, cold-compile
-game exit, warm exit with in-flight work, resize, reflection toggles and world
-exit/re-entry, followed by Apple Silicon/MoltenVK validation. No new Mac,
-dedicated-server, image, FPS or gameplay-light acceptance is claimed here.
+此探測刻意在關閉開始後使用先前保留的 worker 租約啟動 native 建立。它未測試完整 Minecraft `VulkanDevice.close()` mixin、已準備管線的發布、descriptor 退役、執行中的 GPU dispatch，或遊戲退出時長時間運作的完整著色器編譯。既有 LP-1 要求仍包括：完整光照就緒、冷編譯時退出遊戲、仍有工作執行中的暖退出、視窗縮放、反射開關與退出／重入世界，之後還須驗證 Apple Silicon／MoltenVK。此處不宣稱新增 Mac、專用伺服器、畫面、FPS 或遊戲光照驗收。

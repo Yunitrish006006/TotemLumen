@@ -2,5 +2,5 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Ordinary torches cast slightly brighter warm light in Minecraft RGB. In a dark-room test, the same stone floor was about 4% brighter with a held torch and 3.7% brighter with a placed torch.
-- The adjustment also applies to similarly colored mixed light. Torch range, daylight and mob spawning retain their existing behavior.
+- Minecraft RGB 的一般火把現在投射略亮的暖光。在暗室測試中，同一石頭地板在手持火把下約亮 4%，放置火把下約亮 3.7%。
+- 此調整也適用於顏色相近的混合光。火把範圍、日光與生怪維持原有行為。

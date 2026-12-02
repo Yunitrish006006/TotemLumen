@@ -1,22 +1,22 @@
 # Totem Lumen
 
-Totem Lumen adds configurable RGB gameplay lighting and an experimental Vulkan renderer to Minecraft 26.3.
+Totem Lumen 為 Minecraft 26.3 加入可設定的 RGB 遊戲光照與實驗性的 Vulkan 渲染器。
 
-## Features
+## 功能
 
-- Minecraft RGB profile shows colored light from placed sources on nearby terrain, including smooth sky lighting.
-- The server owns gameplay RGB state for world rules and persists source hints across saves.
-- The optional Totem Lumen profile explores voxel ray traced lighting, shadows, GI and reflections on Minecraft's Vulkan backend.
+- Minecraft RGB 模式會在附近地形顯示已放置光源的彩色光照，包含平滑天空光。
+- 伺服器負責遊戲規則使用的 RGB 狀態，並在世界存檔中保存光源提示資料。
+- 選用的 Totem Lumen 模式透過 Minecraft 的 Vulkan 後端探索體素光線追蹤光照、陰影、全域光照（GI）與反射。
 
-## Requirements
+## 需求
 
-- Minecraft Java Edition 26.3
-- Fabric Loader 0.19.5 or newer
-- Fabric API for Minecraft 26.3
+- Minecraft Java 版 26.3
+- Fabric Loader 0.19.5 或更新版本
+- Minecraft 26.3 對應的 Fabric API
 - Java 25
 
-Install the same mod version on the server if you want server owned gameplay RGB rules. The client Vulkan renderer requires Minecraft's Vulkan graphics backend; a dedicated server does not need Vulkan.
+若要使用由伺服器決定的 RGB 遊戲規則，請在伺服器安裝相同版本的模組。客戶端 Vulkan 渲染器需要 Minecraft 的 Vulkan 圖形後端；專用伺服器不需要 Vulkan。
 
-This is an alpha. See the [Alpha 61 release notes](https://github.com/Yunitrish006006/TotemLumen/blob/main/docs/releases/RELEASE_ALPHA61.md) for tested behavior and remaining limits. Source code and issues are available on [GitHub](https://github.com/Yunitrish006006/TotemLumen).
+目前為 Alpha 版本。已測試的行為與剩餘限制請見 [Alpha 61 版本更新日誌](https://github.com/Yunitrish006006/TotemLumen/blob/main/docs/releases/RELEASE_ALPHA61.md)。原始碼與問題回報位於 [GitHub](https://github.com/Yunitrish006006/TotemLumen)。
 
-Some code and documentation were created with AI assistance and human review.
+部分程式碼與文件由 AI 協助製作，並經人工審查。

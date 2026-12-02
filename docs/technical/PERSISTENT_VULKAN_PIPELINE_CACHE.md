@@ -1,83 +1,52 @@
-# Persistent Vulkan Pipeline Cache
+<a id="persistent-vulkan-pipeline-cache"></a>
+# 持久化 Vulkan Pipeline Cache
 
-Status: **Current disk reliability follow-up below; historical Alpha 38 design retained for context.**
+狀態：**下方為目前磁碟可靠性後續工作；保留歷史 Alpha 38 設計供參考。**
 
-## 2026-10-03: concurrent cache file reliability
+<a id="2026-10-03-concurrent-cache-file-reliability"></a>
+## 2026-10-03：並行快取檔案可靠性
 
-The current implementation uses a session-wide cache, unlike the historical
-short-lived design described below. This follow-up changes only opaque cache
-file I/O; the cache key, Vulkan handle lifetime, shaders and GPU dispatch are
-unchanged.
+目前實作使用整個 session 共用的快取，不同於下方歷史短生命週期設計。本次後續工作只改變不透明快取檔案 I/O；快取鍵、Vulkan handle 生命週期、shader 與 GPU dispatch 不變。
 
-- `PipelineCacheFiles` opens one file handle for both size checking and reading.
-  Reads retain a 64 MiB payload limit even if another writer grows the file;
-  at most one extra byte is read to detect overflow.
-- Each save stages in its own uniquely named file beside the target, writes
-  the complete blob, forces its contents to storage, and atomically replaces
-  the target. Two game processes no longer share/truncate the same `.tmp` file.
-- If atomic replacement is unavailable or fails, saving reports an I/O failure
-  instead of attempting non-atomic replacement. The old cache remains usable.
-  Cleanup removes only this operation's staging file.
-- Unreadable, invalid-sized or driver-rejected data is ignored, not deleted:
-  another process may already have replaced the pathname with a valid cache.
-  Normal compilation can still proceed with an empty cache.
-- Saves are **last successful writer wins**, not a cross-process cache merge.
-  An abrupt process exit can leave a unique staging file. This is not a
-  directory-fsync/power-loss durability guarantee.
+- `PipelineCacheFiles` 開啟同一個檔案 handle 執行大小檢查與讀取。即使其他寫入者使檔案增長，讀取仍受 64 MiB payload 限制；最多額外讀一個 byte 偵測溢出。
+- 每次儲存在目標旁使用獨立且名稱唯一的暫存檔，寫入完整 blob，強制將內容寫入儲存裝置，並原子性取代目標。兩個遊戲程序不再共用或截斷同一個 `.tmp` 檔案。
+- 原子性取代不可用或失敗時，儲存回報 I/O 失敗，不嘗試非原子取代。舊快取仍可用，清理只移除本次操作的暫存檔。
+- 無法讀取、大小無效或被驅動程式拒絕的資料會被忽略，不刪除：另一程序可能已將該路徑取代為有效快取。一般編譯仍可使用空快取繼續。
+- 儲存採**最後成功的寫入者獲勝**，不跨程序合併快取。程序突然結束可能留下唯一暫存檔；這不保證 directory fsync／斷電持久性。
 
-Seven deterministic tests cover missing files, complete replacement, read-size
-bounds, invalid writes, unsupported atomic replacement, injected I/O failure,
-and overlapping writers with bounded readers. The isolated native compiler
-probe now imports/exports through this same helper and records its compiled
-class hashes. Neither unit tests nor compiler probes establish in-world
-startup speed, visual correctness, FPS, or Apple Silicon/MoltenVK acceptance.
+七個確定性測試涵蓋檔案缺失、完整取代、讀取大小限制、無效寫入、不支援原子取代、注入 I/O 失敗，以及重疊寫入者與有界讀取者。隔離的原生編譯器探測現在透過同一 helper 匯入／匯出，並記錄其編譯後 class 雜湊。單元測試與編譯器探測都不能證明遊戲世界啟動速度、畫面正確性、FPS 或 Apple Silicon/MoltenVK 驗收。
 
-### Validation evidence
+<a id="validation-evidence"></a>
+### 驗證證據
 
-- Java 25.0.3 / Gradle 9.6.1: final `--offline build prepareCompileResearch`
-  passed (159 tests, zero failures/errors). Shader compilation, configured
-  Minecraft 26.3 mixin descriptors and RGB verifiers passed. The separate
-  worker shutdown verifier also passed before the final non-file guard update.
-  This checkout has no Gradle wrapper; the documented local distribution was used.
-- Final RTX 5060 Ti compiler probes:
+- Java 25.0.3 / Gradle 9.6.1：最終 `--offline build prepareCompileResearch` 通過（159 項測試、零失敗／錯誤）。Shader 編譯、設定的 Minecraft 26.3 mixin descriptor 與 RGB 驗證器通過。獨立 worker 關閉驗證器也在最後的非檔案 guard 更新前通過。此 checkout 沒有 Gradle wrapper；使用文件記錄的本機發行版。
+- 最終 RTX 5060 Ti 編譯器探測：
   `build/reports/compile-research/cache-files-bootstrap-empty-final-20261003/`
-  and `cache-files-bootstrap-import-final-20261003/`. Both completed with
-  `vkResult=0` and `deviceDestroyed=true`. The first saved 21,980 bytes; the
-  second process read the same SHA-256 and reported `applicationCacheHit=true`.
-  Native creation times were 31.467 ms and 25.875 ms respectively; these are
-  single compiler observations, **not** before/after performance evidence.
-  The driver-internal cache was uncontrolled. No world or GPU dispatch ran.
-- Dedicated-server entrypoint smoke: Minecraft 26.3 / Loader 0.19.5 / Fabric
-  API 0.160.5+26.3 loaded Lumen and logged server gameplay registration, then
-  exited at the expected EULA gate. The new empty run directory also logged
-  missing `server.properties`; no existing world or EULA acceptance was used.
-  Evidence: `/tmp/lumen-cache-server-smoke.kWKZZ1/run/logs/latest.log`.
-  This is a load check, not world-tick/gameplay acceptance. `jdeps` confirms
-  the new helper depends only on `java.base`; research classes are absent
-  from the player JAR.
-- Remaining gates: actual Minecraft cache-save/relaunch and rendering lifecycle,
-  Apple Silicon/MoltenVK, visual acceptance and FPS. No shared contracts,
-  Observer UI/transport, gameplay-light rules or network payloads changed.
-  This patch does not close their broader runtime matrices or authorize release.
+  和 `cache-files-bootstrap-import-final-20261003/`。兩者皆以 `vkResult=0` 和 `deviceDestroyed=true` 完成。第一個儲存 21,980 bytes；第二個程序讀到相同 SHA-256，回報 `applicationCacheHit=true`。原生建立時間分別為 31.467 ms 與 25.875 ms；這是各一次編譯觀察，**不是**前後效能證據。驅動程式內部快取未受控制；沒有執行世界或 GPU dispatch。
+- 專用伺服器入口 smoke test：Minecraft 26.3 / Loader 0.19.5 / Fabric API 0.160.5+26.3 載入 Lumen 並記錄伺服器玩法註冊，接著在預期的 EULA 條件退出。新的空 run 目錄亦記錄缺少 `server.properties`；沒有使用既有世界或 EULA 同意。證據：`/tmp/lumen-cache-server-smoke.kWKZZ1/run/logs/latest.log`。這是載入檢查，不是世界 tick／遊戲玩法驗收。`jdeps` 確認新 helper 只依賴 `java.base`；玩家 JAR 不含 research classes。
+- 剩餘驗收條件：實際 Minecraft 快取儲存／重新啟動與渲染生命週期、Apple Silicon/MoltenVK、畫面驗收與 FPS。共用契約、Observer UI／傳輸、遊戲光照規則及網路 payload 均未變更。此 patch 不代表更廣泛的執行時驗證矩陣完成，也不授權發布。
 
-## Historical Alpha 38 notes
+<a id="historical-alpha-38-notes"></a>
+## 歷史 Alpha 38 紀錄
 
-## Motivation
+<a id="motivation"></a>
+## 動機
 
-Alpha 37 established that the P14C generic-model renderer is correct on Apple M4 + MoltenVK 1.4.2, but first-use driver pipeline compilation is far too slow for normal startup:
+Alpha 37 確認 P14C 通用模型渲染器在 Apple M4 + MoltenVK 1.4.2 上正確，但首次使用的驅動 pipeline 編譯對一般啟動而言太慢：
 
-| Pipeline | Alpha 37 observed first compile |
+| Pipeline | Alpha 37 首次編譯觀察值 |
 | --- | ---: |
 | P12-P15 base | 475,698 ms (~7m 55.7s) |
 | P16 reflection | 71,467 ms (~71.5s) |
 
-GLSL -> SPIR-V was only 91 ms in the same run. The startup bottleneck is therefore the driver/MoltenVK/Metal pipeline stage, not shaderc.
+同次執行的 GLSL -> SPIR-V 僅 91 ms，因此啟動瓶頸是驅動／MoltenVK／Metal pipeline 階段，而不是 shaderc。
 
-Alpha 35/36 already moved pipeline creation off Minecraft's render thread and split P16 from the base pass, so a slow compiler no longer freezes the game. Alpha 38 adds persistence so successful driver work can be reused on later launches.
+Alpha 35/36 已將 pipeline 建立移出 Minecraft 渲染執行緒，並把 P16 從 base pass 分離，因此慢速編譯器不再凍結遊戲。Alpha 38 加入持久化，讓成功的驅動工作可在之後啟動時重用。
 
-## Design
+<a id="design"></a>
+## 設計
 
-Totem Lumen uses Vulkan's opaque `VkPipelineCache` data as the persistence boundary.
+Totem Lumen 使用 Vulkan 不透明的 `VkPipelineCache` 資料作為持久化邊界。
 
 ```text
 pipeline build worker
@@ -90,45 +59,48 @@ pipeline build worker
     -> vkDestroyPipelineCache
 ```
 
-The `VkPipelineCache` handle is deliberately short-lived. It exists only around one pipeline creation and is destroyed before the build call returns. This avoids introducing a long-lived Vulkan child object whose lifetime would have to be coordinated with Minecraft's VkDevice shutdown.
+`VkPipelineCache` handle 刻意維持短生命週期：只在單次 pipeline 建立前後存在，並於 build 呼叫返回前銷毀。這避免引入生命週期必須配合 Minecraft VkDevice 關閉的長期 Vulkan 子物件。
 
-Base and P16 use the same cache file. After the base pipeline succeeds, its cache data is written. P16 then loads that updated blob, adds any driver data generated by its pipeline, and writes the combined opaque blob back. A later game launch can therefore begin with cache data produced by both pipelines.
+Base 與 P16 使用相同快取檔。base pipeline 成功後寫入其快取資料；P16 載入更新後的 blob，加入自身 pipeline 產生的驅動資料，再寫回合併的不透明 blob。之後啟動遊戲時因此可使用兩條 pipeline 產生的快取資料。
 
-## Cache key and location
+<a id="cache-key-and-location"></a>
+## 快取鍵與位置
 
-The cache file lives under Minecraft's game directory:
+快取檔位於 Minecraft 遊戲目錄下：
 
 ```text
 cache/totem-lumen/vulkan-pipelines/
 ```
 
-The filename includes:
+檔名包含：
 
-- Totem Lumen cache schema version;
-- Vulkan `vendorID`;
-- Vulkan `deviceID`;
-- Vulkan `driverVersion`;
-- Vulkan `pipelineCacheUUID`.
+- Totem Lumen 快取 schema 版本；
+- Vulkan `vendorID`；
+- Vulkan `deviceID`；
+- Vulkan `driverVersion`；
+- Vulkan `pipelineCacheUUID`。
 
-The Vulkan implementation owns the binary format. Totem Lumen never interprets or mutates the blob.
+二進位格式由 Vulkan 實作擁有。Totem Lumen 不解析或修改 blob。
 
-A driver/GPU/cache-UUID change naturally selects a different file instead of feeding incompatible data to the new implementation.
+驅動／GPU／cache UUID 變更時自然選擇不同檔案，不會將不相容資料交給新實作。
 
-## Failure policy
+<a id="failure-policy"></a>
+## 失敗處理政策
 
-Pipeline cache persistence is an optimization, never a renderer correctness dependency.
+Pipeline cache 持久化是一項優化，絕不是渲染器正確性的依賴。
 
-- missing cache -> `MISS`, compile normally and save on success;
-- valid cache -> `HIT`, pass it to pipeline creation and save the updated blob;
-- rejected/corrupt cache -> discard it and retry with an empty `VkPipelineCache`;
-- cache I/O or cache-object failure -> fall back to `vkCreateComputePipelines(..., VK_NULL_HANDLE, ...)`;
-- pipeline creation itself still follows the existing Alpha 35/36 background failure policy.
+- 快取不存在 -> `MISS`，正常編譯並在成功後儲存；
+- 快取有效 -> `HIT`，交給 pipeline 建立並儲存更新後 blob；
+- 快取遭拒／損壞 -> 捨棄並以空 `VkPipelineCache` 重試；
+- 快取 I/O 或快取物件失敗 -> 退回 `vkCreateComputePipelines(..., VK_NULL_HANDLE, ...)`；
+- pipeline 建立本身仍遵循既有 Alpha 35/36 背景失敗政策。
 
-Cache blobs larger than 64 MiB are rejected as a defensive sanity limit. Writes use a temporary file followed by atomic replacement when the filesystem supports it.
+大於 64 MiB 的快取 blob 因防禦性合理範圍限制而被拒絕。檔案系統支援時，寫入使用暫存檔後原子取代。
 
-## Runtime logging
+<a id="runtime-logging"></a>
+## 執行時日誌
 
-Expected first launch on a clean cache:
+乾淨快取首次啟動時預期：
 
 ```text
 Vulkan pipeline cache MISS: shader=totem_lumen_p12_one_bounce_gi.comp, ...
@@ -140,27 +112,28 @@ Vulkan pipeline cache HIT: shader=totem_lumen_p16_reflection.comp, ...
 Vulkan pipeline cache SAVED: shader=totem_lumen_p16_reflection.comp, ...
 ```
 
-P16 may already report `HIT` on the first launch because the base pipeline creates and saves the shared cache before P16 starts. That does not imply P16 itself was previously compiled; the cache blob may contain only base-pipeline entries at that point.
+第一次啟動時 P16 就可能回報 `HIT`，因為 base pipeline 在 P16 開始前建立並儲存共用快取。這不表示 P16 自身先前已編譯；當時快取 blob 可能只含 base-pipeline 項目。
 
-Expected second launch on the same GPU/driver:
+相同 GPU／驅動第二次啟動時預期：
 
 ```text
 Vulkan pipeline cache HIT: shader=totem_lumen_p12_one_bounce_gi.comp, ...
 Vulkan pipeline cache HIT: shader=totem_lumen_p16_reflection.comp, ...
 ```
 
-The important measurements are still the existing pipeline completion elapsed values. `HIT` means cached opaque driver data was supplied; it does not by itself guarantee a specific speedup because the Vulkan implementation decides what can be reused.
+重要測量仍是既有 pipeline 完成耗時。`HIT` 表示提供了不透明驅動快取資料；它本身不保證特定加速幅度，因為由 Vulkan 實作決定可重用的內容。
 
-## Validation gate
+<a id="validation-gate"></a>
+## 驗收條件
 
-Alpha 38 is complete only after Apple M4 runtime testing verifies:
+Alpha 38 只有在 Apple M4 執行時測試驗證以下項目後才算完成：
 
-1. first clean launch reaches base and P16 READY and logs cache `SAVED`;
-2. cache file exists and has a non-zero sane size;
-3. second launch logs cache `HIT` for the base pipeline;
-4. second-launch base elapsed time is materially lower than Alpha 37's 475,698 ms baseline;
-5. second-launch P16 elapsed time is measured against the 71,467 ms baseline;
-6. deleting the cache returns behavior to a clean `MISS` without breaking renderer startup;
-7. no Vulkan/MoltenVK errors are introduced.
+1. 第一次乾淨啟動達到 base 與 P16 READY，並記錄快取 `SAVED`；
+2. 快取檔存在且大小合理、非零；
+3. 第二次啟動記錄 base pipeline 的快取 `HIT`；
+4. 第二次啟動 base 耗時明顯低於 Alpha 37 的 475,698 ms 基準；
+5. 對照 71,467 ms 基準測量第二次啟動 P16 耗時；
+6. 刪除快取後行為回到乾淨 `MISS`，且不破壞渲染器啟動；
+7. 沒有引入 Vulkan/MoltenVK 錯誤。
 
-If MoltenVK returns a cache blob but second-launch elapsed time does not improve materially, persistent `VkPipelineCache` alone is insufficient. The next investigation should target MoltenVK/Metal-native shader/pipeline caching behavior rather than adding waits or moving the same work between threads again.
+若 MoltenVK 回傳快取 blob，但第二次啟動耗時沒有明顯改善，單靠持久 `VkPipelineCache` 不足。下一步應研究 MoltenVK/Metal 原生 shader／pipeline 快取行為，而不是增加等待或再次在執行緒間搬動相同工作。

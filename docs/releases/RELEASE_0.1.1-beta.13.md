@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lumia now casts sunlight and local-light shadows from the current pose of each supported entity model. Turning a horse changes the shape of its shadow, including the gaps between its legs. The vanilla circular shadow and extra silhouettes from diffuse skylight have been removed.
-- The existing Entity Ray Tracing setting controls these shadows. Lumia tracks the four nearest visible living entities within 32 blocks, up to 2,048 quads per model.
-- Minecraft’s Smooth Lighting option now also controls Lumia’s soft lighting. Switching render profiles updates the video settings to show the vanilla options that affect the selected profile.
+- Lumia 現在依各支援實體模型的當前姿態投射日光和局部光源陰影。例如轉動馬匹會改變陰影形狀，並包含腿間空隙；原版圓形陰影及漫射天空光產生的額外輪廓已移除。
+- 既有 Entity Ray Tracing 設定控制這些陰影。Lumia 追蹤 32 格內最近的四個可見生物實體，每個模型最多 2,048 個四邊形。
+- Minecraft 的 Smooth Lighting 選項現在也會控制 Lumia 的柔和光照；切換繪圖配置時，影像設定會顯示影響所選配置的原版選項。

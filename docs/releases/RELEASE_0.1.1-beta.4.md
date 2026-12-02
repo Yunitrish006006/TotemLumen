@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- In Lumia, iron, gold and copper reflect nearby blocks and the sky while their original texture and seams remain visible. Oxidized copper has a weaker reflection.
-- Sun shadows now have softer edges, and daylight reaches under overhangs from the sides. This smooths the transition from sunlit ground to shade while keeping the block textures sharp.
-- Tested in game on Linux with an NVIDIA RTX 5060 Ti. Windows and macOS passed shader pipeline checks. The frame-rate impact of the additional daylight samples has yet to be measured.
+- Lumia 中的鐵、金和銅會反射附近方塊與天空，並保留原始紋理和接縫；氧化銅的反射較弱。
+- 太陽陰影邊緣更柔和，日光也會從側面照入遮簷下方，使陽光與陰影的交界更平順，同時保留清晰方塊紋理。
+- 已在 Linux、NVIDIA RTX 5060 Ti 進行遊戲內測試；Windows 與 macOS 已通過著色器管線檢查。額外日光取樣對幀率的影響仍待量測。

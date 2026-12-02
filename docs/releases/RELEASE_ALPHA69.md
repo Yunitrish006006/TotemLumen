@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- In Minecraft RGB, fire and soul fire already present when a Nether chunk loads now light nearby terrain sooner. Floors across section boundaries refresh when the light changes, and flames retain their own emission in dim surroundings.
-- Adult and baby striders now sample lighting across their bodies, so fire, soul fire, lava and magma blocks can illuminate their feet and bodies at different strengths.
-- Nether portals now cast purple light at their original emission level.
+- Minecraft RGB 載入地獄區塊時，原本已存在的火與靈魂火現在會更早照亮附近地形。光照改變時，跨區段邊界的地板也會刷新，火焰在昏暗環境中保留自身發光。
+- 成年與幼年熾足獸現在沿身體多處取樣光照，因此火、靈魂火、熔岩和岩漿方塊可以不同強度照亮牠們的腳與身體。
+- 地獄傳送門現在以其原有發光等級投射紫光。

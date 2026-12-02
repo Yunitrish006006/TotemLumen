@@ -1,16 +1,18 @@
-# Server Lighting World Rules
+<a id="server-lighting-world-rules"></a>
+# 伺服器照明世界規則
 
-Totem Lumen Alpha 32 treats emissive color and stable gameplay intensity as server-authoritative world data. Rules are loaded from the world's enabled server data packs. Emissive color is synchronized to compatible Totem Lumen clients; gameplay intensity remains server-side and feeds the authoritative RGB gameplay-light field.
+Totem Lumen Alpha 32 將發光顏色與穩定的遊戲光照強度視為由伺服器權威管理的世界資料。規則從世界已啟用的伺服器資料包載入。發光顏色會同步給相容的 Totem Lumen 客戶端；遊戲光照強度保留在伺服器端，用於權威 RGB 遊戲光場。
 
-## Rule location
+<a id="rule-location"></a>
+## 規則位置
 
-Each block has one JSON resource. The resource namespace and relative path identify the block:
+每個方塊對應一個 JSON 資源。資源 namespace 與相對路徑用來識別方塊：
 
 ```text
 data/<block namespace>/totem_lumen/lighting/<block path>.json
 ```
 
-Examples:
+例如：
 
 ```text
 data/minecraft/totem_lumen/lighting/torch.json
@@ -23,9 +25,10 @@ data/examplemod/totem_lumen/lighting/crystal_lamp.json
     -> examplemod:crystal_lamp
 ```
 
-Minecraft's normal data-pack stack determines which resource wins when several enabled packs provide the same path.
+當多個已啟用資料包提供相同路徑時，由 Minecraft 一般的資料包堆疊決定採用哪個資源。
 
-## Format
+<a id="format"></a>
+## 格式
 
 ```json
 {
@@ -33,31 +36,24 @@ Minecraft's normal data-pack stack determines which resource wins when several e
 }
 ```
 
-The four integer channels are R, G, B and A, each from 0 through 15. RGB
-stores unmultiplied chroma and A stores gameplay-light intensity. For a block
-with an explicit rule, the field is required and supplies all four channels.
+四個整數色頻依序為 R、G、B、A，各為 0 到 15。RGB 儲存尚未乘上強度的色彩比例，A 儲存遊戲光照強度。對有明確規則的方塊而言，此欄位為必填，並提供全部四個色頻。
 
-A normally non-emissive BlockState does not become a source. A configured
-source with A equal to zero does not emit gameplay light. Invalid rules fail
-reload instead of partially applying an inconsistent authoritative state.
+原本不發光的 BlockState 不會因此成為光源。設定後 A 等於零的光源不會發出遊戲光。無效規則會使重新載入失敗，不會局部套用而留下不一致的權威狀態。
 
-The built-in generated palette chooses the alpha of each actual block state,
-so state-dependent vanilla lights retain their normal emission levels. A
-per-block data-pack RGBA rule sets alpha explicitly.
+內建產生的 palette 會依每個實際方塊狀態選擇 alpha，因此隨狀態改變的原版光源保留正常的發光強度。逐方塊資料包 RGBA 規則則明確指定 alpha。
 
-Server `block_overrides` may set `emission_color` to an explicit RGBA
-array, or set `gameplay_strength` alone to override only A. Do not set
-both fields on the same override because RGBA already includes A.
+伺服器 `block_overrides` 可將 `emission_color` 設為明確的 RGBA 陣列，也可以只設定 `gameplay_strength` 來覆寫 A。同一項覆寫不可同時設定兩者，因為 RGBA 已包含 A。
 
-## Runtime behavior
+<a id="runtime-behavior"></a>
+## 執行時行為
 
-- Server data resources own the authoritative rule set.
-- Joining compatible clients receive the complete RGBA rule snapshot.
-- Successful `/reload` broadcasts the new color snapshot.
-- Each synchronized rule includes its four integer channels.
-- The client receives the rule intensity for RGB prediction.
-- The server keeps all vanilla-emissive positions in a sparse source index, including sources currently configured to gameplay strength `0`. This allows `/reload` to re-enable them without scanning every loaded voxel.
-- Rule changes queue bounded local relights instead of synchronously rebuilding the loaded world.
-- Blocks without an explicit rule use Totem Lumen's shared built-in fallback tint and their vanilla emission level.
+- 伺服器資料資源持有權威規則集合。
+- 相容的客戶端加入時會收到完整 RGBA 規則快照。
+- 成功執行 `/reload` 會廣播新的顏色快照。
+- 每筆同步規則包含四個整數色頻。
+- 客戶端收到規則強度，用於 RGB 預測。
+- 伺服器在稀疏光源索引中保留所有原版會發光的位置，包括目前遊戲強度設定為 `0` 的光源。這使 `/reload` 能重新啟用它們，不必掃描每個已載入 voxel。
+- 規則變更會將有上限的局部重新光照工作加入佇列，而不會同步重建整個已載入世界。
+- 沒有明確規則的方塊使用 Totem Lumen 共用的內建備用色調，以及其原版發光強度。
 
-See [`SERVER_GAMEPLAY_LIGHTING.md`](SERVER_GAMEPLAY_LIGHTING.md) for storage, propagation, spawning, spectral sensitivity, dimension lighting and performance budgets.
+儲存、傳播、生怪、光譜感度、維度光照及效能預算詳見 [`SERVER_GAMEPLAY_LIGHTING.md`](SERVER_GAMEPLAY_LIGHTING.md)。

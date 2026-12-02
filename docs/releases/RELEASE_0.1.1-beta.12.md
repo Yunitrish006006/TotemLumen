@@ -2,6 +2,6 @@
 
 Minecraft 26.3 · Fabric · Java 25
 
-- Lumia's new Soft lighting setting widens sunlight shadow edges and makes torch and sea lantern light fall off more gradually. It is enabled by default. You can switch it off in Lumia's video settings.
-- In Model mode, wall shadows and reflections follow vanilla posts, corners, and low or tall connections. Straight cobblestone walls without posts now cast their narrow silhouette.
-- Lumia now looks up the sun and its three lighting sample directions along a precomputed orbit. Changes to terrain and moving entities still update shadows immediately.
+- Lumia 新增的 Soft lighting 設定會加寬日光陰影邊緣，並讓火把及海磺燈的光更漸進地衰減。此功能預設啟用，可在 Lumia 影像設定中關閉。
+- Model 模式下，牆的陰影與反射會依照原版柱子、轉角及高低連接形狀呈現。沒有柱子的筆直鵝卵石牆現在會投射其窄長輪廓。
+- Lumia 現在沿預先計算的軌道查找太陽與三個光照取樣方向；地形變化及移動實體仍會立即更新陰影。
