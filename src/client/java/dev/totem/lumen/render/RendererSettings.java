@@ -1,7 +1,7 @@
 package dev.totem.lumen.render;
 
 import dev.totem.lumen.TotemLumenClient;
-import dev.totem.lumen.integration.LumiaPreparation;
+import dev.totem.lumen.profile.lumia.LumiaPreparation;
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.integration.RasterLightingScene;
 import net.fabricmc.loader.api.FabricLoader;

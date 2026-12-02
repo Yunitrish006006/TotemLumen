@@ -1,8 +1,10 @@
 package dev.totem.lumen.integration;
 
 import dev.totem.lumen.profile.raster.RasterMaterialCapture;
-
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;
+import dev.totem.lumen.profile.lumia.LumiaPipelines;
+import dev.totem.lumen.profile.lumia.LumiaPreparation;
+import dev.totem.lumen.profile.lumia.LumiaProbeCache;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;

@@ -43,12 +43,12 @@ const flows={
    step('GPU pass','先光照，再與原畫面合成','raster_ray.fsh → raster_ray_composite.fsh','依就緒狀態執行光照與合成；失敗時回到原版畫面。',[ref('raster_ray.fsh',S+'core/raster_ray.fsh'),ref('raster_ray_composite.fsh',S+'core/raster_ray_composite.fsh')])]}]},
  lumia:{label:'LUMIA',title:'Lumia',intro:'保留 Minecraft 原生世界繪製，在支援的 draw pass 綁定 Lumia 場景並選用 shader variant。',boundary:'地形、實體、雲、粒子與天氣有不同繪製接點；下方地形路線不能代表所有物件。資源或管線未就緒時使用對應的原生備援。',lanes:[
   {title:'資料與管線準備',time:'客戶端 tick／區塊更新',steps:[
-   step('tick','背景準備 Lumia 管線','LumiaPreparation.tick()','依模式與準備狀態編譯、安裝需要的變體。',[ref('LumiaPreparation.java',C+'integration/LumiaPreparation.java'),ref('TotemLumenClient.java',C+'TotemLumenClient.java')]),
+   step('tick','背景準備 Lumia 管線','LumiaPreparation.tick()','依模式與準備狀態編譯、安裝需要的變體。',[ref('LumiaPreparation.java',C+'profile/lumia/LumiaPreparation.java'),ref('TotemLumenClient.java',C+'TotemLumenClient.java')]),
    step('tick','更新共用光照場景','RasterLightingScene.tick()','擷取並發布 Lumia／Raster 使用的場景資料。',[ref('RasterLightingScene.java',C+'integration/RasterLightingScene.java')])]},
   {title:'地形 draw',time:'每幀原生世界繪製期間',steps:[
-   step('幀準備','建立本幀 Lumia 場景','totemLumen$prepareLumiaScene() → LumiaScene.beginFrame()','Minecraft feature 準備後，處理場景紋理、實體、光源與探針資料。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('LumiaScene.java',C+'integration/LumiaScene.java')]),
-   step('地形接點','檢查並替換地形管線','LumiaTerrainMixin.totemLumen$shadeTerrain()','檢查 Lumia、場景與透明背景等條件；就緒才選用對應 variant。',[ref('LumiaTerrainMixin.java',C+'mixin/LumiaTerrainMixin.java'),ref('LumiaPipelines.java',C+'integration/LumiaPipelines.java')]),
-   step('GPU draw','綁定場景與地形 shader','LumiaScene.bind() → 原生 render()','使用原生地形幾何與 Lumia 地形著色器；透明或特殊情況有自己的準備條件。',[ref('LumiaScene.java',C+'integration/LumiaScene.java'),ref('lumia_terrain.vsh',S+'core/lumia_terrain.vsh'),ref('lumia_terrain.fsh',S+'core/lumia_terrain.fsh')])]},
+   step('幀準備','建立本幀 Lumia 場景','totemLumen$prepareLumiaScene() → LumiaScene.beginFrame()','Minecraft feature 準備後，處理場景紋理、實體、光源與探針資料。',[ref('LevelRendererTakeoverMixin.java',C+'mixin/LevelRendererTakeoverMixin.java'),ref('LumiaScene.java',C+'profile/lumia/LumiaScene.java')]),
+   step('地形接點','檢查並替換地形管線','LumiaTerrainMixin.totemLumen$shadeTerrain()','檢查 Lumia、場景與透明背景等條件；就緒才選用對應 variant。',[ref('LumiaTerrainMixin.java',C+'mixin/LumiaTerrainMixin.java'),ref('LumiaPipelines.java',C+'profile/lumia/LumiaPipelines.java')]),
+   step('GPU draw','綁定場景與地形 shader','LumiaScene.bind() → 原生 render()','使用原生地形幾何與 Lumia 地形著色器；透明或特殊情況有自己的準備條件。',[ref('LumiaScene.java',C+'profile/lumia/LumiaScene.java'),ref('lumia_terrain.vsh',S+'core/lumia_terrain.vsh'),ref('lumia_terrain.fsh',S+'core/lumia_terrain.fsh')])]},
   {title:'其他繪製類型',time:'各自的原生 draw 接點',steps:[
    step('實體／雲','分開選擇與綁定','LumiaActorDrawMixin · LumiaCloudDrawMixin','依各自的 draw 類型替換或綁定，不由地形 mixin 一次處理。',[ref('LumiaActorDrawMixin.java',C+'mixin/LumiaActorDrawMixin.java'),ref('LumiaCloudDrawMixin.java',C+'mixin/LumiaCloudDrawMixin.java')]),
    step('粒子／天氣','分開繪製','LumiaParticleDrawMixin · LumiaWeatherDrawMixin','各自檢查支援及管線狀態。',[ref('LumiaParticleDrawMixin.java',C+'mixin/LumiaParticleDrawMixin.java'),ref('LumiaWeatherDrawMixin.java',C+'mixin/LumiaWeatherDrawMixin.java')])]}]}

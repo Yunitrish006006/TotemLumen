@@ -1,6 +1,8 @@
 package dev.totem.lumen.integration;
 
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;
+import dev.totem.lumen.profile.lumia.LumiaPipelines;
+import dev.totem.lumen.profile.lumia.LumiaProbeCache;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.GpuDevice;

@@ -1,4 +1,6 @@
-package dev.totem.lumen.integration;
+package dev.totem.lumen.profile.lumia;
+
+import dev.totem.lumen.integration.*;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.core.registries.BuiltInRegistries;

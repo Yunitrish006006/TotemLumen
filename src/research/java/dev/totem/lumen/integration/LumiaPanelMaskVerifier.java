@@ -1,5 +1,8 @@
 package dev.totem.lumen.integration;
 
+import dev.totem.lumen.profile.lumia.LumiaPanelMasks;
+
+
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.texture.SpriteContents;

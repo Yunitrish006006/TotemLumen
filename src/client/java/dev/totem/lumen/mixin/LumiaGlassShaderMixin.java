@@ -1,6 +1,6 @@
 package dev.totem.lumen.mixin;
 
-import dev.totem.lumen.integration.LumiaGlassShaders;
+import dev.totem.lumen.profile.lumia.LumiaGlassShaders;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.spongepowered.asm.mixin.Mixin;

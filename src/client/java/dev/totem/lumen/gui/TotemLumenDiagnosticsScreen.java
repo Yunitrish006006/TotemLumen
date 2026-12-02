@@ -1,6 +1,6 @@
 package dev.totem.lumen.gui;
 
-import dev.totem.lumen.integration.LumiaScene;
+import dev.totem.lumen.profile.lumia.LumiaScene;
 import dev.totem.lumen.render.RendererSettings;
 import dev.totem.lumen.render.RendererBootstrap;
 import dev.totem.lumen.render.RendererCompileProgressNotifier;

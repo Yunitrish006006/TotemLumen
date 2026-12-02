@@ -2,9 +2,9 @@ package dev.totem.lumen.mixin;
 
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import dev.totem.lumen.integration.LumiaActors;
-import dev.totem.lumen.integration.LumiaPipelines;
-import dev.totem.lumen.integration.LumiaScene;
+import dev.totem.lumen.profile.lumia.LumiaActors;
+import dev.totem.lumen.profile.lumia.LumiaPipelines;
+import dev.totem.lumen.profile.lumia.LumiaScene;
 import net.minecraft.client.renderer.CloudRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

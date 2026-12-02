@@ -1,8 +1,8 @@
 package dev.totem.lumen.integration;
 
 import dev.totem.lumen.profile.raster.RasterMaterialCapture;
-
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;
+import dev.totem.lumen.profile.lumia.LumiaScene;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.render.FrameIntervalWindow;

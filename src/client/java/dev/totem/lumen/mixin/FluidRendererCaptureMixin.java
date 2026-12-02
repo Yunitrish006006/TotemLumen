@@ -3,7 +3,7 @@ package dev.totem.lumen.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.totem.lumen.integration.FluidRenderGeometryCapture;
-import dev.totem.lumen.integration.LumiaTerrainMaterials;
+import dev.totem.lumen.profile.lumia.LumiaTerrainMaterials;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;

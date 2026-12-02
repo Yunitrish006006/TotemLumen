@@ -1,7 +1,7 @@
 package dev.totem.lumen.render;
 
 import dev.totem.lumen.integration.CachedPipelinePreparation.Progress;
-import dev.totem.lumen.integration.LumiaPreparation;
+import dev.totem.lumen.profile.lumia.LumiaPreparation;
 import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.vulkan.P12FullBasePipeline;
 import dev.totem.lumen.vulkan.P16MultipassReflection;

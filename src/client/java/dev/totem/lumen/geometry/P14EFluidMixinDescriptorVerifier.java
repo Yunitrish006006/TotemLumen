@@ -2,7 +2,7 @@ package dev.totem.lumen.geometry;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.totem.lumen.mixin.FluidRendererCaptureMixin;
-import dev.totem.lumen.integration.LumiaTerrainMaterials;
+import dev.totem.lumen.profile.lumia.LumiaTerrainMaterials;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;

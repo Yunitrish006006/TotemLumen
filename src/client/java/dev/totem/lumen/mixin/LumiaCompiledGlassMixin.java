@@ -1,7 +1,7 @@
 package dev.totem.lumen.mixin;
 
-import dev.totem.lumen.integration.LumiaGlassDemand;
-import dev.totem.lumen.integration.LumiaWaterPlanes;
+import dev.totem.lumen.profile.lumia.LumiaGlassDemand;
+import dev.totem.lumen.profile.lumia.LumiaWaterPlanes;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;

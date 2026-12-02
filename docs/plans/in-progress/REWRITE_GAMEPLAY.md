@@ -70,8 +70,8 @@
 
 `LUMIA` 使用原生繪製流程，讓 Lumia 場景與 shader 對支援的表面計算光照。
 
-- [ ] **場景資料。** 從 [LumiaScene](../../../src/client/java/dev/totem/lumen/integration/LumiaScene.java) 追近景體素、實體、探針和手持光。以固定時間跨區塊移動、編輯遮光方塊，核對場景與陰影更新；跑 `gradle test --tests '*Lumia*'`。
-- [ ] **管線與表面。** 從 [LumiaPreparation](../../../src/client/java/dev/totem/lumen/integration/LumiaPreparation.java) 到 [LumiaPipelines](../../../src/client/java/dev/totem/lumen/integration/LumiaPipelines.java) 追地形、玻璃、水和實體的繪製。跑 `gradle verifyLumiaPipelines`，並依[Lumia 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)檢查遮擋、設定與資源重載。
+- [ ] **場景資料。** 從 [LumiaScene](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaScene.java) 追近景體素、實體、探針和手持光。以固定時間跨區塊移動、編輯遮光方塊，核對場景與陰影更新；跑 `gradle test --tests '*Lumia*'`。
+- [ ] **管線與表面。** 從 [LumiaPreparation](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPreparation.java) 到 [LumiaPipelines](../../../src/client/java/dev/totem/lumen/profile/lumia/LumiaPipelines.java) 追地形、玻璃、水和實體的繪製。跑 `gradle verifyLumiaPipelines`，並依[Lumia 繪圖項目](REWRITE_CLIENT.md#其餘三條光照路徑)檢查遮擋、設定與資源重載。
 
 ## 所有 Profile 的設定與管理
 
