@@ -191,7 +191,7 @@ above remain open. The probe does not change production shaders or renderer code
 The production cache store now uses bounded same-handle reads and unique,
 forced staging files with atomic replacement; failed replacement keeps the old
 cache, and rejected data is not deleted through a possibly replaced pathname.
-See [cache reliability evidence](PERSISTENT_VULKAN_PIPELINE_CACHE.md) for scope,
+See [cache reliability evidence](../technical/PERSISTENT_VULKAN_PIPELINE_CACHE.md) for scope,
 limitations and report paths. Final build passed 159 tests (seven added), shader
 and mixin checks. Two final isolated RTX 5060 Ti probes round-tripped a 21,980-byte
 cache and confirmed application-cache hit on import. Dedicated-server entrypoint
@@ -233,7 +233,7 @@ acceptance remain open. The change is local and unpublished.
 
 The CR2 shared-filtered-trace candidate is now wired into actual P12/P16 source
 construction behind a process-fixed opt-in. Baseline remains the default.
-See [candidate runtime instructions and evidence](SHADER_CANDIDATE_RUNTIME.md).
+See [candidate runtime instructions and evidence](../technical/SHADER_CANDIDATE_RUNTIME.md).
 Both variants compile in `check`; golden hashes match the measured research
 sources exactly. Build and 159 unit tests passed. A real Minecraft Vulkan client
 selected the candidate full shader; full/reflection readiness, image acceptance,

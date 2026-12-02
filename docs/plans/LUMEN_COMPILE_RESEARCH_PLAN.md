@@ -1,7 +1,7 @@
 # Lumen Profile 編譯加速研究計劃
 
 日期：2026-10-01  
-狀態：CR2 已取得候選完成／暖快取結果及正式快取診斷；CR3 direct-temporal 已通過隔離編譯與靜態獨立審查。2026-10-03：CR2 已接入[明確 opt-in 的開發版 runtime](SHADER_CANDIDATE_RUNTIME.md)，預設仍為原版；原版主光照仍缺完成 baseline，候選畫質／FPS／Mac 與接入獨立審查待完成。以下各輪結果保留當時的驗證範圍。
+狀態：CR2 已取得候選完成／暖快取結果及正式快取診斷；CR3 direct-temporal 已通過隔離編譯與靜態獨立審查。2026-10-03：CR2 已接入[明確 opt-in 的開發版 runtime](../technical/SHADER_CANDIDATE_RUNTIME.md)，預設仍為原版；原版主光照仍缺完成 baseline，候選畫質／FPS／Mac 與接入獨立審查待完成。以下各輪結果保留當時的驗證範圍。
 
 ## 目標與範圍
 
@@ -88,7 +88,7 @@ Iris 啟發與適用邊界：
 
 ## 參考資料
 
-- [既有效能計劃](LUMEN_PROFILE_PERFORMANCE_PLAN.md)與[LP1 handoff](LUMEN_PROFILE_HANDOFF_2026-09-30.md)
+- [既有效能計劃](LUMEN_PROFILE_PERFORMANCE_PLAN.md)與[LP1 handoff](../validation/LUMEN_PROFILE_HANDOFF_2026-09-30.md)
 - [Iris compile](https://github.com/IrisShaders/Iris/blob/26.1/common/src/main/java/net/irisshaders/iris/gl/shader/GlShader.java)、[pipeline reuse](https://github.com/IrisShaders/Iris/blob/26.1/common/src/main/java/net/irisshaders/iris/pipeline/PipelineManager.java)
 - [Iris passes](https://shaders.properties/current/reference/programs/overview/)、[program options](https://shaders.properties/current/reference/shadersproperties/ordering/)
 - [Complementary reflection](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/main/shaders/program/composite.glsl)

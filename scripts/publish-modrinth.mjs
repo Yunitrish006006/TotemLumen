@@ -34,7 +34,7 @@ if (!zipEntries.includes('dev/totem/lumen/integration/ClientHeldLightField.class
 }
 const versionType = version.split('-')[1]?.split('.')[0] ?? 'release';
 const notes = versionType === 'alpha' ? `RELEASE_ALPHA${version.split('.').at(-1)}` : `RELEASE_${version}`;
-const changelog = readFileSync(`docs/${notes}.md`, 'utf8');
+const changelog = readFileSync(`docs/releases/${notes}.md`, 'utf8');
 if (!changelog.includes(version)) {
   throw new Error('Release notes do not match the release version');
 }

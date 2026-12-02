@@ -17,6 +17,6 @@ Totem Lumen adds configurable RGB gameplay lighting and an experimental Vulkan r
 
 Install the same mod version on the server if you want server owned gameplay RGB rules. The client Vulkan renderer requires Minecraft's Vulkan graphics backend; a dedicated server does not need Vulkan.
 
-This is an alpha. See the [Alpha 61 release notes](https://github.com/Yunitrish006006/TotemLumen/blob/main/docs/RELEASE_ALPHA61.md) for tested behavior and remaining limits. Source code and issues are available on [GitHub](https://github.com/Yunitrish006006/TotemLumen).
+This is an alpha. See the [Alpha 61 release notes](https://github.com/Yunitrish006006/TotemLumen/blob/main/docs/releases/RELEASE_ALPHA61.md) for tested behavior and remaining limits. Source code and issues are available on [GitHub](https://github.com/Yunitrish006006/TotemLumen).
 
 Some code and documentation were created with AI assistance and human review.

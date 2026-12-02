@@ -134,7 +134,7 @@ Apple Silicon-specific rules:
 - Keep RGB caches derived and non-persistent until profiling proves disk caching is necessary.
 - Record timings/counters before changing data structures for optimization.
 
-See [`SERVER_GAMEPLAY_LIGHTING.md`](SERVER_GAMEPLAY_LIGHTING.md) for the complete resource model and accepted planning tables.
+See [`SERVER_GAMEPLAY_LIGHTING.md`](technical/SERVER_GAMEPLAY_LIGHTING.md) for the complete resource model and accepted planning tables.
 
 ## Package direction
 
