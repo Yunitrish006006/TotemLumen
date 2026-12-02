@@ -1,3 +1,5 @@
+> 歷史研究：Raster Ray profile 已移除；此文件保留過去的實驗紀錄，不代表現有功能或進行中的計畫。
+
 <a id="raster-independent-lighting--staged-work-2026-10-04"></a>
 # Raster 獨立光照——分階段工作，2026-10-04
 

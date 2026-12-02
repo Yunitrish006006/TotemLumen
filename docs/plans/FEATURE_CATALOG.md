@@ -19,7 +19,7 @@
 | --- | --- | --- | --- |
 | 遊戲光照 | 伺服器光場、區段同步、本機預測、重入快取與生怪判定 | 各 GL 階段仍有執行時、規模或後續擴充驗收；不因程式已實作就標記整體完成。 | [遊戲光照路線圖](in-progress/GAMEPLAY_LIGHTING_ROADMAP.md) |
 | 設定 | 伺服器照明設定與覆寫 | 第一階段已實作，遊戲內驗收仍待確認。 | [伺服器設定計畫](in-progress/SERVER_CONFIGURATION_PROPOSAL.md) |
-| 畫面模式 | 原版、Minecraft RGB，以及需要準備的 Totem Lumen、Raster Ray、Lumia | 各模式與平台的畫面驗收程度不同，請以各自的紀錄為準。 | [專案介紹](../../README.md) |
+| 畫面模式 | 原版、Minecraft RGB，以及需要準備的 Totem Lumen、Lumia | 各模式與平台的畫面驗收程度不同，請以各自的紀錄為準。 | [專案介紹](../../README.md) |
 | Totem 場景 | 水／熔岩幾何、動態實體、LabPBR 材質 | 各有執行時畫面、幾何或材質完整度的後續驗收。 | [渲染總路線圖](../ROADMAP.md) |
 
 人工重寫、編譯效能與獨立 Raster 光照等尚未完成的整體工作，可在[進行中計畫](in-progress/)追蹤。
