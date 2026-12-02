@@ -201,7 +201,6 @@ public final class TotemLumenVideoSettingsScreen extends Screen {
             case MINECRAFT_RGB -> "screen.totem-lumen.render_profile.minecraft_rgb";
             case TOTEM_LUMEN -> "screen.totem-lumen.render_profile.totem";
             case LUMIA -> "screen.totem-lumen.render_profile.lumia";
-            case RASTER_RAY -> "screen.totem-lumen.render_profile.raster_ray";
         };
         return Component.translatable(
                 "screen.totem-lumen.render_profile",

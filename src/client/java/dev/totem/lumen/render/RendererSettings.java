@@ -2,7 +2,6 @@ package dev.totem.lumen.render;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.profile.lumia.LumiaPreparation;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.integration.RasterLightingScene;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -21,7 +20,6 @@ public final class RendererSettings {
         MINECRAFT_PURE,
         MINECRAFT_RGB,
         TOTEM_LUMEN,
-        RASTER_RAY,
         LUMIA;
 
         public RenderProfile next() {
@@ -318,10 +316,6 @@ public final class RendererSettings {
         return renderProfile() == RenderProfile.TOTEM_LUMEN;
     }
 
-    public static synchronized boolean rasterLightingEnabled() {
-        return renderProfile() == RenderProfile.RASTER_RAY;
-    }
-
     public static boolean lumiaEnabled() {
         return renderProfile() == RenderProfile.LUMIA;
     }
@@ -341,7 +335,6 @@ public final class RendererSettings {
     public static synchronized void toggleBetaRendering() {
         betaRendering = !betaRendering;
         LumiaPreparation.invalidate();
-        RasterLightingRenderer.invalidatePreparation();
         ensureAvailableProfile();
         changed();
     }
@@ -678,6 +671,10 @@ public final class RendererSettings {
     }
 
     private static RenderProfile parseRenderProfile(String value, RenderProfile fallback) {
+        if ("RASTER_RAY".equals(value)) {
+            // Removed profile: keep the world accessible with RGB lighting.
+            return RenderProfile.MINECRAFT_RGB;
+        }
         if ("MINECRAFT".equals(value)) {
             // Alpha 59's Minecraft profile already meant vanilla plus RGB lighting.
             return RenderProfile.MINECRAFT_RGB;

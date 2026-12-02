@@ -2,7 +2,6 @@ package dev.totem.lumen.render;
 
 import dev.totem.lumen.integration.CachedPipelinePreparation.Progress;
 import dev.totem.lumen.profile.lumia.LumiaPreparation;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.vulkan.P12FullBasePipeline;
 import dev.totem.lumen.vulkan.P16MultipassReflection;
 import net.minecraft.client.Minecraft;
@@ -25,7 +24,6 @@ public final class CompileProgressHud {
         if (!RendererSettings.betaRendering()) return 0;
         int offset = batch(graphics, 0, ".lumia", LumiaPreparation.progress());
         offset = batch(graphics, offset, ".lumia_actors", LumiaPreparation.actorProgress());
-        offset = batch(graphics, offset, ".raster", RasterLightingRenderer.preparationProgress());
         if (RendererBootstrap.preparationStatus() != ProfilePreparation.Status.PREPARING) return offset;
         String stage;
         int percent;
