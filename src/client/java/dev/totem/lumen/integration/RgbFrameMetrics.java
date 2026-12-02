@@ -1,7 +1,5 @@
 package dev.totem.lumen.integration;
 
-import dev.totem.lumen.profile.raster.RasterMaterialCapture;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.profile.lumia.LumiaScene;
 
 import dev.totem.lumen.TotemLumenClient;
@@ -70,17 +68,12 @@ public final class RgbFrameMetrics {
                     "Profile frame metrics: profile={}, samples={}, seconds={}, averageFps={}, onePercentLowFps={}, "
                             + "intervalP95Ms={}, viewport={}x{}, renderDistance={}, simulationDistance={}, "
                             + "fpsLimit={}, vsync={}, gi={}, shadow={}, rayDistance={}, internalResolution={}, "
-                            + "reflections={}, temporal={}, denoise={}, rasterMaterialLighting={}, heapUsedMiB={}, heapCommittedMiB={}, heapMaxMiB={}",
+                            + "reflections={}, temporal={}, denoise={}, heapUsedMiB={}, heapCommittedMiB={}, heapMaxMiB={}",
                     profile, result.samples(), rounded(result.seconds()), rounded(result.averageFps()),
                     rounded(result.onePercentLowFps()), rounded(result.intervalP95Ms()), width, height,
                     renderDistance, simulationDistance, fpsLimit, vsync, RendererSettings.giQuality(),
-                    RendererSettings.rasterLightingEnabled() ? (RasterMaterialCapture.lightingPreviewRequested()
-                            ? "DIRECT_RGB_POINT_SHADOWS" : "AMBIENT_OCCLUSION_ONLY") : RendererSettings.shadowQuality(), RendererSettings.rasterLightingEnabled()
-                            ? dev.totem.lumen.render.RasterLightingVolume.RAY_DISTANCE : RendererSettings.rayDistance(), RendererSettings.internalResolution(),
-                    !RendererSettings.rasterLightingEnabled() && RendererSettings.reflectionsEnabled(),
-                    RendererSettings.rasterLightingEnabled() ? "OFF" : RendererSettings.temporalQuality(),
-                    RendererSettings.rasterLightingEnabled() ? "OFF" : RendererSettings.denoiseQuality(),
-                    RendererSettings.rasterLightingEnabled() && RasterMaterialCapture.lightingPreviewRequested(),
+                    RendererSettings.shadowQuality(), RendererSettings.rayDistance(), RendererSettings.internalResolution(),
+                    RendererSettings.reflectionsEnabled(), RendererSettings.temporalQuality(), RendererSettings.denoiseQuality(),
                     (runtime.totalMemory() - runtime.freeMemory()) / 1048576L,
                     runtime.totalMemory() / 1048576L, runtime.maxMemory() / 1048576L);
             // Sorting/logging is outside sampling; the next window gets a fresh warmup.
@@ -96,7 +89,6 @@ public final class RgbFrameMetrics {
         if (client.level == null || !renderLevel || client.isPaused() || client.gui.screen() != null
                 || client.gui.overlay() != null || !client.isWindowActive()) return false;
         if (RendererSettings.lumiaEnabled()) return LumiaScene.ready();
-        if (RendererSettings.rasterLightingEnabled()) return RasterLightingRenderer.ready();
         return RendererSettings.renderProfile() != RendererSettings.RenderProfile.TOTEM_LUMEN
                 || (P5StableLookupRenderer.readyForWorldTakeover()
                 && P5StableLookupRenderer.mode() == P5StableLookupRenderer.DebugMode.GI_COMPOSITE);

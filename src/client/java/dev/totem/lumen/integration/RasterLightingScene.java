@@ -1,7 +1,5 @@
 package dev.totem.lumen.integration;
 
-import dev.totem.lumen.profile.raster.RasterMaterialCapture;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
 import dev.totem.lumen.profile.lumia.LumiaScene;
 import dev.totem.lumen.profile.lumia.LumiaGlassMaterials;
 import dev.totem.lumen.integration.LumiaPanelMasks;
@@ -39,7 +37,7 @@ public final class RasterLightingScene {
 
     private RasterLightingScene() { }
     public static boolean active() {
-        return RendererSettings.lumiaEnabled() || RendererSettings.rasterLightingEnabled();
+        return RendererSettings.lumiaEnabled();
     }
 
     public static RasterLightingVolume snapshot() { return snapshot; }
@@ -64,8 +62,7 @@ public final class RasterLightingScene {
     }
 
     public static void tick(Minecraft client) {
-        boolean unavailable = RendererSettings.lumiaEnabled() ? LumiaScene.failed() : RasterLightingRenderer.unavailable();
-        if (!active() || unavailable || client.level == null || client.player == null) {
+        if (!active() || LumiaScene.failed() || client.level == null || client.player == null) {
             if (level != null) clear();
             return;
         }
@@ -138,8 +135,7 @@ public final class RasterLightingScene {
         }
         var previous = window.section(slot);
         if (previous != null && previous.matches(pixels, shapes)) return previous;
-        boolean collectEmitters = RendererSettings.lumiaEnabled() || RasterMaterialCapture.lightingPreviewRequested();
-        return new RasterLightingVolume.Section(pixels, collectEmitters, shapes);
+        return new RasterLightingVolume.Section(pixels, true, shapes);
     }
 
     /** Low word is the primary ABGR texel, high word is the optional shape code. */

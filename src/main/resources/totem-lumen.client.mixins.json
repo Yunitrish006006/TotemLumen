@@ -42,8 +42,6 @@
     "LumiaGlassBackgroundMixin",
     "LumiaCompiledGlassMixin",
     "LumiaGlassShaderMixin",
-    "RasterMaterialCaptureMixin",
-    "RasterMaterialLayersInvoker",
     "SceneExtractionBridgeBlockEntityMixin",
     "P5StableLookupRendererMixin",
     "P5StableLookupRendererP17Mixin",

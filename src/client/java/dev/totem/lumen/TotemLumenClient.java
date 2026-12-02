@@ -16,8 +16,6 @@ import dev.totem.lumen.integration.RgbLatencyDiagnostics;
 import dev.totem.lumen.integration.SceneExtractionBridge;
 import dev.totem.lumen.integration.NetherRgbSectionRefresh;
 import dev.totem.lumen.integration.RasterLightingScene;
-import dev.totem.lumen.profile.raster.RasterLightingRenderer;
-import dev.totem.lumen.profile.raster.RasterMaterialCapture;
 import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import dev.totem.lumen.network.ClientLightingNetworking;
 import dev.totem.lumen.render.CompileProgressHud;
@@ -127,7 +125,6 @@ public final class TotemLumenClient implements ClientModInitializer {
             ClientHeldLightField.clear();
             RasterLightingScene.clear();
             LumiaScene.close();
-            RasterLightingRenderer.resetPreparation();
         });
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
             RasterLightingScene.onChunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
@@ -143,7 +140,6 @@ public final class TotemLumenClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.totem.lumen.vulkan.VulkanDeferredDestruction.drain();
             LumiaPreparation.tick();
-            RasterLightingRenderer.tickPreparation();
             RendererBootstrap.tick();
             RendererSettings.RenderProfile renderProfile = RendererSettings.renderProfile();
             if (renderProfile != lastRenderProfile) {
@@ -151,7 +147,6 @@ public final class TotemLumenClient implements ClientModInitializer {
                 ClientGameplayLightPredictor.clear();
                 RasterLightingScene.clear();
                 LumiaScene.close();
-                RasterLightingRenderer.resetPreparation();
                 if (client.level != null && (renderProfile == RendererSettings.RenderProfile.LUMIA
                         || lastRenderProfile == RendererSettings.RenderProfile.LUMIA)) {
                     // Reset section tracking before vanilla replaces the view area during extraction.
@@ -203,8 +198,6 @@ public final class TotemLumenClient implements ClientModInitializer {
             }
             SceneExtractionBridge.tick();
             RasterLightingScene.tick(client);
-            RasterLightingRenderer.tickLifecycle(client);
-            RasterMaterialCapture.tickLifecycle(client);
             P5StableLookupRenderer.tickLifecycle(client);
             RendererCompileProgressNotifier.tick(client);
 
@@ -261,9 +254,6 @@ public final class TotemLumenClient implements ClientModInitializer {
         // World presentation is no longer a HUD overlay. LevelRendererTakeoverMixin presents the
         // latest completed Totem frame into the main world target and skips vanilla level drawing.
         // HUD elements remain a separate later phase, so F1 affects only the HUD.
-        net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
-                .registerReloadListener(Identifier.fromNamespaceAndPath(MOD_ID, "raster_pipelines"),
-                        (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> RasterLightingRenderer.reload());
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen) {
                 ScreenEvents.afterExtract(screen).register((current, graphics, x, y, delta) ->
@@ -274,16 +264,13 @@ public final class TotemLumenClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(MOD_ID, "compile_progress"),
                 (graphics, deltaTracker) -> {
                     if (net.minecraft.client.Minecraft.getInstance().gui.hud.isHidden()) return;
-                    int height = CompileProgressHud.draw(graphics);
-                    dev.totem.lumen.render.RasterPreparationHud.draw(graphics, height);
+                    CompileProgressHud.draw(graphics);
                 }
         );
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             RasterLightingScene.clear();
             LumiaScene.close();
-            RasterLightingRenderer.reload();
-            RasterMaterialCapture.close();
             RendererCompileProgressNotifier.reset();
             ClientGameplayLightPredictor.clear();
             FluidRenderGeometryCache.clear();
