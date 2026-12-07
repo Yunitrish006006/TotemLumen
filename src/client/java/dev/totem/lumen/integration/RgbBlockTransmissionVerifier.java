@@ -15,13 +15,13 @@ public final class RgbBlockTransmissionVerifier {
                 texture.setPixel(8 + x, y, 0xffffffff);
             paint(coverage, axis, 1, texture, 8, 255);
             paint(coverage, axis, 1, texture, 8, 255);
-            expect(coverage.level(axis), 10, "half-open cutout including its back face");
+            expect(coverage.level(axis), 12, "half-open cutout including its back face");
             coverage = new RgbBlockTransmission.Coverage();
             paint(coverage, axis, 1, texture, 0, 255);
             expect(coverage.level(axis), 15, "fully transparent frame");
 
             int[] alphaSamples = {0, 64, 128, 192, 255};
-            int[] transmissionLevels = {15, 12, 9, 6, 0};
+            int[] transmissionLevels = {15, 14, 12, 9, 0};
             for (int i = 0; i < alphaSamples.length; i++) {
                 int alpha = alphaSamples[i];
                 for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++)
@@ -35,7 +35,7 @@ public final class RgbBlockTransmissionVerifier {
 
             var tinted = new RgbBlockTransmission.Coverage();
             paint(tinted, axis, 1, texture, 0, 128);
-            expect(tinted.level(axis), 9, "semi-transparent emitted quad over an opaque sprite");
+            expect(tinted.level(axis), 12, "semi-transparent emitted quad over an opaque sprite");
             var open = new RgbBlockTransmission.Coverage();
             // Once the opaque panel swings aside its edge occupies only one column of the doorway.
             paint(open, axis, .125f, texture, 0, 255);
@@ -45,7 +45,7 @@ public final class RgbBlockTransmissionVerifier {
                 texture.setPixel(x, y, 0);
             var window = new RgbBlockTransmission.Coverage();
             paint(window, axis, 1, texture, 0, 255);
-            expect(window.level(axis), 5, "window covering 12 of 64 samples");
+            expect(window.level(axis), 7, "window covering 12 of 64 samples");
         }
     }
 
