@@ -12,7 +12,7 @@ import dev.totem.lumen.integration.FluidRenderGeometryCache;
 import dev.totem.lumen.integration.LabPbrTextureRegistry;
 import dev.totem.lumen.integration.MinecraftBlockModelMeshResolver;
 import dev.totem.lumen.profile.totem.P13EnvironmentCapture;
-import dev.totem.lumen.integration.RgbDoorScene;
+import dev.totem.lumen.integration.RgbBlockTransmission;
 import dev.totem.lumen.integration.RgbLatencyDiagnostics;
 import dev.totem.lumen.integration.SceneExtractionBridge;
 import dev.totem.lumen.integration.NetherRgbSectionRefresh;
@@ -31,7 +31,6 @@ import dev.totem.lumen.vulkan.VulkanComputeProgram;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -125,20 +124,15 @@ public final class TotemLumenClient implements ClientModInitializer {
         SceneExtractionBridge.initialize();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
             ClientHeldLightField.clear();
-            RgbDoorScene.clear();
             RasterLightingScene.clear();
             LumiaScene.close();
         });
-        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> RgbDoorScene.entityChanged(entity, level, true));
-        ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> RgbDoorScene.entityChanged(entity, level, false));
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
-            RgbDoorScene.chunkChanged(level, chunk, true);
             RasterLightingScene.onChunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             ClientHeldLightField.chunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.onChunkLoaded(level, chunk);
         });
         ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
-            RgbDoorScene.chunkChanged(level, chunk, false);
             RasterLightingScene.onChunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             ClientHeldLightField.chunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.onChunkUnloaded(level, chunk);
@@ -152,7 +146,6 @@ public final class TotemLumenClient implements ClientModInitializer {
             if (renderProfile != lastRenderProfile) {
                 ClientHeldLightField.clear();
                 ClientGameplayLightPredictor.clear();
-                RgbDoorScene.clear();
                 RasterLightingScene.clear();
                 LumiaScene.close();
                 if (client.level != null && (renderProfile == RendererSettings.RenderProfile.LUMIA
@@ -172,8 +165,8 @@ public final class TotemLumenClient implements ClientModInitializer {
                 FluidRenderGeometryCache.setActiveDimension(dimensionId);
                 if (renderProfile == RendererSettings.RenderProfile.MINECRAFT_RGB) {
                     VanillaRgbLighting.updateSkyPalette(client.level);
+                    if (RgbBlockTransmission.refresh()) ClientGameplayLightPredictor.transmissionChanged();
                     ClientHeldLightField.tick(client);
-                    RgbDoorScene.tick(client);
                 }
                 if (renderProfile == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.tick(client.level, client.player);
                 long dirtyEnqueueStart = System.nanoTime();
@@ -278,7 +271,6 @@ public final class TotemLumenClient implements ClientModInitializer {
         );
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-            RgbDoorScene.clear();
             RasterLightingScene.clear();
             LumiaScene.close();
             RendererCompileProgressNotifier.reset();

@@ -61,11 +61,13 @@ public final class RgbLightAttenuation {
      * 伺服器 GameplayLightSource、客戶端 RGB 預測與手持光場使用此方法。
      */
     public static char attenuate(int packed, BlockState destination, float multiplier) {
+        return attenuate(packed, destination.getLightDampening(), multiplier);
+    }
+
+    public static char attenuate(int packed, int dampening, float multiplier) {
         if (packed == 0) return 0;
-        return PackedRgbLight.attenuate(
-                packed, scaledLoss(attenuationLoss(PackedRgbLight.alpha(packed),
-                        destination.getLightDampening()), multiplier)
-        );
+        return PackedRgbLight.attenuate(packed,
+                scaledLoss(attenuationLoss(PackedRgbLight.alpha(packed), dampening), multiplier));
     }
 
     /** 依前後距離計算衰減，使用預設倍率 1；RgbLightAttenuationTest 用來驗證。 */

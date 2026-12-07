@@ -48,10 +48,6 @@ public final class RendererSettings {
         FOLLOW_SMOOTH_LIGHTING, PER_FACE, PER_VERTEX
     }
 
-    public enum RgbMaterialDetail {
-        COARSE, VERTEX
-    }
-
     public enum GiQuality {
         LOW(1),
         BALANCED(2),
@@ -209,8 +205,7 @@ public final class RendererSettings {
     private static volatile boolean betaRendering;
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
-    private static volatile RgbMaterialDetail rgbMaterialDetail = RgbMaterialDetail.VERTEX;
-    private static volatile boolean rgbMovingBlockShadows = true;
+    private static volatile boolean rgbMaterialTransmission = true;
     private static volatile RgbSampling rgbSampling = RgbSampling.FOLLOW_SMOOTH_LIGHTING;
     private static GiQuality giQuality = GiQuality.BALANCED;
     private static Quality shadowQuality = Quality.BALANCED;
@@ -250,9 +245,8 @@ public final class RendererSettings {
                         : RenderProfile.MINECRAFT_PURE;
             }
             ensureAvailableProfile();
-            rgbMaterialDetail = parseEnum(properties, "rgbMaterialDetail", RgbMaterialDetail.class, RgbMaterialDetail.VERTEX);
-            rgbMovingBlockShadows = parseBoolean(properties, "rgbMovingBlockShadows",
-                    parseBoolean(properties, "rgbDoorShadows", true));
+            rgbMaterialTransmission = parseBoolean(properties, "rgbMaterialTransmission",
+                    parseBoolean(properties, "rgbMovingBlockShadows", parseBoolean(properties, "rgbDoorShadows", true)));
             rgbSampling = parseEnum(properties, "rgbSampling", RgbSampling.class, RgbSampling.FOLLOW_SMOOTH_LIGHTING);
             giQuality = parseEnum(properties, "giQuality", GiQuality.class, giQuality);
             shadowQuality = parseEnum(properties, "shadowQuality", Quality.class, shadowQuality);
@@ -456,21 +450,12 @@ public final class RendererSettings {
         changed();
     }
 
-    public static boolean rgbMovingBlockShadows() {
-        return rgbMovingBlockShadows;
+    public static boolean rgbMaterialTransmission() {
+        return rgbMaterialTransmission;
     }
 
-    public static synchronized void toggleRgbMovingBlockShadows() {
-        rgbMovingBlockShadows = !rgbMovingBlockShadows;
-        save();
-    }
-
-    public static RgbMaterialDetail rgbMaterialDetail() {
-        return rgbMaterialDetail;
-    }
-
-    public static synchronized void cycleRgbMaterialDetail() {
-        rgbMaterialDetail = rgbMaterialDetail == RgbMaterialDetail.COARSE ? RgbMaterialDetail.VERTEX : RgbMaterialDetail.COARSE;
+    public static synchronized void toggleRgbMaterialTransmission() {
+        rgbMaterialTransmission = !rgbMaterialTransmission;
         save();
     }
 
@@ -735,8 +720,7 @@ public final class RendererSettings {
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
-        properties.setProperty("rgbMaterialDetail", rgbMaterialDetail.name());
-        properties.setProperty("rgbMovingBlockShadows", Boolean.toString(rgbMovingBlockShadows));
+        properties.setProperty("rgbMaterialTransmission", Boolean.toString(rgbMaterialTransmission));
         properties.setProperty("rgbSampling", rgbSampling.name());
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));

@@ -32,12 +32,38 @@ public final class RgbSectionRefreshVerifier {
         if (second.size() != 12) {
             throw new IllegalStateException("Sky refresh budget must remain bounded on later ticks");
         }
+        verifyMaterialOverride();
         verifyPacketBoundary();
         verifyNearbyPriority();
         verifyServerAuthority(dimension);
         ClientGameplayLightField.clear();
         System.out.println("RGB section refresh verification PASS: sourcePriority=true, skyBudget=12, "
                 + "deduplicated=true, serverAuthority=true");
+    }
+
+    private static void verifyMaterialOverride() {
+        var id = Identifier.fromNamespaceAndPath("minecraft", "overworld");
+        var section = new ClientGameplayLightField.SectionCoordinate(id.toString(), 0, 4, 0);
+        var baseline = new char[4096];
+        baseline[0] = 0xF123;
+        var packet = new GameplayLightSectionsPayload(id, 1, List.of(
+                new GameplayLightSectionsPayload.Section(0, 4, 0, baseline)), true);
+        ClientGameplayLightField.apply(packet);
+        ClientGameplayLightField.replaceMaterialSection(section, true, null);
+        ClientGameplayLightField.apply(packet);
+        if (ClientGameplayLightField.packedAtCurrentDimension(0, 64, 0) != 0
+                || ClientGameplayLightField.serverPackedAt(id.toString(), 0, 64, 0) != 0xF123)
+            throw new IllegalStateException("A dark material result must survive gameplay sync");
+        var transmitted = new char[4096];
+        transmitted[0] = 0x7123;
+        ClientGameplayLightField.replaceMaterialSection(section, true, transmitted);
+        ClientGameplayLightField.apply(packet);
+        if (ClientGameplayLightField.packedAtCurrentDimension(0, 64, 0) != 0x7123)
+            throw new IllegalStateException("Gameplay sync replaced material transmission");
+        ClientGameplayLightField.replaceMaterialSection(section, false, null);
+        if (ClientGameplayLightField.packedAtCurrentDimension(0, 64, 0) != 0xF123)
+            throw new IllegalStateException("Removing the material override must reveal gameplay light");
+        ClientGameplayLightField.clear();
     }
 
     private static void verifyPacketBoundary() {

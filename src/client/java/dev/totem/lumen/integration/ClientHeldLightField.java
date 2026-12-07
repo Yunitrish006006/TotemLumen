@@ -1,11 +1,9 @@
 package dev.totem.lumen.integration;
 
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
-import dev.totem.lumen.gameplay.light.RgbLightAttenuation;
 import it.unimi.dsi.fastutil.chars.CharArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -38,9 +36,6 @@ public final class ClientHeldLightField {
     record Snapshot(String dimension, Long2ObjectOpenHashMap<char[]> sections) {}
 
     private ClientHeldLightField() {}
-
-    /** Tick-owned view after tick() has chosen valid hand, eye or body fallback cells. */
-    static Set<Seed> activeSeeds() { return sources.keySet(); }
 
     public static void clear() {
         if (!visible.sections.isEmpty()) {
@@ -173,8 +168,10 @@ public final class ClientHeldLightField {
     }
 
     private static boolean open(BlockPos pos) {
-        return level.isInsideBuildHeight(pos.getY()) && level.hasChunkAt(pos)
-                && level.getBlockState(pos).getLightDampening() < 15;
+        if (!level.isInsideBuildHeight(pos.getY()) || !level.hasChunkAt(pos)) return false;
+        BlockState state = level.getBlockState(pos);
+        int transmission = RgbBlockTransmission.level(state);
+        return transmission < 0 ? state.getLightDampening() < 15 : transmission > 0;
     }
 
     private static void markNeighbors(long key, LongOpenHashSet meshes) {
@@ -210,15 +207,17 @@ public final class ClientHeldLightField {
                 char packed = values.dequeueChar();
                 BlockState origin = states.at(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos));
                 if (origin == null) continue;
-                Direction blocked = DoorPanel.face(origin);
+                Direction blocked = ClientRgbVisualLightSource.blockedFace(origin);
                 for (Direction direction : NEIGHBORS) {
                     if (direction == blocked) continue;
                     int x = BlockPos.getX(pos) + direction.getStepX();
                     int y = BlockPos.getY(pos) + direction.getStepY();
                     int z = BlockPos.getZ(pos) + direction.getStepZ();
                     BlockState destination = states.at(x, y, z);
-                    if (destination == null || destination.getLightDampening() >= 15) continue;
-                    char candidate = RgbLightAttenuation.enter(packed, destination, direction, tuning);
+                    if (destination == null) continue;
+                    int transmission = RgbBlockTransmission.level(destination);
+                    if (transmission < 0 && destination.getLightDampening() >= 15) continue;
+                    char candidate = ClientRgbVisualLightSource.enter(packed, destination, direction, tuning, transmission);
                     if (candidate != 0) offer(x, y, z, candidate);
                 }
             }

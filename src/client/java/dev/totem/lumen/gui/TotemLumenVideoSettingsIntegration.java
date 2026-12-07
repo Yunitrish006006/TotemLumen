@@ -1,6 +1,6 @@
 package dev.totem.lumen.gui;
 
-import dev.totem.lumen.integration.RgbDoorScene;
+import dev.totem.lumen.integration.ClientGameplayLightPredictor;
 import dev.totem.lumen.mixin.OptionsSubScreenAccessor;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.Minecraft;
@@ -78,21 +78,13 @@ public final class TotemLumenVideoSettingsIntegration {
                     RendererSettings::cycleRgbSampling, () -> {
                         if (client.level != null) client.levelExtractor.allChanged();
                     }));
-            Button materialDetail = settingButton(() -> Component.translatable("screen.totem-lumen.rgb.material_detail",
-                            Component.translatable("screen.totem-lumen.rgb.material_detail."
-                                    + RendererSettings.rgbMaterialDetail().name().toLowerCase(java.util.Locale.ROOT))),
-                    RendererSettings::cycleRgbMaterialDetail, () -> {
-                        if (client.level != null) client.levelExtractor.allChanged();
+            var transmission = booleanSettingButton("screen.totem-lumen.rgb.material_transmission",
+                    RendererSettings::rgbMaterialTransmission, () -> {
+                        RendererSettings.toggleRgbMaterialTransmission();
+                        ClientGameplayLightPredictor.transmissionChanged();
                     });
-            materialDetail.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_detail.hint")));
-            materialDetail.active = RendererSettings.rgbMovingBlockShadows();
-            list.addBig(booleanSettingButton("screen.totem-lumen.rgb.moving_block_shadows", RendererSettings::rgbMovingBlockShadows, () -> {
-                RendererSettings.toggleRgbMovingBlockShadows();
-                materialDetail.active = RendererSettings.rgbMovingBlockShadows();
-                RgbDoorScene.clear();
-                if (client.level != null) client.levelExtractor.allChanged();
-            }));
-            list.addBig(materialDetail);
+            transmission.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_transmission.hint")));
+            list.addBig(transmission);
             return;
         }
 

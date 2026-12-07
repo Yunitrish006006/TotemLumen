@@ -6,7 +6,6 @@ import dev.totem.lumen.gui.LightingWrenchScreen;
 import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.integration.ClientGameplayLightField;
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
-import dev.totem.lumen.integration.RgbDoorScene;
 import dev.totem.lumen.integration.ClientHeldLightState;
 import dev.totem.lumen.integration.ClientLightingWorldRules;
 import dev.totem.lumen.integration.EntityRenderGeometryCache;
@@ -77,7 +76,6 @@ public final class ClientLightingNetworking {
                 RasterLightingScene.requestRefresh();
             }
             if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) {
-                RgbDoorScene.refreshLightingRules();
                 ClientGameplayLightPredictor.requestRebuild();
             }
         }
