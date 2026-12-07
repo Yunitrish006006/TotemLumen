@@ -1,7 +1,6 @@
 package dev.totem.lumen.mixin;
 
 import com.mojang.blaze3d.vertex.QuadInstance;
-import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockModelLighter;
@@ -13,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Applies RGB after Minecraft 26.3 has prepared the final vanilla quad light data. */
+/** Makes Lumia's quad colours neutral before the model renderer applies material tint. */
 @Mixin(BlockModelLighter.class)
 public abstract class VanillaRgbLightingLighterMixin {
     @Inject(method = "prepareQuadAmbientOcclusion", at = @At("TAIL"))
@@ -28,8 +27,6 @@ public abstract class VanillaRgbLightingLighterMixin {
         if (RendererSettings.lumiaEnabled()) {
             // Mojang applies biome/material tint after the lighter returns.
             instance.setColor(0xFFFFFFFF);
-        } else {
-            VanillaRgbLighting.applySurfaceTint(instance, world, state, pos, quad.direction());
         }
     }
 
@@ -46,8 +43,6 @@ public abstract class VanillaRgbLightingLighterMixin {
         if (RendererSettings.lumiaEnabled()) {
             // Mojang applies biome/material tint after the lighter returns.
             instance.setColor(0xFFFFFFFF);
-        } else {
-            VanillaRgbLighting.applySurfaceTint(instance, world, state, pos, quad.direction());
         }
     }
 }

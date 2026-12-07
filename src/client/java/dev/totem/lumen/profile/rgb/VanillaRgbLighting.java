@@ -9,6 +9,7 @@ import dev.totem.lumen.world.LightingWorldRule;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -30,6 +31,26 @@ public final class VanillaRgbLighting {
     private static final ThreadLocal<float[]> RGB_SAMPLE = ThreadLocal.withInitial(() -> new float[3]);
     /** Immutable per-tick snapshot read by parallel terrain-mesh workers. */
     private static volatile SkyPalette skyPalette = new SkyPalette(0.92f, 0.96f, 1.0f, 1.0f, 0.04f, 1.0f, null);
+
+    private static boolean samplePerVertex() {
+        return switch (RendererSettings.rgbSampling()) {
+            case PER_FACE -> false;
+            case PER_VERTEX -> true;
+            case FOLLOW_SMOOTH_LIGHTING -> Minecraft.getInstance().options.ambientOcclusion().get();
+        };
+    }
+
+    static void sampleFace(ClientGameplayLightField.LocalLookup light, BlockPos pos,
+                                   Direction face, int center, float[] out) {
+        int outside = face == null ? 0 : light.packedAtCurrentDimension(
+                pos.getX() + face.getStepX(), pos.getY() + face.getStepY(), pos.getZ() + face.getStepZ());
+        int packed = PackedRgbLight.componentMax(center, outside);
+        int alpha = PackedRgbLight.alpha(packed);
+        out[0] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueRed(packed), alpha);
+        out[1] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueGreen(packed), alpha);
+        out[2] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueBlue(packed), alpha);
+    }
+
     private VanillaRgbLighting() {
     }
 
@@ -67,6 +88,7 @@ public final class VanillaRgbLighting {
             BlockAndTintGetter world,
             BlockState state,
             BlockPos pos,
+            BakedQuad quad,
             Direction faceDirection
     ) {
         if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB) {
@@ -90,16 +112,16 @@ public final class VanillaRgbLighting {
         float red;
         float green;
         float blue;
-        float blockRed;
-        float blockGreen;
-        float blockBlue;
+        float fallbackRed;
+        float fallbackGreen;
+        float fallbackBlue;
         if (packed != 0) {
-            red = PackedRgbLight.red(packed) / 15.0f;
-            green = PackedRgbLight.green(packed) / 15.0f;
-            blue = PackedRgbLight.blue(packed) / 15.0f;
-            blockRed = red;
-            blockGreen = green;
-            blockBlue = blue;
+            red = PackedRgbLight.normalizedChannel(PackedRgbLight.hueRed(packed), PackedRgbLight.alpha(packed));
+            green = PackedRgbLight.normalizedChannel(PackedRgbLight.hueGreen(packed), PackedRgbLight.alpha(packed));
+            blue = PackedRgbLight.normalizedChannel(PackedRgbLight.hueBlue(packed), PackedRgbLight.alpha(packed));
+            fallbackRed = red;
+            fallbackGreen = green;
+            fallbackBlue = blue;
         } else if (!fire && state.getLightEmission() > 0) {
             String sourceId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
             LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
@@ -111,19 +133,17 @@ public final class VanillaRgbLighting {
             blue = color.blue();
             float emission = (rule == null ? state.getLightEmission()
                     : rule.gameplayStrengthOr(state.getLightEmission())) / 15.0f;
-            blockRed = red * emission;
-            blockGreen = green * emission;
-            blockBlue = blue * emission;
+            fallbackRed = red * emission;
+            fallbackGreen = green * emission;
+            fallbackBlue = blue * emission;
         } else {
             red = 0.0f;
             green = 0.0f;
             blue = 0.0f;
-            blockRed = 0.0f;
-            blockGreen = 0.0f;
-            blockBlue = 0.0f;
+            fallbackRed = 0.0f;
+            fallbackGreen = 0.0f;
+            fallbackBlue = 0.0f;
         }
-
-        blockGreen = RgbSurfaceLightMath.torchGreen(blockRed, blockGreen, blockBlue);
 
         // Sky light and block light share one terrain-light budget. A sunlit surface should
         // not become brighter just because a torch is placed beside it.
@@ -143,7 +163,30 @@ public final class VanillaRgbLighting {
             }
         }
         boolean skyLit = false;
+        ClientGameplayLightField.LocalLookup light = ClientGameplayLightField.localSampler();
+        boolean perVertex = samplePerVertex();
+        float[] blockRgb = RGB_SAMPLE.get();
+        if (!perVertex) sampleFace(light, pos, faceDirection, packed, blockRgb);
         for (int vertex = 0; vertex < 4; vertex++) {
+            if (perVertex) {
+                var vertexPos = quad.position(vertex);
+                sampleRgbAt(pos.getX() + vertexPos.x(), pos.getY() + vertexPos.y(),
+                        pos.getZ() + vertexPos.z(), light, blockRgb);
+            }
+            float blockRed = blockRgb[0];
+            float blockGreen = blockRgb[1];
+            float blockBlue = blockRgb[2];
+            if (fire) {
+                blockRed = Math.max(blockRed, fallbackRed);
+                blockGreen = Math.max(blockGreen, fallbackGreen);
+                blockBlue = Math.max(blockBlue, fallbackBlue);
+            } else if (blockRed == 0.0f && blockGreen == 0.0f && blockBlue == 0.0f
+                    && state.getLightEmission() > 0) {
+                blockRed = fallbackRed;
+                blockGreen = fallbackGreen;
+                blockBlue = fallbackBlue;
+            }
+            blockGreen = RgbSurfaceLightMath.torchGreen(blockRed, blockGreen, blockBlue);
             float vertexSky = RgbSkyLightMath.vertexSkyLevel(
                     instance.getLightCoords(vertex), skyLight, emissive
             );
@@ -205,36 +248,20 @@ public final class VanillaRgbLighting {
         }
         SkyPalette palette = skyPalette;
         float blockGain = ClientLightingWorldRules.tuning().brightnessMultiplier();
+        boolean perVertex = samplePerVertex();
         if (INDIGO_DIAGNOSTIC_LOGS.get() < 4 && INDIGO_DIAGNOSTIC_LOGS.getAndIncrement() < 4) {
             dev.totem.lumen.TotemLumenClient.LOGGER.info(
                     "RGB Indigo terrain active: pos={}, center=0x{}, vertexSampling={}",
-                    pos, Integer.toHexString(light.packedAtCurrentDimension(pos)),
-                    Minecraft.getInstance().options.ambientOcclusion().get()
+                    pos, Integer.toHexString(light.packedAtCurrentDimension(pos)), perVertex
             );
         }
-        boolean smooth = Minecraft.getInstance().options.ambientOcclusion().get();
         float[] blockRgb = RGB_SAMPLE.get();
-        if (!smooth) {
-            int center = light.packedAtCurrentDimension(pos);
-            int outside = faceDirection == null ? 0 : light.packedAtCurrentDimension(
-                    pos.getX() + faceDirection.getStepX(),
-                    pos.getY() + faceDirection.getStepY(),
-                    pos.getZ() + faceDirection.getStepZ()
-            );
-            int flat = PackedRgbLight.componentMax(center, outside);
-            blockRgb[0] = PackedRgbLight.red(flat) / 15.0f;
-            blockRgb[1] = PackedRgbLight.green(flat) / 15.0f;
-            blockRgb[2] = PackedRgbLight.blue(flat) / 15.0f;
-        }
+        if (!perVertex) sampleFace(light, pos, faceDirection, light.packedAtCurrentDimension(pos), blockRgb);
         boolean skyLit = false;
         for (int vertex = 0; vertex < 4; vertex++) {
-            if (smooth) {
-                sampleRgbAt(
-                        pos.getX() + quad.x(vertex),
-                        pos.getY() + quad.y(vertex),
-                        pos.getZ() + quad.z(vertex),
-                        faceDirection, light, blockRgb
-                );
+            if (perVertex) {
+                sampleRgbAt(pos.getX() + quad.x(vertex), pos.getY() + quad.y(vertex),
+                        pos.getZ() + quad.z(vertex), light, blockRgb);
             }
             float blockRed = blockRgb[0];
             float blockGreen = blockRgb[1];
@@ -269,16 +296,13 @@ public final class VanillaRgbLighting {
     }
 
     /** Samples RGB light at a surface vertex, interpolating effective channels without repacking. */
-    private static void sampleRgbAt(
-            double worldX, double worldY, double worldZ, Direction face,
+    static void sampleRgbAt(
+            double worldX, double worldY, double worldZ,
             ClientGameplayLightField.LocalLookup light, float[] out
     ) {
-        float offsetX = face == null ? 0.0f : face.getStepX() * 0.5f;
-        float offsetY = face == null ? 0.0f : face.getStepY() * 0.5f;
-        float offsetZ = face == null ? 0.0f : face.getStepZ() * 0.5f;
-        double sampleX = worldX + offsetX - 0.5f;
-        double sampleY = worldY + offsetY - 0.5f;
-        double sampleZ = worldZ + offsetZ - 0.5f;
+        double sampleX = worldX - 0.5;
+        double sampleY = worldY - 0.5;
+        double sampleZ = worldZ - 0.5;
         int baseX = (int) Math.floor(sampleX);
         int baseY = (int) Math.floor(sampleY);
         int baseZ = (int) Math.floor(sampleZ);
@@ -304,9 +328,10 @@ public final class VanillaRgbLighting {
                             baseX + dx, baseY + dy, baseZ + dz
                     );
                     if (packed == 0) continue;
-                    out[0] += weight * PackedRgbLight.red(packed) / 15.0f;
-                    out[1] += weight * PackedRgbLight.green(packed) / 15.0f;
-                    out[2] += weight * PackedRgbLight.blue(packed) / 15.0f;
+                    int alpha = PackedRgbLight.alpha(packed);
+                    out[0] += weight * PackedRgbLight.normalizedChannel(PackedRgbLight.hueRed(packed), alpha);
+                    out[1] += weight * PackedRgbLight.normalizedChannel(PackedRgbLight.hueGreen(packed), alpha);
+                    out[2] += weight * PackedRgbLight.normalizedChannel(PackedRgbLight.hueBlue(packed), alpha);
                 }
             }
         }
@@ -322,7 +347,7 @@ public final class VanillaRgbLighting {
 
     public static int modelTint(double x, double y, double z, int skyLevel, int emissionFloor) {
         float[] rgb = RGB_SAMPLE.get();
-        sampleRgbAt(x, y, z, null, ClientGameplayLightField.localSampler(), rgb);
+        sampleRgbAt(x, y, z, ClientGameplayLightField.localSampler(), rgb);
         rgb[1] = RgbSurfaceLightMath.torchGreen(rgb[0], rgb[1], rgb[2]);
         SkyPalette palette = skyPalette;
         float gain = ClientLightingWorldRules.tuning().brightnessMultiplier();

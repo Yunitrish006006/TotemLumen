@@ -44,6 +44,10 @@ public final class RendererSettings {
         }
     }
 
+    public enum RgbSampling {
+        FOLLOW_SMOOTH_LIGHTING, PER_FACE, PER_VERTEX
+    }
+
     public enum GiQuality {
         LOW(1),
         BALANCED(2),
@@ -201,6 +205,7 @@ public final class RendererSettings {
     private static volatile boolean betaRendering;
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
+    private static volatile RgbSampling rgbSampling = RgbSampling.FOLLOW_SMOOTH_LIGHTING;
     private static GiQuality giQuality = GiQuality.BALANCED;
     private static Quality shadowQuality = Quality.BALANCED;
     private static int rayDistance = 64;
@@ -239,6 +244,7 @@ public final class RendererSettings {
                         : RenderProfile.MINECRAFT_PURE;
             }
             ensureAvailableProfile();
+            rgbSampling = parseEnum(properties, "rgbSampling", RgbSampling.class, RgbSampling.FOLLOW_SMOOTH_LIGHTING);
             giQuality = parseEnum(properties, "giQuality", GiQuality.class, giQuality);
             shadowQuality = parseEnum(properties, "shadowQuality", Quality.class, shadowQuality);
             rayDistance = sanitizeRayDistance(parseInt(properties, "rayDistance", rayDistance));
@@ -439,6 +445,19 @@ public final class RendererSettings {
     public static synchronized void toggleLumiaWaterLighting() {
         lumiaWaterLighting = !lumiaWaterLighting;
         changed();
+    }
+
+    public static RgbSampling rgbSampling() {
+        return rgbSampling;
+    }
+
+    public static synchronized void cycleRgbSampling() {
+        rgbSampling = switch (rgbSampling) {
+            case FOLLOW_SMOOTH_LIGHTING -> RgbSampling.PER_FACE;
+            case PER_FACE -> RgbSampling.PER_VERTEX;
+            case PER_VERTEX -> RgbSampling.FOLLOW_SMOOTH_LIGHTING;
+        };
+        save();
     }
 
     public static int lumiaSunUpdateHz() {
@@ -689,6 +708,7 @@ public final class RendererSettings {
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
+        properties.setProperty("rgbSampling", rgbSampling.name());
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));
         properties.setProperty("giQuality", giQuality.name());

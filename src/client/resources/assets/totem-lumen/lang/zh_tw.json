@@ -1,4 +1,8 @@
 {
+  "screen.totem-lumen.rgb.sampling": "RGB 地形取樣：%s",
+  "screen.totem-lumen.rgb.sampling.follow_smooth_lighting": "跟隨平滑光照",
+  "screen.totem-lumen.rgb.sampling.per_face": "逐面",
+  "screen.totem-lumen.rgb.sampling.per_vertex": "逐頂點",
   "key.category.totem-lumen.lighting": "Totem Lumen",
   "key.totem-lumen.cycle_render_profile": "切換光影設定檔（按住並滾動滾輪）",
   "key.category.totem-lumen.debug": "Totem Lumen 除錯",

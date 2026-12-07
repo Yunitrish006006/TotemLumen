@@ -71,6 +71,11 @@ public final class PackedRgbLight {
         return alpha(packed);
     }
 
+    /** 顯示用的色頻亮度保留色頻乘上強度的精度，兩個輸入皆為 0～15。 */
+    public static float normalizedChannel(int hue, int alpha) {
+        return (hue * alpha) / 225.0f;
+    }
+
     /** 供顯示與生怪判定讀取實際紅光亮度；將「紅色色頻 × A ÷ 15」四捨五入為 0～15 的整數。 */
     public static int red(int packed) {
         return (hueRed(packed) * alpha(packed) + 7) / 15;
