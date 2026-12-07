@@ -1,5 +1,6 @@
 package dev.totem.lumen.gui;
 
+import dev.totem.lumen.integration.RgbDoorScene;
 import dev.totem.lumen.mixin.OptionsSubScreenAccessor;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.Minecraft;
@@ -80,6 +81,11 @@ public final class TotemLumenVideoSettingsIntegration {
                     RendererSettings::cycleRgbSampling, () -> {
                         if (client.level != null) client.levelExtractor.allChanged();
                     }));
+            list.addBig(booleanSettingButton("screen.totem-lumen.rgb.door_shadows", RendererSettings::rgbDoorShadows, () -> {
+                RendererSettings.toggleRgbDoorShadows();
+                RgbDoorScene.clear();
+                if (client.level != null) client.levelExtractor.allChanged();
+            }));
             return;
         }
 

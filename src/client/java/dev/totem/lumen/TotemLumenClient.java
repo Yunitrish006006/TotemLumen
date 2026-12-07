@@ -12,6 +12,7 @@ import dev.totem.lumen.integration.FluidRenderGeometryCache;
 import dev.totem.lumen.integration.LabPbrTextureRegistry;
 import dev.totem.lumen.integration.MinecraftBlockModelMeshResolver;
 import dev.totem.lumen.profile.totem.P13EnvironmentCapture;
+import dev.totem.lumen.integration.RgbDoorScene;
 import dev.totem.lumen.integration.RgbLatencyDiagnostics;
 import dev.totem.lumen.integration.SceneExtractionBridge;
 import dev.totem.lumen.integration.NetherRgbSectionRefresh;
@@ -123,15 +124,18 @@ public final class TotemLumenClient implements ClientModInitializer {
         SceneExtractionBridge.initialize();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
             ClientHeldLightField.clear();
+            RgbDoorScene.clear();
             RasterLightingScene.clear();
             LumiaScene.close();
         });
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+            RgbDoorScene.chunkChanged(level, chunk, true);
             RasterLightingScene.onChunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             ClientHeldLightField.chunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.onChunkLoaded(level, chunk);
         });
         ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+            RgbDoorScene.chunkChanged(level, chunk, false);
             RasterLightingScene.onChunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             ClientHeldLightField.chunkChanged(level, chunk.getPos().x(), chunk.getPos().z());
             if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.onChunkUnloaded(level, chunk);
@@ -145,6 +149,7 @@ public final class TotemLumenClient implements ClientModInitializer {
             if (renderProfile != lastRenderProfile) {
                 ClientHeldLightField.clear();
                 ClientGameplayLightPredictor.clear();
+                RgbDoorScene.clear();
                 RasterLightingScene.clear();
                 LumiaScene.close();
                 if (client.level != null && (renderProfile == RendererSettings.RenderProfile.LUMIA
@@ -165,6 +170,7 @@ public final class TotemLumenClient implements ClientModInitializer {
                 if (renderProfile == RendererSettings.RenderProfile.MINECRAFT_RGB) {
                     VanillaRgbLighting.updateSkyPalette(client.level);
                     ClientHeldLightField.tick(client);
+                    RgbDoorScene.tick(client);
                 }
                 if (renderProfile == RendererSettings.RenderProfile.MINECRAFT_RGB) ClientGameplayLightPredictor.tick(client.level, client.player);
                 long dirtyEnqueueStart = System.nanoTime();
@@ -269,6 +275,7 @@ public final class TotemLumenClient implements ClientModInitializer {
         );
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            RgbDoorScene.clear();
             RasterLightingScene.clear();
             LumiaScene.close();
             RendererCompileProgressNotifier.reset();

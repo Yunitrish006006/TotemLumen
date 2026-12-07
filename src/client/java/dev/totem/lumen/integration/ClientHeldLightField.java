@@ -39,6 +39,9 @@ public final class ClientHeldLightField {
 
     private ClientHeldLightField() {}
 
+    /** Tick-owned view after tick() has chosen valid hand, eye or body fallback cells. */
+    static Set<Seed> activeSeeds() { return sources.keySet(); }
+
     public static void clear() {
         if (!visible.sections.isEmpty()) {
             var meshes = new LongOpenHashSet();

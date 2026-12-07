@@ -16,6 +16,7 @@ final class ClientHeldLightFieldVerifier {
     static void verify() {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
+        verifyDoorRays();
         var air = Blocks.AIR.defaultBlockState();
         var wall = Blocks.STONE.defaultBlockState();
         String dimension = "lumen:held_light_test";
@@ -85,6 +86,45 @@ final class ClientHeldLightFieldVerifier {
             ClientHeldLightField.visible = previous;
             ClientGameplayLightField.clear();
         }
+    }
+
+    private static void verifyDoorRays() {
+        var door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+        var window = cutout(Direction.Axis.X, (u, v) -> u < .25 || u >= .50 || v < .50 || v >= .75);
+        // Translate a west-facing panel across a section boundary. Include rays arriving at
+        // the lit surface, rays crossing its thickness, and one grazing the side of the hole.
+        int x = -16, y = 64, z = 32;
+        int open = RgbDoorRay.test(door, x, y, z, x - 1, y + .625, z + .375, x + 1, y + .625, z + .375, window);
+        int solid = RgbDoorRay.test(door, x, y, z, x - 1, y + .375, z + .375, x + 1, y + .375, z + .375, window);
+        int surface = RgbDoorRay.test(door, x, y, z, x - 1, y + .375, z + .375, x, y + .375, z + .375, window);
+        int clipped = RgbDoorRay.test(door, 0, 0, 0, -.25, .625, .35, .75, .625, .75, window);
+        int reverse = RgbDoorRay.test(door, 0, 0, 0, .75, .625, .75, -.25, .625, .35, window);
+        if (open != RgbDoorRay.OPENING || solid != RgbDoorRay.BLOCKED || surface != RgbDoorRay.MISS
+                || clipped != RgbDoorRay.BLOCKED || reverse != clipped)
+            throw new AssertionError("Door cutout ray failed its opening, solid texel, or thickness check");
+        var fineBar = cutout(Direction.Axis.X, (u, v) -> (int)(64 * u) == 29);
+        if (RgbDoorRay.test(door, 0, 0, 0, -.25, .625, .35, .75, .625, .75, fineBar) != RgbDoorRay.BLOCKED)
+            throw new AssertionError("Oblique ray skipped a one-texel bar in a 64px texture");
+        var rotated = door.setValue(DoorBlock.OPEN, true);
+        if (RgbDoorRay.test(rotated, 0, 0, 0, -1, .4, .5, 1, .4, .5, window) != RgbDoorRay.MISS)
+            throw new AssertionError("Open door still blocked its closed plane");
+        var hatch = Blocks.IRON_TRAPDOOR.defaultBlockState();
+        var hatchWindow = cutout(Direction.Axis.Y, (u, v) -> u < .25 || v > .75);
+        if (RgbDoorRay.test(hatch, 0, 0, 0, .5, -1, .5, .5, 1, .5, hatchWindow) != RgbDoorRay.OPENING
+                || RgbDoorRay.test(hatch, 0, 0, 0, .1, -1, .5, .1, 1, .5, hatchWindow) != RgbDoorRay.BLOCKED)
+            throw new AssertionError("Horizontal trapdoor cutout was sampled on the wrong axes");
+    }
+
+    private static RgbDoorMasks.Panel cutout(Direction.Axis axis, java.util.function.BiPredicate<Double, Double> opaque) {
+        var pixels = new java.util.BitSet(64 * 64);
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+            if (opaque.test((x + .5) / 64, (y + .5) / 64)) pixels.set(y * 64 + x);
+        }
+        var frame = new RgbDoorMasks.Frame(64, 64, pixels);
+        var a = new LumiaPanelMasks.Triangle(0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1);
+        var b = new LumiaPanelMasks.Triangle(0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+        return new RgbDoorMasks.Panel(axis, new RgbDoorMasks.Face[]{new RgbDoorMasks.Face(a, frame),
+                new RgbDoorMasks.Face(b, frame)});
     }
 
     private ClientHeldLightFieldVerifier() {}
