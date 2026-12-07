@@ -4,13 +4,16 @@ import dev.totem.lumen.TotemLumen;
 import dev.totem.lumen.gameplay.light.ServerGameplayLightingManager;
 import dev.totem.lumen.gameplay.light.ServerHeldLightManager;
 import dev.totem.lumen.gameplay.light.ServerLightingViewService;
+import dev.totem.lumen.item.LightingWrenchActions;
+import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.world.EffectiveLightingRules;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Prediction;
 
-/** Operator-only configuration reload; normal players use the separate read-only preview. */
+/** World lighting authoring commands and administrative configuration reload. */
 public final class ServerLightingCommands {
     private ServerLightingCommands() {
     }
@@ -18,8 +21,16 @@ public final class ServerLightingCommands {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("totemlumen")
-                        .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+                        .then(Commands.literal("wrench")
+                                .requires(source -> LightingWrenchActions.canManage(source.getPlayer()))
+                                .executes(context -> {
+                                    var player = context.getSource().getPlayerOrException();
+                                    player.getInventory().placeItemBackInInventory(
+                                            LightingWrenchItem.create(), Prediction.SERVER_ONLY);
+                                    return 1;
+                                }))
                         .then(Commands.literal("config")
+                                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
                                 .then(Commands.literal("reload").executes(context -> {
                                     var source = context.getSource();
                                     try {

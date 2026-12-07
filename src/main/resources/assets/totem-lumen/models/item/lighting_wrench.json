@@ -1,0 +1,192 @@
+{
+  "gui_light": "front",
+  "display": {
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "head": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 13, 7],
+      "scale": [1, 1, 1]
+    },
+    "thirdperson_righthand": {
+      "rotation": [0, -90, 55],
+      "translation": [0, 4.0, 0.5],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, -90, 25],
+      "translation": [1.13, 3.2, 1.13],
+      "scale": [0.68, 0.68, 0.68]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "scale": [1, 1, 1]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [0, 90, -55],
+      "translation": [0, 4.0, 0.5],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 90, -25],
+      "translation": [1.13, 3.2, 1.13],
+      "scale": [0.68, 0.68, 0.68]
+    }
+  },
+  "textures": {
+    "metal": "minecraft:block/iron_block",
+    "grip": "minecraft:block/deepslate_tiles",
+    "lamp": "minecraft:block/sea_lantern",
+    "ring": "minecraft:block/copper_block",
+    "particle": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {
+      "name": "Handle",
+      "from": [6.9, 0.7, 7],
+      "to": [9.1, 10.7, 9],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#metal"}
+      }
+    },
+    {
+      "name": "Grip",
+      "from": [6.6, 1.0, 6.75],
+      "to": [9.4, 6.5, 9.25],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#grip"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#grip"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#grip"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#grip"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#grip"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#grip"}
+      }
+    },
+    {
+      "name": "Grip collar",
+      "from": [6.55, 6.3, 6.7],
+      "to": [9.45, 6.95, 9.3],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#ring"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#ring"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#ring"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#ring"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#ring"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#ring"}
+      }
+    },
+    {
+      "name": "Pommel",
+      "from": [6.6, 0.35, 6.8],
+      "to": [9.4, 1.15, 9.2],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#metal"}
+      }
+    },
+    {
+      "name": "Head",
+      "from": [5.0, 9.9, 6.7],
+      "to": [11, 12, 9.3],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#metal"}
+      }
+    },
+    {
+      "name": "Left jaw",
+      "from": [4.6, 12, 6.7],
+      "to": [6.55, 14.6, 9.3],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#metal"}
+      }
+    },
+    {
+      "name": "Right jaw",
+      "from": [9.45, 12, 6.7],
+      "to": [11.4, 14.6, 9.3],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#metal"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#metal"}
+      }
+    },
+    {
+      "name": "Light indicator",
+      "from": [7.15, 10.3, 6.55],
+      "to": [8.85, 11.65, 9.45],
+      "rotation": {
+        "origin": [8, 8, 8],
+        "axis": "z",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#lamp"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#lamp"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#lamp"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#lamp"},
+        "up": {"uv": [2, 2, 14, 14], "texture": "#lamp"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#lamp"}
+      }
+    }
+  ]
+}

@@ -65,6 +65,10 @@ public final class EffectiveLightingRules {
                 }
             }
         }
+        WrenchLightingPacks.overlay().forEach((id, rule) -> {
+            merged.put(id, rule);
+            origins.put(id, Origin.DATA_PACK);
+        });
         // 管理員可以只改顏色或只改強度。未指定的欄位繼承既有規則，並記下這筆覆寫的來源供預覽查詢。
         for (Map.Entry<Identifier, ServerLightingConfig.BlockOverride> entry
                 : config.blockOverrides().entrySet()) {
@@ -102,6 +106,7 @@ public final class EffectiveLightingRules {
     }
 
     public static void reset() {
+        WrenchLightingPacks.reset();
         snapshot = new Snapshot(LightingWorldRuleSet.EMPTY, Map.of(), 0L);
     }
 }

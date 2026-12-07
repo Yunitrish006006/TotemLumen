@@ -1,6 +1,7 @@
 package dev.totem.lumen;
 
 import dev.totem.lumen.config.ServerLightingConfigStore;
+import dev.totem.lumen.item.LightingWrenchActions;
 import dev.totem.lumen.config.ServerLightingCommands;
 import dev.totem.lumen.gameplay.light.DimensionLightingRulesReloadListener;
 import dev.totem.lumen.gameplay.light.ServerGameplayLightingManager;
@@ -66,6 +67,7 @@ public final class TotemLumen implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(
                 ServerLightingViewPackets.PageRequest.TYPE, ServerLightingViewPackets.PageRequest.CODEC);
         ServerLightingViewService.register();
+        LightingWrenchActions.register();
 
         // 伺服器分別載入方塊光源、生物感光與維度環境三種規則。這些資料在專用伺服器也必須能獨立讀取。
         ResourceLoader serverData = ResourceLoader.get(PackType.SERVER_DATA);

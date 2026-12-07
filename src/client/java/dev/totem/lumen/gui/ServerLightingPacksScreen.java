@@ -1,5 +1,6 @@
 package dev.totem.lumen.gui;
 
+import dev.totem.lumen.world.WrenchLightingPacks;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -107,8 +108,17 @@ public final class ServerLightingPacksScreen extends Screen {
 
     private void refresh() {
         if (!ClientLightingPackManager.canManage(minecraft)) {
-            packs = List.of();
-            status = Component.translatable("screen.totem-lumen.server_packs.local_only");
+            var summary = ClientServerLightingViewState.summary();
+            List<ClientLightingPackManager.PackInfo> remote = new ArrayList<>();
+            if (summary != null) {
+                for (var pack : summary.enabledPacks()) {
+                    remote.add(new ClientLightingPackManager.PackInfo(pack.id(), pack.title(),
+                            true, true, remote.size()));
+                }
+            }
+            packs = List.copyOf(remote);
+            status = Component.translatable(summary == null ? "screen.totem-lumen.server_preview.unavailable"
+                    : "screen.totem-lumen.server_packs.local_only");
             updateRows();
             return;
         }
@@ -192,11 +202,10 @@ public final class ServerLightingPacksScreen extends Screen {
         if (availablePrevious != null) availablePrevious.active = manageable && availablePage > 0;
         if (availableNext != null) availableNext.active = manageable
                 && (availablePage + 1) * availableRows.size() < available.size();
-        if (selectedPrevious != null) selectedPrevious.active = manageable && selectedPage > 0;
-        if (selectedNext != null) selectedNext.active = manageable
-                && (selectedPage + 1) * selectedRows.size() < selected.size();
+        if (selectedPrevious != null) selectedPrevious.active = selectedPage > 0;
+        if (selectedNext != null) selectedNext.active = (selectedPage + 1) * selectedRows.size() < selected.size();
         if (openFolder != null) openFolder.active = manageable && !busy;
-        if (refreshButton != null) refreshButton.active = manageable && !busy;
+        if (refreshButton != null) refreshButton.active = !busy;
     }
 
     private void updateColumn(List<Button> rows, List<ClientLightingPackManager.PackInfo> column,
@@ -204,8 +213,8 @@ public final class ServerLightingPacksScreen extends Screen {
         for (int slot = 0; slot < rows.size(); slot++) {
             Button row = rows.get(slot);
             int index = page * rows.size() + slot;
-            row.visible = manageable && index < column.size();
-            row.active = row.visible && !busy;
+            row.visible = index < column.size();
+            row.active = row.visible && !busy && manageable;
             if (row.visible) {
                 ClientLightingPackManager.PackInfo pack = column.get(index);
                 Component name = name(pack);
@@ -230,6 +239,10 @@ public final class ServerLightingPacksScreen extends Screen {
             return Component.translatable("pack.totem-lumen.default_lighting");
         if (pack.id().equals(ClientLightingPackManager.TEST_PACK_ID))
             return Component.translatable("pack.totem-lumen.double_light_test");
+        if (WrenchLightingPacks.isWrenchPack(pack.id())) {
+            String uuid = pack.id().substring(pack.id().length() - 36);
+            return Component.translatable("tooltip.totem-lumen.wrench.pack", uuid.substring(0, 8));
+        }
         return Component.literal(pack.title());
     }
 
