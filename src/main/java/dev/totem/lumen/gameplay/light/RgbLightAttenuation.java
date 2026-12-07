@@ -1,5 +1,7 @@
 package dev.totem.lumen.gameplay.light;
 
+import dev.totem.lumen.world.DoorPanel;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -36,6 +38,17 @@ public final class RgbLightAttenuation {
 
     /** 工具類別使用靜態函式，呼叫端不需要建立物件。 */
     private RgbLightAttenuation() {
+    }
+
+    public static boolean propagationChanged(BlockState before, BlockState after) {
+        return before.getLightDampening() != after.getLightDampening()
+                || DoorPanel.face(before) != DoorPanel.face(after);
+    }
+
+    /** The caller checks the outgoing face once per flood node. Check the incoming face here. */
+    public static char enter(int packed, BlockState destination, Direction travel, float multiplier) {
+        return DoorPanel.face(destination) == travel.getOpposite()
+                ? 0 : attenuate(packed, destination, multiplier);
     }
 
     /** 以倍率 1 計算進入目的方塊後的光值；此多載目前沒有正式程式呼叫端。 */

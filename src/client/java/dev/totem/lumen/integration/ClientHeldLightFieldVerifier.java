@@ -5,6 +5,9 @@ import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import dev.totem.lumen.gameplay.light.RgbLightAttenuation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 
 import java.util.List;
 
@@ -13,8 +16,8 @@ final class ClientHeldLightFieldVerifier {
     static void verify() {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-        var wall = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
+        var wall = Blocks.STONE.defaultBlockState();
         String dimension = "lumen:held_light_test";
         var previous = ClientHeldLightField.visible;
         ClientGameplayLightField.setActiveDimension(dimension);
@@ -22,15 +25,27 @@ final class ClientHeldLightFieldVerifier {
         char blue = PackedRgbLight.packRgba(0, 0, 15, 11);
         var redSeed = new ClientHeldLightField.Seed(new BlockPos(-2, 64, 0), red);
         var blueSeed = new ClientHeldLightField.Seed(new BlockPos(-2, 64, 0), blue);
-        ClientHeldLightField.Transfer corridor = (x, y, z, packed) -> {
-            var state = y == 64 && z == 0 && x != 2 ? air : wall;
-            return RgbLightAttenuation.attenuate(packed, state, 1.0f);
-        };
+        ClientHeldLightField.StateLookup corridor = (x, y, z) -> y == 64 && z == 0 && x != 2 ? air : wall;
         try {
+            var door = Blocks.OAK_DOOR.defaultBlockState()
+                    .setValue(DoorBlock.FACING, Direction.EAST);
+            for (boolean open : new boolean[]{false, true, false}) {
+                var panel = door.setValue(DoorBlock.OPEN, open);
+                ClientHeldLightField.StateLookup doorway = (x, y, z) ->
+                        x == 0 && y == 64 && z == 0 ? panel : corridor.at(x, y, z);
+                for (int sourceX : new int[]{-1, 1}) {
+                    var seed = new ClientHeldLightField.Seed(new BlockPos(sourceX, 64, 0), red);
+                    var flood = new ClientHeldLightField.Flood(List.of(seed));
+                    while (!flood.advance(doorway, 1f, 2, Long.MAX_VALUE)) { /* sliced flood */ }
+                    ClientHeldLightField.visible = new ClientHeldLightField.Snapshot(dimension, flood.sections);
+                    int result = ClientGameplayLightField.localSampler().packedAtCurrentDimension(-sourceX, 64, 0);
+                    if ((result != 0) != open) throw new AssertionError("Held RGB crossed the wrong door face");
+                }
+            }
             for (var seeds : List.of(List.of(redSeed), List.of(redSeed, redSeed),
                     List.of(redSeed, blueSeed), List.of(blueSeed, redSeed))) {
                 var job = new ClientHeldLightField.Flood(seeds);
-                while (!job.advance(corridor, 2, Long.MAX_VALUE)) { /* exercise sliced propagation */ }
+                while (!job.advance(corridor, 1.0f, 2, Long.MAX_VALUE)) { /* exercise sliced propagation */ }
                 ClientHeldLightField.visible = new ClientHeldLightField.Snapshot(dimension, job.sections);
                 char placedRed = red;
                 char placedBlue = seeds.contains(blueSeed) ? blue : 0;
@@ -40,8 +55,8 @@ final class ClientHeldLightFieldVerifier {
                     if (actual != expected) throw new AssertionError("Held/placed mismatch at x=" + x);
                     if (ClientGameplayLightField.serverPackedAt(dimension, x, 64, 0) != 0)
                         throw new AssertionError("Held light leaked into the authoritative field");
-                    placedRed = corridor.enter(x + 1, 64, 0, placedRed);
-                    placedBlue = corridor.enter(x + 1, 64, 0, placedBlue);
+                    placedRed = RgbLightAttenuation.attenuate(placedRed, corridor.at(x + 1, 64, 0));
+                    placedBlue = RgbLightAttenuation.attenuate(placedBlue, corridor.at(x + 1, 64, 0));
                 }
             }
             var movingField = ClientHeldLightField.visible;

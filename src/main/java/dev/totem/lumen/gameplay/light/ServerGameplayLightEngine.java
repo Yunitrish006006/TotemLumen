@@ -2,7 +2,9 @@ package dev.totem.lumen.gameplay.light;
 
 import dev.totem.lumen.TotemLumen;
 import dev.totem.lumen.world.EffectiveLightingRules;
+import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,6 +31,9 @@ import java.util.function.Predicate;
  * a fixed per-tick work/time budget.</p>
  */
 public final class ServerGameplayLightEngine {
+    private static final Direction[] NEIGHBORS = {
+            Direction.WEST, Direction.EAST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH
+    };
     private static final int WORK_SLICE = 1024;
     private static final int METRICS_INTERVAL_TICKS = 600;
     private static final int MAX_UNLOADED_WARM_SOURCES = 200_000;
@@ -339,14 +344,12 @@ public final class ServerGameplayLightEngine {
         boolean nextEmitter = newState.getLightEmission() > 0;
         char previousSource = sourceForState(oldState);
         char nextSource = sourceForState(newState);
-        int previousDampening = oldState.getLightDampening();
-        int nextDampening = newState.getLightDampening();
 
         // 光源本身與途中遮擋都會改變鄰格亮度。即使新舊方塊都不發光，也要比對遮光量才能處理放牆、拆牆。
         updateIndexedSource(ServerBlockKey.from(pos), nextSource, nextEmitter);
         if (previousSource != nextSource
                 || previousEmitter != nextEmitter
-                || previousDampening != nextDampening) {
+                || RgbLightAttenuation.propagationChanged(oldState, newState)) {
             scheduleRebuild(ServerSectionKey.fromBlock(pos), true);
         }
     }
@@ -1060,26 +1063,25 @@ public final class ServerGameplayLightEngine {
                 int y = PackedServerPos.y(packedPos);
                 int z = PackedServerPos.z(packedPos);
                 int current = queue.packed();
-                if (current != 0) {
-                    propagateNeighbor(x - 1, y, z, current);
-                    propagateNeighbor(x + 1, y, z, current);
-                    propagateNeighbor(x, y - 1, z, current);
-                    propagateNeighbor(x, y + 1, z, current);
-                    propagateNeighbor(x, y, z - 1, current);
-                    propagateNeighbor(x, y, z + 1, current);
+                if (current != 0 && loaded(x, z)) {
+                    Direction blocked = DoorPanel.face(level.getBlockState(mutablePos.set(x, y, z)));
+                    for (Direction travel : NEIGHBORS) {
+                        if (travel != blocked) propagateNeighbor(x + travel.getStepX(), y + travel.getStepY(),
+                                z + travel.getStepZ(), current, travel);
+                    }
                 }
                 consumed++;
             }
             return consumed;
         }
 
-        private void propagateNeighbor(int x, int y, int z, int fromPacked) {
+        private void propagateNeighbor(int x, int y, int z, int fromPacked, Direction travel) {
             if (!region.contains(x, y, z) || !level.isInsideBuildHeight(y) || !loaded(x, z)) {
                 return;
             }
             mutablePos.set(x, y, z);
             // 把來源的光穿過目的方塊，再逐色取較亮值。只有暫存光場真的改變才繼續往外傳。
-            int candidate = GameplayLightSource.attenuate(fromPacked, level.getBlockState(mutablePos));
+            int candidate = GameplayLightSource.attenuate(fromPacked, level.getBlockState(mutablePos), travel);
             if (candidate != 0 && setStagedMax(x, y, z, candidate)) {
                 queue.add(PackedServerPos.pack(x, y, z), candidate);
             }

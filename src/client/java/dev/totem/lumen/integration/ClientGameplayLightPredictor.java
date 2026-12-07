@@ -4,11 +4,14 @@ import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
+import dev.totem.lumen.gameplay.light.RgbLightAttenuation;
 import dev.totem.lumen.render.RendererSettings;
+import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -40,6 +43,9 @@ import java.util.function.Predicate;
  * client; vanilla block/chunk updates are the client input for the local calculation.</p>
  */
 public final class ClientGameplayLightPredictor {
+    private static final Direction[] NEIGHBORS = {
+            Direction.WEST, Direction.EAST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH
+    };
     private static final int CHUNK_RADIUS = 2;
     private static final int WORK_BUDGET = 24_000;
     private static final long TIME_BUDGET_NANOS = 2_000_000L;
@@ -182,7 +188,7 @@ public final class ClientGameplayLightPredictor {
         char oldSource = sources.getOrDefault(key, sourceFor(oldState));
         char nextSource = sourceFor(newState);
         boolean sourceChanged = oldSource != nextSource;
-        boolean propagationChanged = oldState.getLightDampening() != newState.getLightDampening();
+        boolean propagationChanged = RgbLightAttenuation.propagationChanged(oldState, newState);
         // A flame's age can change before its first scan. Indexing it here without
         // seeding it would make both the near scan and the full scan skip propagation.
         if (!sourceChanged && !propagationChanged) return;
@@ -194,6 +200,16 @@ public final class ClientGameplayLightPredictor {
         }
         if (propagationChanged) ClientHeldLightField.chunkChanged(level, pos.getX() >> 4, pos.getZ() >> 4);
         Region influence = Region.aroundBlock(level, pos);
+        if (propagationChanged && DoorPanel.face(oldState) != DoorPanel.face(newState)) {
+            // A sliced additive flood can still have nodes on the far side of the old panel.
+            // Replace the affected source's whole flood so other branches finish lighting too.
+            removePropagationsIf(task -> {
+                BlockKey source = task.source;
+                if (!influence.contains(source.x, source.y, source.z)) return false;
+                scheduleInfluence(Region.aroundBlock(level, new BlockPos(source.x, source.y, source.z)));
+                return true;
+            });
+        }
         ClientGameplayLightField.markSpeculativeRegion(
                 activeDimension,
                 influence.minX, influence.minY, influence.minZ,
@@ -1624,13 +1640,12 @@ public final class ClientGameplayLightPredictor {
                 } else {
                     while (!queue.isEmpty() && consumed < budget) {
                         PropagationNode current = queue.removeFirst();
-                        if (current.packed != 0) {
-                            propagate(current, -1, 0, 0);
-                            propagate(current, 1, 0, 0);
-                            propagate(current, 0, -1, 0);
-                            propagate(current, 0, 1, 0);
-                            propagate(current, 0, 0, -1);
-                            propagate(current, 0, 0, 1);
+                        if (current.packed != 0 && loaded(current.position.x, current.position.z)) {
+                            Direction blocked = DoorPanel.face(activeLevel.getBlockState(mutablePos.set(
+                                    current.position.x, current.position.y, current.position.z)));
+                            for (Direction travel : NEIGHBORS) {
+                                if (travel != blocked) propagate(current, travel);
+                            }
                         }
                         consumed++;
                     }
@@ -1677,14 +1692,14 @@ public final class ClientGameplayLightPredictor {
             return true;
         }
 
-        private void propagate(PropagationNode from, int dx, int dy, int dz) {
-            int x = from.position.x + dx;
-            int y = from.position.y + dy;
-            int z = from.position.z + dz;
+        private void propagate(PropagationNode from, Direction travel) {
+            int x = from.position.x + travel.getStepX();
+            int y = from.position.y + travel.getStepY();
+            int z = from.position.z + travel.getStepZ();
             if (!region.contains(x, y, z) || !activeLevel.isInsideBuildHeight(y) || !loaded(x, z)) return;
             mutablePos.set(x, y, z);
             int candidate = ClientRgbVisualLightSource.attenuate(
-                    from.packed, activeLevel.getBlockState(mutablePos)
+                    from.packed, activeLevel.getBlockState(mutablePos), travel
             );
             if (candidate != 0 && setMax(x, y, z, candidate)) {
                 queue.add(new PropagationNode(new BlockKey(x, y, z), candidate));
@@ -1730,13 +1745,12 @@ public final class ClientGameplayLightPredictor {
             int consumed = 0;
             while (!queue.isEmpty() && consumed < budget) {
                 PropagationNode current = queue.removeFirst();
-                if (current.packed != 0) {
-                    propagate(current, -1, 0, 0);
-                    propagate(current, 1, 0, 0);
-                    propagate(current, 0, -1, 0);
-                    propagate(current, 0, 1, 0);
-                    propagate(current, 0, 0, -1);
-                    propagate(current, 0, 0, 1);
+                if (current.packed != 0 && loaded(current.position.x, current.position.z)) {
+                    Direction blocked = DoorPanel.face(activeLevel.getBlockState(mutablePos.set(
+                            current.position.x, current.position.y, current.position.z)));
+                    for (Direction travel : NEIGHBORS) {
+                        if (travel != blocked) propagate(current, travel);
+                    }
                 }
                 consumed++;
             }
@@ -1744,14 +1758,14 @@ public final class ClientGameplayLightPredictor {
             return consumed;
         }
 
-        private void propagate(PropagationNode from, int dx, int dy, int dz) {
-            int x = from.position.x + dx;
-            int y = from.position.y + dy;
-            int z = from.position.z + dz;
+        private void propagate(PropagationNode from, Direction travel) {
+            int x = from.position.x + travel.getStepX();
+            int y = from.position.y + travel.getStepY();
+            int z = from.position.z + travel.getStepZ();
             if (activeLevel == null || !activeLevel.isInsideBuildHeight(y) || !loaded(x, z)) return;
             mutablePos.set(x, y, z);
             int candidate = ClientRgbVisualLightSource.attenuate(
-                    from.packed, activeLevel.getBlockState(mutablePos)
+                    from.packed, activeLevel.getBlockState(mutablePos), travel
             );
             int previous = getLocalPacked(x, y, z);
             int next = PackedRgbLight.componentMax(previous, candidate);
