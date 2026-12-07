@@ -1,6 +1,6 @@
 {
   "screen.totem-lumen.rgb.sampling": "RGB 地形取樣：%s",
-  "screen.totem-lumen.rgb.sampling.follow_smooth_lighting": "跟隨平滑光照",
+  "screen.totem-lumen.rgb.sampling.follow_smooth_lighting": "跟隨柔和光源",
   "screen.totem-lumen.rgb.sampling.per_face": "逐面",
   "screen.totem-lumen.rgb.sampling.per_vertex": "逐頂點",
   "key.category.totem-lumen.lighting": "Totem Lumen",
