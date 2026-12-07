@@ -23,9 +23,9 @@ The server gameplay subsystem never initializes or depends on Vulkan. A dedicate
 
 In Video Settings, turn on **Use Beta Rendering Methods** to prepare Totem Lumen, Raster Ray and Lumia in the background. Each profile has its own status under **Quality & Performance → Render profile**. You can keep playing and switch among the ready profiles while another one compiles. Minecraft Vanilla and Minecraft + RGB Lighting are available immediately. If a saved beta profile is still preparing when you launch the game, Minecraft Vanilla displays the world until that profile is ready.
 
-### Textured door shadows in Minecraft RGB
+### Moving block material shadows in Minecraft RGB
 
-Under **Quality & Performance → Fine material detail**, choose how terrain receives colored block light through doors and trapdoors. **Coarse** samples a 4 × 4 grid on a one-block face. Very narrow openings may disappear between samples. **Vertex projection** (default) adds vertices along the projected edges of texture openings. Highly complex outlines fall back to a finer sampling grid. Both follow the active resource pack and the panel’s open or closed position. The setting is available when **Textured door shadows** is enabled.
+In **Quality & Performance**, enable **Moving block material shadows** to make terrain lighting follow piston heads and their payloads, falling blocks, gates, doors, trapdoors and animated block entities such as chests. **Fine material detail** controls how colored block light passes through openings. **Coarse** samples a 4 × 4 grid on a one-block face and can miss narrow openings. **Vertex projection** (default) adds vertices along projected model and texture edges. Complex outlines use a finer sampling grid. Both modes use the active resource pack and the current client tick pose. For block entities that expose only an outline shape, that shape casts an opaque shadow.
 
 ## Lighting Wrench
 

@@ -210,7 +210,7 @@ public final class RendererSettings {
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
     private static volatile RgbMaterialDetail rgbMaterialDetail = RgbMaterialDetail.VERTEX;
-    private static volatile boolean rgbDoorShadows = true;
+    private static volatile boolean rgbMovingBlockShadows = true;
     private static volatile RgbSampling rgbSampling = RgbSampling.FOLLOW_SMOOTH_LIGHTING;
     private static GiQuality giQuality = GiQuality.BALANCED;
     private static Quality shadowQuality = Quality.BALANCED;
@@ -251,7 +251,8 @@ public final class RendererSettings {
             }
             ensureAvailableProfile();
             rgbMaterialDetail = parseEnum(properties, "rgbMaterialDetail", RgbMaterialDetail.class, RgbMaterialDetail.VERTEX);
-            rgbDoorShadows = parseBoolean(properties, "rgbDoorShadows", true);
+            rgbMovingBlockShadows = parseBoolean(properties, "rgbMovingBlockShadows",
+                    parseBoolean(properties, "rgbDoorShadows", true));
             rgbSampling = parseEnum(properties, "rgbSampling", RgbSampling.class, RgbSampling.FOLLOW_SMOOTH_LIGHTING);
             giQuality = parseEnum(properties, "giQuality", GiQuality.class, giQuality);
             shadowQuality = parseEnum(properties, "shadowQuality", Quality.class, shadowQuality);
@@ -455,12 +456,12 @@ public final class RendererSettings {
         changed();
     }
 
-    public static boolean rgbDoorShadows() {
-        return rgbDoorShadows;
+    public static boolean rgbMovingBlockShadows() {
+        return rgbMovingBlockShadows;
     }
 
-    public static synchronized void toggleRgbDoorShadows() {
-        rgbDoorShadows = !rgbDoorShadows;
+    public static synchronized void toggleRgbMovingBlockShadows() {
+        rgbMovingBlockShadows = !rgbMovingBlockShadows;
         save();
     }
 
@@ -735,7 +736,7 @@ public final class RendererSettings {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
         properties.setProperty("rgbMaterialDetail", rgbMaterialDetail.name());
-        properties.setProperty("rgbDoorShadows", Boolean.toString(rgbDoorShadows));
+        properties.setProperty("rgbMovingBlockShadows", Boolean.toString(rgbMovingBlockShadows));
         properties.setProperty("rgbSampling", rgbSampling.name());
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));

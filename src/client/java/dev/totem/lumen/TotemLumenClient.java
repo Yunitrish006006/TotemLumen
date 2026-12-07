@@ -31,6 +31,7 @@ import dev.totem.lumen.vulkan.VulkanComputeProgram;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -128,6 +129,8 @@ public final class TotemLumenClient implements ClientModInitializer {
             RasterLightingScene.clear();
             LumiaScene.close();
         });
+        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> RgbDoorScene.entityChanged(entity, level, true));
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> RgbDoorScene.entityChanged(entity, level, false));
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
             RgbDoorScene.chunkChanged(level, chunk, true);
             RasterLightingScene.onChunkChanged(level, chunk.getPos().x(), chunk.getPos().z());

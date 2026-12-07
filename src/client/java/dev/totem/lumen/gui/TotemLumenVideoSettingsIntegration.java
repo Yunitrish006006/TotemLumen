@@ -85,10 +85,10 @@ public final class TotemLumenVideoSettingsIntegration {
                         if (client.level != null) client.levelExtractor.allChanged();
                     });
             materialDetail.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_detail.hint")));
-            materialDetail.active = RendererSettings.rgbDoorShadows();
-            list.addBig(booleanSettingButton("screen.totem-lumen.rgb.door_shadows", RendererSettings::rgbDoorShadows, () -> {
-                RendererSettings.toggleRgbDoorShadows();
-                materialDetail.active = RendererSettings.rgbDoorShadows();
+            materialDetail.active = RendererSettings.rgbMovingBlockShadows();
+            list.addBig(booleanSettingButton("screen.totem-lumen.rgb.moving_block_shadows", RendererSettings::rgbMovingBlockShadows, () -> {
+                RendererSettings.toggleRgbMovingBlockShadows();
+                materialDetail.active = RendererSettings.rgbMovingBlockShadows();
                 RgbDoorScene.clear();
                 if (client.level != null) client.levelExtractor.allChanged();
             }));

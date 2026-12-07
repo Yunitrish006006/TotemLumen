@@ -3,6 +3,8 @@ package dev.totem.lumen.profile.rgb;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import dev.totem.lumen.integration.RgbDoorMasks;
 import dev.totem.lumen.integration.RgbDoorScene;
+import dev.totem.lumen.integration.RgbMaterialGeometry;
+import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.core.Direction;
 import org.joml.Vector3d;
 
@@ -10,7 +12,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-/** Partitions a receiving quad at the finite perspective silhouettes of extruded door texture cutouts. */
+/** Partitions a receiving quad at the finite perspective silhouettes of textured block models. */
 final class RgbDoorProjection {
     private static final double EPS = 1e-9;
     private static final int MAX_POLYGONS = 192;
@@ -43,16 +45,32 @@ final class RgbDoorProjection {
             double reach = PackedRgbLight.alpha(source.packed()) + 3;
             if (p[0].distance(s) > reach + Math.max(p[0].distance(p[2]), Math.max(p[0].distance(p[1]), p[0].distance(p[3])))) continue;
             for (var panel : scene.panels()) {
-                Direction face = panel.face();
-                Direction.Axis axis = face.getAxis();
-                double low = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 13./16 : 0;
+                if (source.owns(panel)) continue;
+                var material = panel.material();
                 var origin = new Vector3d(panel.x()-ox, panel.y()-oy, panel.z()-oz);
-                var center = local(axis, .5, .5, low + 3./32, origin);
-                boolean a = first.reaches(s, center), b = second.reaches(s, center);
+                var box = material.envelope();
+                var center = new Vector3d((box.minX+box.maxX)*.5, (box.minY+box.maxY)*.5, (box.minZ+box.maxZ)*.5).add(origin);
+                var half = new Vector3d(box.getXsize(), box.getYsize(), box.getZsize()).mul(.5);
+                double radius = half.length();
+                boolean a = first.reaches(s, center, radius), b = second.reaches(s, center, radius);
                 if (!a && !b) continue;
-                var edges = RgbDoorMasks.outline(panel.state());
+                // A source crossing empty parts of the block still replaces the diffuse sample.
+                // Clip that change at the translated cell even when its model is much smaller.
+                if ((a && !first.projectEnvelope(s, center, half)) || (b && !second.projectEnvelope(s, center, half))) return null;
+                var face = DoorPanel.face(panel.state());
+                var slab = face == null ? null : material.slabMask(face);
+                if (slab != null) {
+                    var edges = slab.outline();
+                    if (edges == null) return null;
+                    double low = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 13./16 : 0;
+                    if ((a && !first.project(s, origin, face.getAxis(), low, edges))
+                            || (b && !second.project(s, origin, face.getAxis(), low, edges))) return null;
+                    continue;
+                }
+                var edges = material.outline();
                 if (edges == null) return null;
-                if ((a && !first.project(s, origin, axis, low, edges)) || (b && !second.project(s, origin, axis, low, edges))) return null;
+                if ((a && !first.project(s, origin, center, half, edges))
+                        || (b && !second.project(s, origin, center, half, edges))) return null;
             }
         }
         if (!first.hasContour && !second.hasContour) return List.of(QUAD);
@@ -98,31 +116,68 @@ final class RgbDoorProjection {
 
         boolean valid() { return normal.lengthSquared() > 1e-14; }
 
-        boolean reaches(Vector3d source, Vector3d panel) {
+        boolean reaches(Vector3d source, Vector3d panel, double panelRadius) {
             double dx = center.x-source.x, dy = center.y-source.y, dz = center.z-source.z;
             double px = panel.x-source.x, py = panel.y-source.y, pz = panel.z-source.z;
             double l2 = dx*dx + dy*dy + dz*dz;
             double t = l2 < EPS ? 0 : Math.clamp((px*dx + py*dy + pz*dz)/l2, 0, 1);
-            double extent = .72 + radius;
+            double extent = panelRadius + radius;
             return Vector3d.lengthSquared(px-t*dx, py-t*dy, pz-t*dz) <= extent*extent;
+        }
+
+        // Zero skips an object outside the light segment. A contact crossing the receiver
+        // needs additional contours and goes to bounded sampling via NaN.
+        private double projectionDistance(Vector3d source, Vector3d center, double ex, double ey, double ez) {
+            double distance = normal.dot(p.x-source.x, p.y-source.y, p.z-source.z);
+            double offset = normal.dot(center.x-source.x, center.y-source.y, center.z-source.z);
+            double extent = Math.abs(normal.x)*ex + Math.abs(normal.y)*ey + Math.abs(normal.z)*ez;
+            if (Math.abs(distance) <= EPS) return Math.abs(offset) > extent + EPS ? 0 : Double.NaN;
+            double centerW = offset/distance, extentW = extent/Math.abs(distance);
+            if (centerW + extentW <= 0 || centerW - extentW >= 1) return 0;
+            if (centerW + extentW > 1 + EPS && min.x <= center.x + ex && max.x >= center.x - ex
+                    && min.y <= center.y + ey && max.y >= center.y - ey
+                    && min.z <= center.z + ez && max.z >= center.z - ez) return Double.NaN;
+            return distance;
+        }
+
+        boolean project(Vector3d source, Vector3d origin, Vector3d center, Vector3d half,
+                        List<RgbMaterialGeometry.Edge> edges) {
+            double distance = projectionDistance(source, center, half.x, half.y, half.z);
+            if (distance == 0) return true;
+            if (Double.isNaN(distance)) return false;
+            var start = new Vector3d();
+            var end = new Vector3d();
+            for (var edge : edges) {
+                start.set(edge.x0(), edge.y0(), edge.z0()).add(origin);
+                end.set(edge.x1(), edge.y1(), edge.z1()).add(origin);
+                if (!cut(source, distance, start, end)) return false;
+            }
+            return true;
+        }
+
+        private boolean projectEnvelope(Vector3d source, Vector3d center, Vector3d half) {
+            double distance = projectionDistance(source, center, half.x, half.y, half.z);
+            if (distance == 0) return true;
+            if (Double.isNaN(distance)) return false;
+            var start = new Vector3d();
+            var end = new Vector3d();
+            for (int i = 0; i < 8; i++) {
+                start.set(center.x + ((i & 1) == 0 ? -half.x : half.x),
+                        center.y + ((i & 2) == 0 ? -half.y : half.y), center.z + ((i & 4) == 0 ? -half.z : half.z));
+                if ((i & 1) == 0 && half.x > 0 && !cut(source, distance, start, end.set(start).add(2*half.x,0,0))) return false;
+                if ((i & 2) == 0 && half.y > 0 && !cut(source, distance, start, end.set(start).add(0,2*half.y,0))) return false;
+                if ((i & 4) == 0 && half.z > 0 && !cut(source, distance, start, end.set(start).add(0,0,2*half.z))) return false;
+            }
+            return true;
         }
 
         boolean project(Vector3d source, Vector3d origin, Direction.Axis axis, double low,
                         List<RgbDoorMasks.Edge> edges) {
-            double distance = normal.dot(p.x-source.x, p.y-source.y, p.z-source.z);
             var center = local(axis, .5, .5, low + 3./32, origin);
-            double ex = axis == Direction.Axis.X ? 3./32 : .5;
-            double ey = axis == Direction.Axis.Y ? 3./32 : .5;
-            double ez = axis == Direction.Axis.Z ? 3./32 : .5;
-            double offset = normal.dot(center.x-source.x, center.y-source.y, center.z-source.z);
-            double extent = Math.abs(normal.x)*ex + Math.abs(normal.y)*ey + Math.abs(normal.z)*ez;
-            if (Math.abs(distance) <= EPS) return Math.abs(offset) > extent + EPS;
-            double centerW = offset/distance, extentW = extent/Math.abs(distance);
-            if (centerW + extentW <= 0 || centerW - extentW >= 1) return true;
-            // Only a receiver cutting into the finite panel can need an additional contact contour.
-            if (centerW + extentW > 1 + EPS && min.x <= center.x + ex && max.x >= center.x - ex
-                    && min.y <= center.y + ey && max.y >= center.y - ey
-                    && min.z <= center.z + ez && max.z >= center.z - ez) return false;
+            double distance = projectionDistance(source, center, axis == Direction.Axis.X ? 3./32 : .5,
+                    axis == Direction.Axis.Y ? 3./32 : .5, axis == Direction.Axis.Z ? 3./32 : .5);
+            if (distance == 0) return true;
+            if (Double.isNaN(distance)) return false;
             var endpoints = new HashSet<Point>();
             for (var edge : edges) {
                 var a = local(axis, edge.u0(), edge.v0(), low, origin);

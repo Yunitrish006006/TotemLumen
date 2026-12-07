@@ -17,6 +17,8 @@ final class ClientHeldLightFieldVerifier {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
         verifyDoorRays();
+        verifyMovingMaterialRays();
+        RgbMovingMaterialsVerifier.verify();
         var air = Blocks.AIR.defaultBlockState();
         var wall = Blocks.STONE.defaultBlockState();
         String dimension = "lumen:held_light_test";
@@ -86,6 +88,22 @@ final class ClientHeldLightFieldVerifier {
             ClientHeldLightField.visible = previous;
             ClientGameplayLightField.clear();
         }
+    }
+
+    private static void verifyMovingMaterialRays() {
+        var shaft = RgbMaterialGeometry.boxes(net.minecraft.world.phys.shapes.Shapes.box(.375, .375, 0, .625, .625, 1));
+        var moved = new RgbDoorScene.Panel(-.5, 64, 16, Blocks.PISTON_HEAD.defaultBlockState(), shaft);
+        var lamp = new RgbDoorScene.Panel(moved.x(), moved.y(), moved.z(), Blocks.GLOWSTONE.defaultBlockState(), shaft);
+        var placed = new RgbDoorScene.Source(0, 64.5, 16.5, 15, lamp.state());
+        var held = new RgbDoorScene.Source(0, 64.5, 16.5, 15, null);
+        if (!placed.owns(lamp) || placed.owns(moved) || held.owns(lamp) || held.owns(moved))
+            throw new AssertionError("Source bypassed occlusion of another state or coincident held light");
+        // The half-extended rod crosses x=0. A ray beside it but inside the translated cell
+        // can restore RGB even when the block-level light field marks that cell dark.
+        if (RgbDoorRay.test(moved, .05, 64.5, 15, .05, 64.5, 18) != RgbDoorRay.BLOCKED
+                || RgbDoorRay.test(moved, .35, 64.5, 15, .35, 64.5, 18) != RgbDoorRay.OPENING
+                || RgbDoorRay.test(moved, .85, 64.5, 15, .85, 64.5, 18) != RgbDoorRay.MISS)
+            throw new AssertionError("Moving shaft, clearance, or translated unit cell classified incorrectly");
     }
 
     private static void verifyDoorRays() {

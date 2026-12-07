@@ -4,11 +4,14 @@ import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.gameplay.light.GameplayLightSource;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import dev.totem.lumen.render.RendererSettings;
-import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,15 +28,25 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.LongConsumer;
 
-/** Client-thread extraction of the small part of the RGB world where panel transmission matters. */
+/** Client-thread extraction of the state-driven and animated material geometry near RGB light. */
 public final class RgbDoorScene {
     // A colored sample can survive two cells past the source falloff when neighboring mesh samples blend.
     private static final int INTERPOLATION_FRINGE = 2;
     private static final int RAY_RANGE = PackedRgbLight.MAX_CHANNEL + INTERPOLATION_FRINGE;
     private static final int RECEIVER_RANGE = RAY_RANGE + 1; // includes the exposed-side sampling offset
     private static final int SCAN_BUDGET = 12;
+    private static final int ENTITY_BUDGET = 32;
+    private static final Map<Long, TreeMap<Integer, List<Panel>>> cells = new HashMap<>();
+    private static final LinkedHashSet<BlockPos> edited = new LinkedHashSet<>();
+    private static final Set<BlockPos> reoriented = new HashSet<>();
+    private static final Map<Integer, FallingBlockEntity> falling = new TreeMap<>();
+    private static Map<Long, List<Panel>> fallingSections = Map.of();
+    private static final LinkedHashSet<BlockPos> pistons = new LinkedHashSet<>();
+    private static final LinkedHashSet<BlockPos> animated = new LinkedHashSet<>();
+    private static final Set<Long> pendingSections = new HashSet<>();
     private static final Geometry AIR = new Geometry(null, List.of());
     private static final Map<Long, List<Panel>> panels = new HashMap<>();
     private static final Map<Long, Geometry> geometry = new HashMap<>();
@@ -54,8 +67,20 @@ public final class RgbDoorScene {
     private static long version;
     private static long captures;
 
-    public record Panel(int x, int y, int z, BlockState state, Direction face) {}
-    public record Source(double x, double y, double z, int packed) {}
+    public record Panel(double x, double y, double z, BlockState state, RgbMaterialGeometry material) {
+        Bounds cells() {
+            var box = material.envelope();
+            return new Bounds((int)Math.floor(x + box.minX), (int)Math.floor(y + box.minY), (int)Math.floor(z + box.minZ),
+                    (int)Math.floor(x + box.maxX), (int)Math.floor(y + box.maxY), (int)Math.floor(z + box.maxZ));
+        }
+    }
+    public record Source(double x, double y, double z, int packed, BlockState owner) {
+        public Source(double x, double y, double z, int packed) { this(x, y, z, packed, null); }
+
+        public boolean owns(Panel panel) {
+            return owner != null && owner == panel.state && x == panel.x + .5 && y == panel.y + .5 && z == panel.z + .5;
+        }
+    }
     private record Geometry(byte[] dampening, List<Source> sources) {}
     private record Snapshot(long version, Map<Long, List<Panel>> panels, Map<Long, Geometry> geometry, Set<Long> receivers, List<Source> held) {}
     private static final class Cursor {
@@ -100,8 +125,9 @@ public final class RgbDoorScene {
             int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
             int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
             for (Panel p : panels) {
-                x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); z0 = Math.min(z0, p.z);
-                x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z);
+                var bounds = p.cells();
+                x0 = Math.min(x0, bounds.x0); y0 = Math.min(y0, bounds.y0); z0 = Math.min(z0, bounds.z0);
+                x1 = Math.max(x1, bounds.x1); y1 = Math.max(y1, bounds.y1); z1 = Math.max(z1, bounds.z1);
             }
             return new Bounds(x0, y0, z0, x1, y1, z1);
         }
@@ -182,11 +208,14 @@ public final class RgbDoorScene {
         int y0 = (y - 1 - RAY_RANGE) >> 4, y1 = (y + 4 + RAY_RANGE) >> 4;
         int z0 = (z - 1 - RAY_RANGE) >> 4, z1 = (z + 4 + RAY_RANGE) >> 4;
         ArrayList<Panel> visible = null;
-        for (int sy = y0; sy <= y1; sy++) for (int sz = z0; sz <= z1; sz++) for (int sx = x0; sx <= x1; sx++) {
+        // The owner of a translated piston payload or extended lid can fall in an adjacent section.
+        for (int sy = y0 - 1; sy <= y1 + 1; sy++) for (int sz = z0 - 1; sz <= z1 + 1; sz++) for (int sx = x0 - 1; sx <= x1 + 1; sx++) {
             var list = current.panels.get(SectionPos.asLong(sx, sy, sz));
             if (list == null) continue;
             for (Panel panel : list) {
-                int distance = gap(panel.x, x - 1, x + 4) + gap(panel.y, y - 1, y + 4) + gap(panel.z, z - 1, z + 4);
+                var b = panel.cells();
+                int distance = Math.max(0, Math.max(x-1-b.x1, b.x0-x-4)) + Math.max(0, Math.max(y-1-b.y1, b.y0-y-4))
+                        + Math.max(0, Math.max(z-1-b.z1, b.z0-z-4));
                 if (distance > RAY_RANGE) continue;
                 if (visible == null) visible = new ArrayList<>();
                 visible.add(panel);
@@ -212,6 +241,16 @@ public final class RgbDoorScene {
 
     public static void clear() {
         level = null;
+        cells.clear();
+        edited.clear();
+        reoriented.clear();
+        falling.clear();
+        fallingSections = Map.of();
+        pistons.clear();
+        animated.clear();
+        pendingSections.clear();
+        RgbMovingMaterials.clear();
+        RgbAnimatedMaterial.clear();
         panels.clear();
         geometry.clear();
         receiverDemand.clear();
@@ -226,6 +265,11 @@ public final class RgbDoorScene {
         snapshot = EMPTY;
     }
 
+    public static void entityChanged(Entity entity, ClientLevel world, boolean loaded) {
+        if (world != level || !(entity instanceof FallingBlockEntity block)) return;
+        if (loaded) falling.put(entity.getId(), block); else falling.remove(entity.getId());
+    }
+
     public static void chunkChanged(ClientLevel world, LevelChunk chunk, boolean loaded) {
         if (world != level) return;
         long column = SectionPos.asLong(chunk.getPos().x(), 0, chunk.getPos().z());
@@ -234,9 +278,17 @@ public final class RgbDoorScene {
             return;
         }
         chunkQueue.remove(column);
+        int cx = chunk.getPos().x(), cz = chunk.getPos().z();
+        RgbAnimatedMaterial.releaseChunk(cx, cz);
+        reoriented.removeIf(p -> p.getX() >> 4 == cx && p.getZ() >> 4 == cz);
+        edited.removeIf(p -> p.getX() >> 4 == cx && p.getZ() >> 4 == cz);
+        pistons.removeIf(p -> p.getX() >> 4 == cx && p.getZ() >> 4 == cz);
+        animated.removeIf(p -> p.getX() >> 4 == cx && p.getZ() >> 4 == cz);
         for (int i = 0; i < chunk.getSections().length; i++) {
             long key = SectionPos.offset(column, 0, chunk.getSectionYFromSectionIndex(i), 0);
             panelQueue.remove(key);
+            cells.remove(key);
+            pendingSections.remove(key);
             replacePanels(key, List.of());
             geometryQueue.remove(key);
             if (geometry.remove(key) != null) geometryChanged(key);
@@ -249,7 +301,7 @@ public final class RgbDoorScene {
         var layers = chunk.getSections();
         for (int i = 0; i < layers.length; i++) {
             long key = SectionPos.offset(column, 0, chunk.getSectionYFromSectionIndex(i), 0);
-            if (panels.containsKey(key) || (!layers[i].hasOnlyAir() && layers[i].maybeHas(s -> DoorPanel.face(s) != null)))
+            if (panels.containsKey(key) || (!layers[i].hasOnlyAir() && layers[i].maybeHas(RgbMovingMaterials::supports)))
                 panelQueue.add(key);
             if (captureDemand.containsKey(key)) geometryQueue.add(key);
         }
@@ -258,7 +310,22 @@ public final class RgbDoorScene {
     public static void blockChanged(ClientLevel world, BlockPos pos, BlockState before, BlockState after) {
         if (level != world || before == after) return;
         long key = SectionPos.asLong(pos);
-        if (DoorPanel.face(before) != null || DoorPanel.face(after) != null) panelQueue.addFirst(key);
+        boolean trackedRotation = reoriented.contains(pos);
+        if (before.getBlock() != after.getBlock()) reoriented.remove(pos);
+        else if (RgbMovingMaterials.reoriented(before, after) && !RgbMovingMaterials.supports(after)) {
+            reoriented.add(pos.immutable());
+            trackedRotation = true;
+        }
+        if (trackedRotation || RgbMovingMaterials.supports(before) || RgbMovingMaterials.supports(after)) {
+            edited.add(pos.immutable());
+            RgbAnimatedMaterial.remove(pos);
+        }
+        // Fabric emitters can read adjacent block states even when their own block state stays put.
+        for (Direction direction : Direction.values()) {
+            var neighbor = pos.relative(direction);
+            var tracked = cells.get(SectionPos.asLong(neighbor));
+            if (tracked != null && tracked.containsKey(cellIndex(neighbor))) edited.add(neighbor);
+        }
         if (captureDemand.containsKey(key) && (before.getLightDampening() != after.getLightDampening()
                 || before.getLightEmission() != 0 || after.getLightEmission() != 0)) geometryQueue.addFirst(key);
     }
@@ -268,15 +335,23 @@ public final class RgbDoorScene {
     }
 
     public static void tick(Minecraft client) {
-        if (!RendererSettings.rgbDoorShadows()) {
+        if (!RendererSettings.rgbMovingBlockShadows()) {
             if (level != null) clear();
             return;
         }
-        if (level != client.level) {
+        if (RgbMaterialGeometry.refresh()) {
+            // Old frozen poses, state classification and receiver coverage belong to the previous pack.
+            dirtyMeshes.addAll(receiverDemand.keySet());
+            var previous = Set.copyOf(dirtyMeshes);
             clear();
+            dirtyMeshes.addAll(previous);
+        }
+        if (level != client.level) {
+            if (level != null) clear();
             level = client.level;
             var camera = client.getCameraEntity();
             if (camera == null || level == null) { level = null; return; }
+            for (Entity entity : level.entitiesForRendering()) entityChanged(entity, level, true);
             int radius = client.options.getEffectiveRenderDistance() + 3;
             int cx = camera.blockPosition().getX() >> 4, cz = camera.blockPosition().getZ() >> 4;
             // Ring order visits near chunks first. Reading chunk contents is deferred to the tick budget.
@@ -292,7 +367,6 @@ public final class RgbDoorScene {
             }
         }
         if (level == null) return;
-        if (RgbDoorMasks.refresh()) dirtyMeshes.addAll(receiverDemand.keySet());
         boolean server = ClientGameplayLightField.hasServerField(level.dimension().identifier().toString());
         if (server != authoritative) {
             authoritative = server;
@@ -302,19 +376,20 @@ public final class RgbDoorScene {
             rulesChanged = false;
             geometryQueue.addAll(geometry.keySet());
         }
+        updateMovingCells();
         long deadline = System.nanoTime() + 2_000_000L;
         for (int i = 0; i < SCAN_BUDGET; i++) {
             if (!chunkQueue.isEmpty() && (i % 4 == 0 || (panelQueue.isEmpty() && geometryQueue.isEmpty()))) {
                 discoverChunk(chunkQueue.removeFirst());
             } else if (!panelQueue.isEmpty() && (geometryQueue.isEmpty() || i % 2 != 0)) {
                 long key = panelQueue.removeFirst();
-                replacePanels(key, scanPanels(key, loadedSection(key)));
+                scanPanels(key, loadedSection(key));
             } else if (!geometryQueue.isEmpty()) {
                 long key = geometryQueue.removeFirst();
                 var layer = loadedSection(key);
                 // Independently queued adjacent sections may also contain panels; publish both together.
                 if (layer != null && captureDemand.containsKey(key)) {
-                    replacePanels(key, scanPanels(key, layer));
+                    if (!cells.containsKey(key) || panelQueue.contains(key)) scanPanels(key, layer);
                     if (captureDemand.containsKey(key)) {
                         geometryQueue.remove(key);
                         geometry.put(key, capture(key, layer));
@@ -330,7 +405,7 @@ public final class RgbDoorScene {
         updateHeld();
         if (changed) {
             if (snapshot == EMPTY && !panels.isEmpty()) {
-                TotemLumenClient.LOGGER.info("RGB door masks active: panelSections={}, geometrySections={}, captures={}, queuedSections={}",
+                TotemLumenClient.LOGGER.info("RGB moving material shadows active: modelSections={}, geometrySections={}, captures={}, queuedSections={}",
                         panels.size(), geometry.size(), captures, geometryQueue.size());
             }
             snapshot = panels.isEmpty() ? EMPTY : new Snapshot(++version,
@@ -352,17 +427,96 @@ public final class RgbDoorScene {
         return i < 0 || i >= chunk.getSections().length ? null : chunk.getSections()[i];
     }
 
-    private static List<Panel> scanPanels(long key, LevelChunkSection layer) {
-        if (layer == null || layer.hasOnlyAir() || !layer.maybeHas(s -> DoorPanel.face(s) != null)) return List.of();
-        var result = new ArrayList<Panel>();
+    private static int cellIndex(BlockPos pos) {
+        return (pos.getY() & 15) << 8 | (pos.getZ() & 15) << 4 | (pos.getX() & 15);
+    }
+
+    private static void updateCell(BlockPos pos, BlockState state) {
+        boolean piston = state.is(Blocks.MOVING_PISTON);
+        if (piston) pistons.add(pos); else pistons.remove(pos);
+        if (RgbAnimatedMaterial.needsTick(level, pos, state)) animated.add(pos); else animated.remove(pos);
+        var next = new ArrayList<Panel>();
+        if (RgbMovingMaterials.supports(state) || reoriented.contains(pos)) RgbMovingMaterials.capture(level, pos, state, next);
+        long section = SectionPos.asLong(pos);
+        int index = cellIndex(pos);
+        var map = cells.get(section);
+        var old = map == null ? null : map.get(index);
+        if (next.isEmpty() ? old == null : next.equals(old)) return;
+        if (next.isEmpty()) {
+            map.remove(index);
+            if (map.isEmpty()) cells.remove(section);
+        } else {
+            cells.computeIfAbsent(section, k -> new TreeMap<>()).put(index, List.copyOf(next));
+        }
+        if (old == null || next.isEmpty()) {
+            if (captureDemand.containsKey(section)) geometryQueue.addFirst(section);
+        }
+        pendingSections.add(section);
+    }
+
+    private static void publishSection(long section) {
+        var map = cells.get(section);
+        var next = new ArrayList<Panel>();
+        if (map != null) map.values().forEach(next::addAll);
+        next.addAll(fallingSections.getOrDefault(section, List.of()));
+        replacePanels(section, List.copyOf(next));
+        pendingSections.remove(section);
+    }
+
+    private static void scanPanels(long key, LevelChunkSection layer) {
+        if (layer == null) return;
+        var existing = cells.get(key);
+        if (existing == null && (layer.hasOnlyAir() || !layer.maybeHas(RgbMovingMaterials::supports))) return;
         for (int i = 0; i < 4096; i++) {
             int x = i & 15, z = (i >> 4) & 15, y = i >> 8;
             var state = layer.getBlockState(x, y, z);
-            Direction face = DoorPanel.face(state);
-            if (face != null) result.add(new Panel((SectionPos.x(key) << 4) + x, (SectionPos.y(key) << 4) + y,
-                    (SectionPos.z(key) << 4) + z, state, face));
+            if (!RgbMovingMaterials.supports(state) && (existing == null || !existing.containsKey(i))) continue;
+            updateCell(new BlockPos((SectionPos.x(key) << 4) + x, (SectionPos.y(key) << 4) + y,
+                    (SectionPos.z(key) << 4) + z), state);
         }
-        return List.copyOf(result);
+        if (pendingSections.contains(key)) publishSection(key);
+    }
+
+    private static void updateMovingCells() {
+        // A piston can complete in two ticks. Handle actual state transitions and moving placeholders
+        // before background chunk discovery, including a block entity installed after setBlocksDirty.
+        for (BlockPos pos : edited) updateCell(pos, level.getBlockState(pos));
+        edited.clear();
+        for (BlockPos pos : List.copyOf(pistons)) updateCell(pos, level.getBlockState(pos));
+
+        int limit = Math.min(animated.size(), ENTITY_BUDGET);
+        long deadline = System.nanoTime() + 2_000_000L;
+        for (int i = 0; i < limit; i++) {
+            var pos = animated.removeFirst();
+            updateCell(pos, level.getBlockState(pos));
+            if (System.nanoTime() >= deadline) break;
+        }
+        updateFallingBlocks();
+        for (long key : List.copyOf(pendingSections)) publishSection(key);
+    }
+
+    private static void updateFallingBlocks() {
+        if (falling.isEmpty() && fallingSections.isEmpty()) return;
+        var next = new HashMap<Long, List<Panel>>();
+        for (var entity : falling.values()) {
+            var state = entity.getBlockState();
+            if (entity.isRemoved() || state.getRenderShape() != RenderShape.MODEL
+                    || level.getBlockState(entity.blockPosition()) == state) continue;
+            // Matches FallingBlockRenderer's independent biome/model context and random seed.
+            var context = BlockPos.containing(entity.getX(), entity.getBoundingBox().maxY, entity.getZ());
+            var material = RgbMaterialGeometry.capture(state, context, entity.getStartPos());
+            if (material == null) continue;
+            var panel = new Panel(entity.getX() - .5, entity.getY(), entity.getZ() - .5, state, material);
+            long owner = SectionPos.asLong(entity.blockPosition());
+            next.computeIfAbsent(owner, key -> new ArrayList<>()).add(panel);
+        }
+        for (long section : fallingSections.keySet()) {
+            if (!next.containsKey(section)) pendingSections.add(section);
+        }
+        next.forEach((section, models) -> {
+            if (!models.equals(fallingSections.get(section))) pendingSections.add(section);
+        });
+        fallingSections = next;
     }
 
     private static void replacePanels(long key, List<Panel> next) {
@@ -400,18 +554,18 @@ public final class RgbDoorScene {
         byte[] dampening = new byte[4096];
         var sources = new ArrayList<Source>();
         var emissions = new IdentityHashMap<BlockState, Character>();
+        var precise = cells.get(key);
         for (int i = 0; i < 4096; i++) {
             int x = i & 15, z = (i >> 4) & 15, y = i >> 8;
             var state = layer.getBlockState(x, y, z);
-            dampening[i] = (byte) state.getLightDampening();
+            // For model hits the segment query already accounts for opacity. Keep fluid attenuation
+            // in a waterlogged mechanism without turning its empty space into an opaque cube.
+            dampening[i] = (byte)(precise != null && precise.containsKey(i)
+                    ? state.getFluidState().createLegacyBlock().getLightDampening() : state.getLightDampening());
             if (state.getLightEmission() == 0) continue;
-            char packed = emissions.computeIfAbsent(state, s -> {
-                if (!authoritative) return ClientRgbVisualLightSource.packedFor(s);
-                var id = BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
-                return GameplayLightSource.packedFor(s, ClientLightingWorldRules.ruleFor(id));
-            });
+            char packed = emissions.computeIfAbsent(state, RgbDoorScene::emission);
             if (packed != 0) sources.add(new Source((SectionPos.x(key) << 4) + x + .5,
-                    (SectionPos.y(key) << 4) + y + .5, (SectionPos.z(key) << 4) + z + .5, packed));
+                    (SectionPos.y(key) << 4) + y + .5, (SectionPos.z(key) << 4) + z + .5, packed, state));
         }
         return new Geometry(dampening, List.copyOf(sources));
     }
@@ -421,6 +575,12 @@ public final class RgbDoorScene {
         around(section, 2, receiver -> { if (receiverDemand.containsKey(receiver)) dirtyMeshes.add(receiver); });
     }
 
+    private static char emission(BlockState state) {
+        if (!authoritative) return ClientRgbVisualLightSource.packedFor(state);
+        var id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        return GameplayLightSource.packedFor(state, ClientLightingWorldRules.ruleFor(id));
+    }
+
     private static void updateHeld() {
         if (captureDemand.isEmpty() && held.isEmpty()) return;
         var next = new ArrayList<Source>();
@@ -428,6 +588,22 @@ public final class RgbDoorScene {
             var pos = seed.cell();
             if (captureDemand.containsKey(SectionPos.asLong(pos))) {
                 next.add(new Source(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5, seed.packed()));
+            }
+        }
+        for (BlockPos pos : pistons) {
+            var map = cells.get(SectionPos.asLong(pos));
+            if (map == null) continue;
+            for (var panel : map.getOrDefault(cellIndex(pos), List.of())) {
+                if (panel.state.getLightEmission() == 0) continue;
+                char packed = emission(panel.state);
+                if (packed != 0) next.add(new Source(panel.x + .5, panel.y + .5, panel.z + .5, packed, panel.state));
+            }
+        }
+        for (var list : fallingSections.values()) {
+            for (var panel : list) {
+                if (panel.state.getLightEmission() == 0) continue;
+                char packed = emission(panel.state);
+                if (packed != 0) next.add(new Source(panel.x + .5, panel.y + .5, panel.z + .5, packed, panel.state));
             }
         }
         if (held.equals(next)) return;
