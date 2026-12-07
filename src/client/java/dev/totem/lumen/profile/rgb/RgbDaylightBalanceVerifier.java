@@ -11,6 +11,7 @@ public final class RgbDaylightBalanceVerifier {
     }
 
     public static void main(String[] args) {
+        RgbDoorProjectionVerifier.verify();
         verifyDoorMesh();
         verifyTerrainSampling();
         verifySmoothedSkyVertices();
@@ -55,6 +56,13 @@ public final class RgbDaylightBalanceVerifier {
     }
 
     private static void verifyDoorMesh() {
+        // A lossy cell in the middle of the receiver footprint needs the dense visibility fallback.
+        if (!RgbDoorMesh.coneTouchesCell(.5, 2.5, 2.5, 6, 0, 0, 6, 5, 5, 4, 2, 2))
+            throw new AssertionError("Interior blocker escaped the footprint of a point light");
+        if (RgbDoorMesh.coneTouchesCell(.5, 2.5, .5, 4, 1, 0, 4, 2, 1, 0, 1, 0)
+                || RgbDoorMesh.coneTouchesCell(.5, 2.5, .5, 4, 1, 0, 4, 2, 1, 3, 1, 1)
+                || RgbDoorMesh.coneTouchesCell(.5, 2.5, .5, 4, 1, 0, 4, 2, 1, 4, 1, 0))
+            throw new AssertionError("Torch support, tangent wall or receiver triggered dense visibility");
         // One isolated opening in an otherwise solid face must survive with four dark corners.
         long[] values = new long[16 * 16];
         for (int row = 5; row < 11; row++) for (int col = 3; col < 9; col++) values[row * 16 + col] = 42;
@@ -68,6 +76,21 @@ public final class RgbDaylightBalanceVerifier {
         });
         if (!java.util.Arrays.equals(values, result) || count != 5)
             throw new AssertionError("Subdivided door shadow lost its interior silhouette");
+        // Merging equal coarse samples can straddle the original quad's 0–2 attribute seam.
+        // Recombining both clipped pieces must cover the rectangle once with the native winding.
+        float[] s = new float[6], t = new float[6];
+        double twiceArea = 0;
+        for (boolean lower : new boolean[]{true, false}) {
+            int n = RgbDoorMesh.clipRectangle(0, .25f, 1, .75f, lower, s, t);
+            if (n != 4) throw new AssertionError("Invalid clipped receiver polygon");
+            for (int i = 0; i < n; i++) {
+                if (lower ? s[i] < t[i] : s[i] > t[i])
+                    throw new AssertionError("Receiver crossed original atlas UV seam");
+                int next = (i + 1) % n;
+                twiceArea += s[i] * t[next] - s[next] * t[i];
+            }
+        }
+        if (twiceArea != 1) throw new AssertionError("Incorrect clipped receiver coverage");
         float[] rotatedU = {.5f, .25f, .25f, .5f}, rotatedV = {.375f, .375f, .5f, .5f};
         if (RgbDoorMesh.interpolate(rotatedU, .25f, .75f) != .4375f
                 || RgbDoorMesh.interpolate(rotatedV, .25f, .75f) != .46875f)

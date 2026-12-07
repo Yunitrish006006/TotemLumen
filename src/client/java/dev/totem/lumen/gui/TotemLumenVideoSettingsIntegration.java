@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.network.chat.Component;
 
@@ -77,11 +78,21 @@ public final class TotemLumenVideoSettingsIntegration {
                     RendererSettings::cycleRgbSampling, () -> {
                         if (client.level != null) client.levelExtractor.allChanged();
                     }));
+            Button materialDetail = settingButton(() -> Component.translatable("screen.totem-lumen.rgb.material_detail",
+                            Component.translatable("screen.totem-lumen.rgb.material_detail."
+                                    + RendererSettings.rgbMaterialDetail().name().toLowerCase(java.util.Locale.ROOT))),
+                    RendererSettings::cycleRgbMaterialDetail, () -> {
+                        if (client.level != null) client.levelExtractor.allChanged();
+                    });
+            materialDetail.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_detail.hint")));
+            materialDetail.active = RendererSettings.rgbDoorShadows();
             list.addBig(booleanSettingButton("screen.totem-lumen.rgb.door_shadows", RendererSettings::rgbDoorShadows, () -> {
                 RendererSettings.toggleRgbDoorShadows();
+                materialDetail.active = RendererSettings.rgbDoorShadows();
                 RgbDoorScene.clear();
                 if (client.level != null) client.levelExtractor.allChanged();
             }));
+            list.addBig(materialDetail);
             return;
         }
 
