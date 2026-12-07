@@ -23,9 +23,9 @@ The server gameplay subsystem never initializes or depends on Vulkan. A dedicate
 
 In Video Settings, turn on **Use Beta Rendering Methods** to prepare Totem Lumen, Raster Ray and Lumia in the background. Each profile has its own status under **Quality & Performance → Render profile**. You can keep playing and switch among the ready profiles while another one compiles. Minecraft Vanilla and Minecraft + RGB Lighting are available immediately. If a saved beta profile is still preparing when you launch the game, Minecraft Vanilla displays the world until that profile is ready.
 
-### Moving block material shadows in Minecraft RGB
+### Block light transmission in Minecraft RGB
 
-In **Quality & Performance**, enable **Moving block material shadows** to make terrain lighting follow piston heads and their payloads, falling blocks, gates, doors, trapdoors and animated block entities such as chests. **Fine material detail** controls how colored block light passes through openings. **Coarse** samples a 4 × 4 grid on a one-block face and can miss narrow openings. **Vertex projection** (default) adds vertices along projected model and texture edges. Complex outlines use a finer sampling grid. Both modes use the active resource pack and the current client tick pose. For block entities that expose only an outline shape, that shape casts an opaque shadow.
+**Quality & Performance → Block light transmission** uses the openings in a block model and its active resource-pack texture to estimate one transmission value for the whole block. Colored light passing through two partially open blocks is attenuated at both. The result illuminates terrain through the ordinary RGB light field. Lumia retains its separate material shadow rendering.
 
 ## Lighting Wrench
 

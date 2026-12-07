@@ -4,6 +4,7 @@ import dev.totem.lumen.gameplay.light.GameplayLightSource;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import dev.totem.lumen.gameplay.light.RgbLightAttenuation;
 import dev.totem.lumen.world.LightingWorldRule;
+import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Blocks;
@@ -19,10 +20,13 @@ public final class ClientRgbVisualLightSource {
     }
 
     public static char packedFor(BlockState state) {
+        return brighten(ruleEmission(state));
+    }
+
+    static char ruleEmission(BlockState state) {
         String sourceId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
-        // 從同步規則算出光源色，再調亮客戶端顯示用的強度。這個值只送往畫面，生怪仍由伺服器的光場判定。
-        return brighten(GameplayLightSource.packedFor(state, rule));
+        return GameplayLightSource.packedFor(state, rule);
     }
 
     static char brighten(int packed) {
@@ -35,10 +39,19 @@ public final class ClientRgbVisualLightSource {
         );
     }
 
-    /** Slightly steeper visual falloff; gameplay and the source cell keep their own strengths. */
-    static char attenuate(int packed, BlockState destination, Direction travel) {
-        return RgbLightAttenuation.enter(packed, destination, travel,
-                ClientLightingWorldRules.tuning().attenuationMultiplier());
+    static Direction blockedFace(BlockState state) {
+        var face = DoorPanel.face(state);
+        return face != null && RgbBlockTransmission.level(state) < 0 ? face : null;
+    }
+
+    static char enter(int packed, BlockState state, Direction travel, float tuning, int transmission) {
+        if (transmission < 0) return RgbLightAttenuation.enter(packed, state, travel, tuning);
+        if (transmission == 0) return 0;
+        var fluid = state.getFluidState();
+        int dampening = fluid.isEmpty() ? 0 : fluid.createLegacyBlock().getLightDampening();
+        char step = RgbLightAttenuation.attenuate(packed, dampening, tuning);
+        int alpha = (PackedRgbLight.alpha(step) * transmission + 7) / 15;
+        return alpha == 0 ? 0 : (char)((step & 0xfff) | (alpha << 12));
     }
 
     static char attenuateRounded(

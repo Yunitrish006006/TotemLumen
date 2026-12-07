@@ -89,6 +89,7 @@ public final class ClientGameplayLightPredictor {
     private static double lastTravelY, travelY;
     private static int flankCursor, corridorTurn;
     private static boolean serverAuthoritative;
+    private static boolean scanAllLoaded;
     private static boolean scanTurn = true;
     private static boolean immediateTurn = true;
     private static int urgentSlices;
@@ -126,6 +127,7 @@ public final class ClientGameplayLightPredictor {
         loggedRebuildInvalidations = 0;
         centerKnown = false;
         serverAuthoritative = false;
+        scanAllLoaded = true;
         scanTurn = true;
         immediateTurn = true;
         lastSkyRefreshKey = Integer.MIN_VALUE;
@@ -137,9 +139,10 @@ public final class ClientGameplayLightPredictor {
     public static void onChunkLoaded(ClientLevel level, LevelChunk chunk) {
         activate(level);
         enterServerAuthorityIfAvailable();
+        relightMaterialNeighbors(level, chunk.getPos().x(), chunk.getPos().z());
         LocalPlayer player = Minecraft.getInstance().player;
         boolean preview = player != null && nearbyEmitterChunk(chunk, player);
-        if (!serverAuthoritative || preview || (player != null && nearPlayerChunk(
+        if (!serverAuthoritative || RendererSettings.rgbMaterialTransmission() || preview || (player != null && nearPlayerChunk(
                 chunk.getPos().x(), chunk.getPos().z(), player
         ))) {
             enqueueScan(level, chunk, false);
@@ -171,6 +174,20 @@ public final class ClientGameplayLightPredictor {
                 && Math.floorDiv(task.source.z, 16) == key.z);
         ClientGameplayLightField.clearLocalChunk(activeDimension, key.x, key.z);
         corrections.values().forEach(ClientGameplayLightPredictor::scheduleInfluence);
+        relightMaterialNeighbors(level, key.x, key.z);
+    }
+
+    // Loading or unloading a source-free chunk can open or cut a path from a neighboring emitter.
+    private static void relightMaterialNeighbors(ClientLevel level, int chunkX, int chunkZ) {
+        if (!RendererSettings.rgbMaterialTransmission() || sourcesBySection.isEmpty()) return;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (dx == 0 && dz == 0) continue;
+            for (int i = 0; i < level.getSectionsCount(); i++) {
+                int y = level.getSectionYFromSectionIndex(i);
+                var section = new SectionKey(chunkX + dx, y, chunkZ + dz);
+                if (sourcesBySection.containsKey(section)) scheduleInfluence(Region.around(level, section));
+            }
+        }
     }
 
     public static void onBlockChanged(ClientLevel level, BlockPos pos, BlockState oldState, BlockState newState) {
@@ -188,7 +205,8 @@ public final class ClientGameplayLightPredictor {
         char oldSource = sources.getOrDefault(key, sourceFor(oldState));
         char nextSource = sourceFor(newState);
         boolean sourceChanged = oldSource != nextSource;
-        boolean propagationChanged = RgbLightAttenuation.propagationChanged(oldState, newState);
+        boolean materialChanged = RgbBlockTransmission.level(oldState) != RgbBlockTransmission.level(newState);
+        boolean propagationChanged = materialChanged || RgbLightAttenuation.propagationChanged(oldState, newState);
         // A flame's age can change before its first scan. Indexing it here without
         // seeding it would make both the near scan and the full scan skip propagation.
         if (!sourceChanged && !propagationChanged) return;
@@ -200,7 +218,7 @@ public final class ClientGameplayLightPredictor {
         }
         if (propagationChanged) ClientHeldLightField.chunkChanged(level, pos.getX() >> 4, pos.getZ() >> 4);
         Region influence = Region.aroundBlock(level, pos);
-        if (propagationChanged && DoorPanel.face(oldState) != DoorPanel.face(newState)) {
+        if (materialChanged || DoorPanel.face(oldState) != DoorPanel.face(newState)) {
             // A sliced additive flood can still have nodes on the far side of the old panel.
             // Replace the affected source's whole flood so other branches finish lighting too.
             removePropagationsIf(task -> {
@@ -240,6 +258,7 @@ public final class ClientGameplayLightPredictor {
                 boolean flowingLava = level.dimension().equals(Level.NETHER) && newState.is(Blocks.LAVA)
                         && !newState.getFluidState().isSource();
                 queueImmediatePropagation(key, nextSource, !flowingLava);
+                if (serverAuthoritative && RendererSettings.rgbMaterialTransmission()) scheduleInfluence(influence);
             } else {
                 removePropagationsIf(task -> task.source.equals(key));
                 // Keep the last complete field visible until the replacement is ready.
@@ -255,12 +274,18 @@ public final class ClientGameplayLightPredictor {
         }
     }
 
+    /** Invalidate even a fully dark field when a new resource pack changes its aperture. */
+    public static void transmissionChanged() {
+        ClientHeldLightField.clear();
+        clearPredictionWork();
+    }
+
     public static void requestRebuild() {
         if (activeLevel == null) {
             return;
         }
         enterServerAuthorityIfAvailable();
-        if (serverAuthoritative) {
+        if (serverAuthoritative && !RendererSettings.rgbMaterialTransmission()) {
             // The server will rebuild from the new rules and stream stable sections. Any old
             // local work uses the previous rules and must not overlay those sections later.
             clearPredictionWork();
@@ -307,6 +332,7 @@ public final class ClientGameplayLightPredictor {
         // A previous rule may have suppressed an emitter entirely, so it will not be in
         // `sources`. Revisit loaded nearby chunks on the next tick as well.
         centerKnown = false;
+        scanAllLoaded = true;
     }
 
     /** Re-extract already-built terrain when switching between pure and RGB presentation. */
@@ -615,6 +641,7 @@ public final class ClientGameplayLightPredictor {
         queuedRebuilds.clear();
         nearbyCorrections.clear();
         centerKnown = false;
+        scanAllLoaded = true;
         ClientGameplayLightField.clearLocal();
     }
 
@@ -648,7 +675,10 @@ public final class ClientGameplayLightPredictor {
         // addFirst in outer-to-inner order puts the player's own chunk ahead of the
         // potentially large FIFO accumulated while an existing world was loading.
         var player = Minecraft.getInstance().player;
+        boolean includeLoaded = scanAllLoaded && RendererSettings.rgbMaterialTransmission();
+        scanAllLoaded = false;
         int radiusLimit = player != null ? 5 : CHUNK_RADIUS;
+        if (includeLoaded && player != null) radiusLimit = Minecraft.getInstance().options.getEffectiveRenderDistance() + 3;
         for (int radius = radiusLimit; radius >= 0; radius--) {
             for (int offsetZ = -radius; offsetZ <= radius; offsetZ++) {
                 for (int offsetX = -radius; offsetX <= radius; offsetX++) {
@@ -660,7 +690,7 @@ public final class ClientGameplayLightPredictor {
                     LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
                     if (chunk == null) continue;
                     boolean preview = player != null && nearbyEmitterChunk(chunk, player);
-                    if (radius <= CHUNK_RADIUS || preview) {
+                    if (includeLoaded || radius <= CHUNK_RADIUS || preview) {
                         enqueueScan(level, chunk, true);
                         if (preview) requestNearbyEmitters(scans.get(new ChunkKey(chunkX, chunkZ)), player);
                     }
@@ -1237,7 +1267,7 @@ public final class ClientGameplayLightPredictor {
     }
 
     private static boolean regionSourcesReady(Region region) {
-        if (serverAuthoritative) {
+        if (serverAuthoritative && !RendererSettings.rgbMaterialTransmission()) {
             // Local work now contains only speculative block edits. The server field supplies
             // all pre-existing emitters, so no client chunk source scan is required.
             return true;
@@ -1292,7 +1322,8 @@ public final class ClientGameplayLightPredictor {
     }
 
     private static char sourceFor(BlockState state) {
-        return ClientRgbVisualLightSource.packedFor(state);
+        return serverAuthoritative && RendererSettings.rgbMaterialTransmission()
+                ? ClientRgbVisualLightSource.ruleEmission(state) : ClientRgbVisualLightSource.packedFor(state);
     }
 
     private static int getPacked(int x, int y, int z) {
@@ -1603,6 +1634,7 @@ public final class ClientGameplayLightPredictor {
         private final Map<ClientGameplayLightField.SectionCoordinate, char[]> staged = new HashMap<>();
         private int phase = SOURCES;
         private int sourceCursor;
+        private boolean materialAffected;
 
         private RebuildTask(SectionKey anchor, Region region) {
             this.anchor = anchor;
@@ -1641,10 +1673,12 @@ public final class ClientGameplayLightPredictor {
                     while (!queue.isEmpty() && consumed < budget) {
                         PropagationNode current = queue.removeFirst();
                         if (current.packed != 0 && loaded(current.position.x, current.position.z)) {
-                            Direction blocked = DoorPanel.face(activeLevel.getBlockState(mutablePos.set(
-                                    current.position.x, current.position.y, current.position.z)));
+                            BlockState origin = activeLevel.getBlockState(mutablePos.set(
+                                    current.position.x, current.position.y, current.position.z));
+                            Direction blocked = ClientRgbVisualLightSource.blockedFace(origin);
+                            Direction nativeBlocked = DoorPanel.face(origin);
                             for (Direction travel : NEIGHBORS) {
-                                if (travel != blocked) propagate(current, travel);
+                                if (travel != blocked) propagate(current, travel, travel == nativeBlocked);
                             }
                         }
                         consumed++;
@@ -1683,6 +1717,10 @@ public final class ClientGameplayLightPredictor {
             int maxX = minX + 15;
             int maxY = Math.min(activeLevel.getMaxY() - 1, minY + 15);
             int maxZ = minZ + 15;
+            if (serverAuthoritative && RendererSettings.rgbMaterialTransmission()) {
+                var section = new ClientGameplayLightField.SectionCoordinate(activeDimension, anchor.x, anchor.y, anchor.z);
+                ClientGameplayLightField.replaceMaterialSection(section, materialAffected, staged.get(section));
+            }
             ClientGameplayLightField.replaceLocalRegion(
                     activeDimension,
                     minX, minY, minZ,
@@ -1692,15 +1730,24 @@ public final class ClientGameplayLightPredictor {
             return true;
         }
 
-        private void propagate(PropagationNode from, Direction travel) {
+        private void propagate(PropagationNode from, Direction travel, boolean nativeBlocksExit) {
             int x = from.position.x + travel.getStepX();
             int y = from.position.y + travel.getStepY();
             int z = from.position.z + travel.getStepZ();
             if (!region.contains(x, y, z) || !activeLevel.isInsideBuildHeight(y) || !loaded(x, z)) return;
             mutablePos.set(x, y, z);
-            int candidate = ClientRgbVisualLightSource.attenuate(
-                    from.packed, activeLevel.getBlockState(mutablePos), travel
-            );
+            BlockState state = activeLevel.getBlockState(mutablePos);
+            int transmission = RgbBlockTransmission.level(state);
+            float tuning = ClientLightingWorldRules.tuning().attenuationMultiplier();
+            int candidate = ClientRgbVisualLightSource.enter(from.packed, state, travel, tuning, transmission);
+            if (!materialAffected && (transmission >= 0 || nativeBlocksExit)) {
+                int nativeLight = nativeBlocksExit ? 0 : RgbLightAttenuation.enter(from.packed, state, travel, tuning);
+                if (candidate != nativeLight) {
+                    int previous = stagedAt(x, y, z);
+                    materialAffected = PackedRgbLight.componentMax(previous, candidate)
+                            != PackedRgbLight.componentMax(previous, nativeLight);
+                }
+            }
             if (candidate != 0 && setMax(x, y, z, candidate)) {
                 queue.add(new PropagationNode(new BlockKey(x, y, z), candidate));
             }
@@ -1746,7 +1793,7 @@ public final class ClientGameplayLightPredictor {
             while (!queue.isEmpty() && consumed < budget) {
                 PropagationNode current = queue.removeFirst();
                 if (current.packed != 0 && loaded(current.position.x, current.position.z)) {
-                    Direction blocked = DoorPanel.face(activeLevel.getBlockState(mutablePos.set(
+                    Direction blocked = ClientRgbVisualLightSource.blockedFace(activeLevel.getBlockState(mutablePos.set(
                             current.position.x, current.position.y, current.position.z)));
                     for (Direction travel : NEIGHBORS) {
                         if (travel != blocked) propagate(current, travel);
@@ -1764,9 +1811,10 @@ public final class ClientGameplayLightPredictor {
             int z = from.position.z + travel.getStepZ();
             if (activeLevel == null || !activeLevel.isInsideBuildHeight(y) || !loaded(x, z)) return;
             mutablePos.set(x, y, z);
-            int candidate = ClientRgbVisualLightSource.attenuate(
-                    from.packed, activeLevel.getBlockState(mutablePos), travel
-            );
+            BlockState state = activeLevel.getBlockState(mutablePos);
+            int transmission = RgbBlockTransmission.level(state);
+            float tuning = ClientLightingWorldRules.tuning().attenuationMultiplier();
+            int candidate = ClientRgbVisualLightSource.enter(from.packed, state, travel, tuning, transmission);
             int previous = getLocalPacked(x, y, z);
             int next = PackedRgbLight.componentMax(previous, candidate);
             if (candidate != 0 && next != previous && setPacked(x, y, z, next)) {

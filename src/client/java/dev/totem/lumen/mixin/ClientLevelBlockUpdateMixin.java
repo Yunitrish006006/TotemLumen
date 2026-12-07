@@ -4,7 +4,6 @@ import dev.totem.lumen.integration.FluidRenderGeometryCache;
 import dev.totem.lumen.integration.SceneExtractionBridge;
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
 import dev.totem.lumen.integration.RasterLightingScene;
-import dev.totem.lumen.integration.RgbDoorScene;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -42,7 +41,6 @@ abstract class ClientLevelBlockUpdateMixin {
     @Inject(method = "setBlocksDirty", at = @At("HEAD"))
     private void totemLumen$onStateChanged(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
         if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) {
-            RgbDoorScene.blockChanged((ClientLevel) (Object) this, pos, oldState, newState);
             ClientGameplayLightPredictor.onBlockChanged((ClientLevel) (Object) this, pos, oldState, newState);
         }
         RasterLightingScene.onBlockChanged((ClientLevel) (Object) this, pos);

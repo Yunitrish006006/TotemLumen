@@ -10,7 +10,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 
 /** Asymmetric stitched fixture exercises all three projection axes, both windings and rotated UVs. */
@@ -45,33 +44,11 @@ public final class LumiaPanelMaskVerifier {
                 LumiaPanelMasks.projectQuad(words, face.getAxis(), quad, image, 0);
                 expected[1] = 1 << (16 + (reverse ? 9 : 6));
                 if (!Arrays.equals(words, expected)) throw new AssertionError("Incorrect panel coverage for " + face);
-
-                var frame = RgbDoorMasks.Frame.copy(image, 32, 16, 0);
-                var faces = new ArrayList<RgbDoorMasks.Face>();
-                LumiaPanelMasks.projectTriangles(face.getAxis(), quad, triangle -> faces.add(new RgbDoorMasks.Face(triangle, frame)));
-                var panel = new RgbDoorMasks.Panel(face.getAxis(), faces.toArray(RgbDoorMasks.Face[]::new));
-                double panelU = reverse ? 9.5 / 16 : 1 - 9.5 / 16;
-                if (!blocks(panel, panelU, 7.5 / 32) || blocks(panel, panelU, 6.5 / 32))
-                    throw new AssertionError("Adjacent native-resolution panel pixels merged for " + face);
-                double transparentU = reverse ? 11.5 / 16 : 1 - 11.5 / 16;
-                if (blocks(panel, transparentU, 11.5 / 32))
-                    throw new AssertionError("RGB mask treated an alpha-127 cutout as opaque");
-                image.setPixel(7, 9, 0);
-                if (!blocks(panel, panelU, 7.5 / 32)) throw new AssertionError("RGB mask retained mutable sprite data");
-                image.setPixel(7, 9, 0x80ffffff);
             }
         }
         var masks = new LumiaPanelMasks();
         Object first = new Object();
         if (!masks.observeModels(first) || masks.observeModels(first) || !masks.observeModels(new Object()))
             throw new AssertionError("Panel silhouette cache must follow baked model reloads");
-    }
-
-    private static boolean blocks(RgbDoorMasks.Panel panel, double u, double v) {
-        return switch (panel.axis()) {
-            case X -> panel.blocks(.1875, v, u);
-            case Y -> panel.blocks(u, .1875, v);
-            case Z -> panel.blocks(u, v, .1875);
-        };
     }
 }

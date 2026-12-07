@@ -23,6 +23,10 @@ public final class ClientGameplayLightField {
     private static final Map<String, Long> SERVER_REVISIONS = new ConcurrentHashMap<>();
     /** Local prediction is preferred until the matching stable server section arrives. */
     private static final Map<Key, char[]> LOCAL_SECTIONS = new ConcurrentHashMap<>();
+    // A completed client flood can differ from server gameplay where a resource-pack material transmits light.
+    // DARK is a deliberate replacement for a lit server section and shares its storage across empty results.
+    private static final char[] DARK = new char[4096];
+    private static final Map<Key, char[]> materialSections = new ConcurrentHashMap<>();
     /** A server section can only be overlaid by a local world change after its last packet. */
     private static final Set<Key> authoritativeSections = new java.util.HashSet<>();
     private static final Map<Key, Long> speculativeSections = new HashMap<>();
@@ -146,6 +150,7 @@ public final class ClientGameplayLightField {
     public static synchronized void clear() {
         SECTIONS.clear();
         SERVER_REVISIONS.clear();
+        materialSections.clear();
         LOCAL_SECTIONS.clear();
         authoritativeSections.clear();
         speculativeSections.clear();
@@ -166,6 +171,7 @@ public final class ClientGameplayLightField {
     public static synchronized void clearDimension(String dimension) {
         SECTIONS.keySet().removeIf(key -> key.dimension.equals(dimension));
         SERVER_REVISIONS.remove(dimension);
+        materialSections.keySet().removeIf(key -> key.dimension.equals(dimension));
         LOCAL_SECTIONS.keySet().removeIf(key -> key.dimension.equals(dimension));
         authoritativeSections.removeIf(key -> key.dimension.equals(dimension));
         speculativeSections.keySet().removeIf(key -> key.dimension.equals(dimension));
@@ -350,6 +356,12 @@ public final class ClientGameplayLightField {
                 merged.put(entry.getKey(), entry.getValue());
             }
         }
+        materialSections.forEach((key, values) -> {
+            if (key.dimension.equals(dimension)) {
+                if (values == DARK) merged.remove(key);
+                else merged.put(key, values);
+            }
+        });
         List<GpuSection> result = new ArrayList<>();
         for (Map.Entry<Key, char[]> entry : merged.entrySet()) {
             Key key = entry.getKey();
@@ -383,6 +395,20 @@ public final class ClientGameplayLightField {
     }
 
     public record SectionCoordinate(String dimension, int x, int y, int z) {
+    }
+
+    /** Immutable completed section. Only sections whose sources encounter changed material transmission override gameplay. */
+    static synchronized void replaceMaterialSection(SectionCoordinate section, boolean affected, char[] values) {
+        Key key = new Key(section.dimension, section.x, section.y, section.z);
+        char[] next = affected ? (values == null ? DARK : values) : null;
+        char[] previous = materialSections.get(key);
+        if (java.util.Arrays.equals(previous, next)) return;
+        if (next == null) materialSections.remove(key);
+        else materialSections.put(key, next);
+        char[] baseline = LOCAL_SECTIONS.get(key);
+        if (baseline == null) baseline = SECTIONS.get(key);
+        markSectionReplacement(key, previous == null ? baseline : previous, next == null ? baseline : next);
+        finishLocalBatch(true);
     }
 
     /** Permit a local edit to predict until the server next publishes each affected section. */
@@ -583,9 +609,9 @@ public final class ClientGameplayLightField {
     public static synchronized void clearLocal() {
         speculativeSections.clear();
         speculationExpiries.clear();
-        if (LOCAL_SECTIONS.isEmpty()) {
-            return;
-        }
+        if (LOCAL_SECTIONS.isEmpty() && materialSections.isEmpty()) return;
+        materialSections.forEach((key, values) -> markSectionReplacement(key, values, SECTIONS.get(key)));
+        materialSections.clear();
         LOCAL_SECTIONS.forEach((key, values) -> markSectionReplacement(key, values, SECTIONS.get(key)));
         LOCAL_SECTIONS.clear();
         revision++;
@@ -595,6 +621,12 @@ public final class ClientGameplayLightField {
     /** Discard only the unloaded chunk's cached prediction, leaving distant RGB light intact. */
     public static synchronized void clearLocalChunk(String dimension, int chunkX, int chunkZ) {
         boolean changed = false;
+        for (Key key : List.copyOf(materialSections.keySet())) {
+            if (key.dimension.equals(dimension) && key.x == chunkX && key.z == chunkZ) {
+                markSectionReplacement(key, materialSections.remove(key), SECTIONS.get(key));
+                changed = true;
+            }
+        }
         for (Key key : List.copyOf(LOCAL_SECTIONS.keySet())) {
             if (key.dimension.equals(dimension) && key.x == chunkX && key.z == chunkZ) {
                 markSectionReplacement(key, LOCAL_SECTIONS.remove(key), SECTIONS.get(key));
@@ -665,7 +697,8 @@ public final class ClientGameplayLightField {
             if ((x & 15) == 15 || (y & 15) == 15 || (z & 15) == 15) return false;
             String dim = activeDimension;
             int sx = x >> 4, sy = y >> 4, sz = z >> 4;
-            if (sectionValues(dim, sx, sy, sz) != null) return false;
+            char[] section = sectionValues(dim, sx, sy, sz);
+            if (section != null && section != DARK) return false;
             var held = ClientHeldLightField.visible;
             return held.sections().isEmpty() || !held.dimension().equals(dim)
                     || !held.sections().containsKey(net.minecraft.core.SectionPos.asLong(sx, sy, sz));
@@ -684,7 +717,8 @@ public final class ClientGameplayLightField {
                 this.y = y;
                 this.z = z;
                 Key key = new Key(dimension, x, y, z);
-                values = LOCAL_SECTIONS.get(key);
+                values = materialSections.get(key);
+                if (values == null) values = LOCAL_SECTIONS.get(key);
                 if (values == null) {
                     values = SECTIONS.get(key);
                 }
