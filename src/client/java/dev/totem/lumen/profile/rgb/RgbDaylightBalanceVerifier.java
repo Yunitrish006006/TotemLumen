@@ -11,6 +11,7 @@ public final class RgbDaylightBalanceVerifier {
     }
 
     public static void main(String[] args) {
+        verifyTerrainSampling();
         verifySmoothedSkyVertices();
         verifyVanillaDaylight();
         verifyTorchLift();
@@ -49,6 +50,28 @@ public final class RgbDaylightBalanceVerifier {
             if (rainyNoonSky != rainyNoonWithTorch) {
                 throw new AssertionError("A torch brightened a sky-lit rainy noon surface");
             }
+        }
+    }
+
+    private static void verifyTerrainSampling() {
+        String dimension = "minecraft:overworld";
+        var pos = new net.minecraft.core.BlockPos(0, 64, 0);
+        var east = net.minecraft.core.Direction.EAST;
+        ClientGameplayLightField.setActiveDimension(dimension);
+        try {
+            // Only the cell outside the east face contains light.
+            ClientGameplayLightField.setLocalPacked(dimension, 1, 64, 0, PackedRgbLight.packRgba(15, 0, 0, 15));
+            ClientGameplayLightField.finishLocalBatch(true);
+            var light = ClientGameplayLightField.localSampler();
+            float[] sample = new float[3];
+            VanillaRgbLighting.sampleFace(light, pos, east, 0, sample);
+            if (sample[0] != 1 || sample[1] != 0 || sample[2] != 0)
+                throw new AssertionError("Flat sampling lost the adjacent red light");
+            VanillaRgbLighting.sampleRgbAt(1, 64, 0, light, sample);
+            if (sample[0] != 0.125f || sample[1] != 0 || sample[2] != 0)
+                throw new AssertionError("A vertex at the corner must blend eight cells");
+        } finally {
+            ClientGameplayLightField.clear();
         }
     }
 
