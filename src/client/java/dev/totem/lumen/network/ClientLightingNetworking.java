@@ -2,6 +2,8 @@ package dev.totem.lumen.network;
 
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.gui.ClientServerLightingViewState;
+import dev.totem.lumen.gui.LightingWrenchScreen;
+import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.integration.ClientGameplayLightField;
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
 import dev.totem.lumen.integration.RgbDoorScene;
@@ -21,6 +23,14 @@ public final class ClientLightingNetworking {
     private ClientLightingNetworking() {}
 
     public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.Open.TYPE, (payload, context) -> {
+            var client = context.client();
+            var screen = client.gui.screen();
+            if (client.player != null && LightingWrenchItem.isWrench(client.player.getMainHandItem())
+                    && (screen == null || screen instanceof LightingWrenchScreen)) {
+                client.gui.setScreen(new LightingWrenchScreen(payload));
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(LightingWorldRulesPayload.TYPE,
                 (payload, context) -> applyWorldRules(payload));
         ClientPlayNetworking.registerGlobalReceiver(HeldLightPolicyPayload.TYPE, (payload, context) ->

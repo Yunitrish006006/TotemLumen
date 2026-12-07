@@ -32,15 +32,11 @@ public final class TotemLumenVideoSettingsIntegration {
 
     public static void addDisplayControls(VideoSettingsScreen screen, OptionsList list) {
         Minecraft client = Minecraft.getInstance();
-        Button preview = Button.builder(
-                Component.translatable("screen.totem-lumen.server_preview.entry"),
-                ignored -> client.gui.setScreen(new ServerLightingPreviewScreen(screen))
-        ).bounds(0, 0, 150, 20).build();
         Button packs = Button.builder(
                 Component.translatable("screen.totem-lumen.server_packs.entry"),
                 ignored -> client.gui.setScreen(new ServerLightingPacksScreen(screen))
-        ).bounds(0, 0, 150, 20).build();
-        list.addSmall(preview, packs);
+        ).bounds(0, 0, 310, 20).build();
+        list.addBig(packs);
         list.addBig(settingButton(
                 () -> Component.translatable("screen.totem-lumen.beta_rendering",
                         Component.translatable(RendererSettings.betaRendering() ? "options.on" : "options.off")),

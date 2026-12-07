@@ -5,6 +5,7 @@
     "GpuDeviceAccessor",
     "LumiaSpritePixelsAccessor",
     "RenderProfileScrollMixin",
+    "LightingWrenchAttackMixin",
     "VulkanDeviceLifetimeMixin",
     "ClientLevelBlockUpdateMixin",
     "FluidRendererCaptureMixin",

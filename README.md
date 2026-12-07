@@ -23,6 +23,18 @@ The server gameplay subsystem never initializes or depends on Vulkan. A dedicate
 
 In Video Settings, turn on **Use Beta Rendering Methods** to prepare Totem Lumen, Raster Ray and Lumia in the background. Each profile has its own status under **Quality & Performance → Render profile**. You can keep playing and switch among the ready profiles while another one compiles. Minecraft Vanilla and Minecraft + RGB Lighting are available immediately. If a saved beta profile is still preparing when you launch the game, Minecraft Vanilla displays the world until that profile is ready.
 
+## Lighting Wrench
+
+Find the Lighting Wrench in the creative Tools & Utilities tab, or use `/totemlumen wrench`. The world owner and server operators can edit lighting for a block type throughout the world.
+
+| Control | Action |
+| --- | --- |
+| Right-click a light source | Pick its emission color from the palette and set its intensity with the alpha slider. Each RGBA channel ranges from 0 to 15. Choose **Preview in world** to try the change. |
+| Left-click | Toggle the temporary pack stored in this wrench. |
+| Shift + left-click | Save this wrench’s rules together as a world data pack. Saving again updates the same pack. |
+
+Use **Video Settings → Lighting Data Packs** to enable a saved pack in a singleplayer world. On a dedicated server, operators can enable it with the vanilla `/datapack` command.
+
 ## Lumia (Beta)
 
 Minecraft rasterizes world geometry at its native view distance. Lumia shades the supported surfaces during those draws, using original textures and tints, directional sunlight, nearby RGB emitters, secondary shadow rays and reflections. The HUD and inventory use the regular Minecraft UI.

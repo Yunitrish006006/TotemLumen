@@ -1,5 +1,6 @@
 package dev.totem.lumen.gui;
 
+import dev.totem.lumen.world.WrenchLightingPacks;
 import com.mojang.blaze3d.Blaze3D;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -453,6 +454,7 @@ public final class ClientLightingPackManager {
     private static boolean managed(String packId) {
         return DEFAULT_PACK_ID.equals(packId)
                 || TEST_PACK_ID.equals(packId)
-                || canEditExisting(packId);
+                || canEditExisting(packId)
+                || WrenchLightingPacks.isWrenchPack(packId);
     }
 }
