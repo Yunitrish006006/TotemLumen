@@ -144,7 +144,10 @@ public final class RgbBlockTransmission {
                 for (int alpha : opacity[axis.ordinal()]) open += 255 - alpha;
                 total += GRID * GRID * 255;
             }
-            return Math.round(15f * open / total);
+            float fraction = (float) open / total;
+            // Allow up to two extra levels, tapering the lift at both ends of the range.
+            float lift = Math.min(2f, Math.min(15f * fraction, 4f * (1f - fraction)));
+            return Math.round(15f * fraction + lift);
         }
     }
 
