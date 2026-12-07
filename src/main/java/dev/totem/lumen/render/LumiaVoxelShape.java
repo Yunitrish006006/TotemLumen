@@ -1,19 +1,17 @@
 package dev.totem.lumen.render;
 
+import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.EnderChestBlock;
-import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
-import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.WallSide;
 
@@ -34,19 +32,10 @@ public final class LumiaVoxelShape {
         }
         if (state.getBlock() instanceof EnderChestBlock) return 243;
         // The six panel IDs name the occupied face. Both tracing modes follow moving blocks.
-        if (state.getBlock() instanceof DoorBlock) {
-            Direction facing = state.getValue(DoorBlock.FACING);
-            if (state.getValue(DoorBlock.OPEN)) {
-                facing = state.getValue(DoorBlock.HINGE) == DoorHingeSide.RIGHT
-                        ? facing.getCounterClockWise() : facing.getClockWise();
-            }
-            return 221 + horizontalIndex(facing.getOpposite());
-        }
-        if (state.getBlock() instanceof TrapDoorBlock) {
-            if (state.getValue(TrapDoorBlock.OPEN))
-                return 221 + horizontalIndex(state.getValue(TrapDoorBlock.FACING).getOpposite());
-            return state.getValue(TrapDoorBlock.HALF) == Half.TOP ? 226 : 225;
-        }
+        Direction panel = DoorPanel.face(state);
+        if (panel == Direction.UP) return 226;
+        if (panel == Direction.DOWN) return 225;
+        if (panel != null) return 221 + horizontalIndex(panel);
         if (state.getBlock() instanceof FenceGateBlock) {
             return 227 + horizontalIndex(state.getValue(FenceGateBlock.FACING))
                     + (state.getValue(FenceGateBlock.OPEN) ? 4 : 0)

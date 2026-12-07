@@ -5,6 +5,8 @@ import dev.totem.lumen.gameplay.light.RgbLightAttenuation;
 import it.unimi.dsi.fastutil.chars.CharArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import dev.totem.lumen.world.DoorPanel;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -117,11 +119,7 @@ public final class ClientHeldLightField {
         long deadline = System.nanoTime() + 2_000_000L;
         for (int remaining = 4096; !pending.isEmpty() && remaining > 0 && System.nanoTime() < deadline; remaining -= 128) {
             var flood = pending.removeFirst();
-            boolean complete = flood.advance((x, y, z, packed) -> {
-                if (!level.isInsideBuildHeight(y) || !level.hasChunkAt(x, z)) return 0;
-                var state = level.getBlockState(sample.set(x, y, z));
-                return state.getLightDampening() >= 15 ? 0 : RgbLightAttenuation.attenuate(packed, state, tuning);
-            }, 128, deadline);
+            boolean complete = flood.advance(ClientHeldLightField::loadedState, tuning, 128, deadline);
             collectChanges(flood, dirty);
             if (!complete) pending.addLast(flood);
         }
@@ -158,6 +156,11 @@ public final class ClientHeldLightField {
         queueMeshes(meshes);
     }
 
+    private static BlockState loadedState(int x, int y, int z) {
+        return level.isInsideBuildHeight(y) && level.hasChunkAt(x, z)
+                ? level.getBlockState(sample.set(x, y, z)) : null;
+    }
+
     private static void collectChanges(Flood flood, Long2ObjectOpenHashMap<BitSet> dirty) {
         flood.changed.forEach((key, cells) -> {
             contributors.computeIfAbsent(key, unused -> new LinkedHashSet<>()).add(flood);
@@ -184,7 +187,7 @@ public final class ClientHeldLightField {
     }
 
     @FunctionalInterface
-    interface Transfer { char enter(int x, int y, int z, char packed); }
+    interface StateLookup { BlockState at(int x, int y, int z); }
 
     static final class Flood {
         final Long2ObjectOpenHashMap<char[]> sections = new Long2ObjectOpenHashMap<>();
@@ -197,16 +200,22 @@ public final class ClientHeldLightField {
             for (Seed seed : seeds) offer(seed.cell.getX(), seed.cell.getY(), seed.cell.getZ(), seed.packed);
         }
 
-        boolean advance(Transfer transfer, int budget, long deadline) {
+        boolean advance(StateLookup states, float tuning, int budget, long deadline) {
             for (int i = 0; i < budget && !positions.isEmpty(); i++) {
                 if ((i & 31) == 0 && System.nanoTime() >= deadline) break;
                 long pos = positions.dequeueLong();
                 char packed = values.dequeueChar();
+                BlockState origin = states.at(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos));
+                if (origin == null) continue;
+                Direction blocked = DoorPanel.face(origin);
                 for (Direction direction : NEIGHBORS) {
+                    if (direction == blocked) continue;
                     int x = BlockPos.getX(pos) + direction.getStepX();
                     int y = BlockPos.getY(pos) + direction.getStepY();
                     int z = BlockPos.getZ(pos) + direction.getStepZ();
-                    char candidate = transfer.enter(x, y, z, packed);
+                    BlockState destination = states.at(x, y, z);
+                    if (destination == null || destination.getLightDampening() >= 15) continue;
+                    char candidate = RgbLightAttenuation.enter(packed, destination, direction, tuning);
                     if (candidate != 0) offer(x, y, z, candidate);
                 }
             }

@@ -4,6 +4,7 @@ import dev.totem.lumen.gameplay.light.GameplayLightSource;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import dev.totem.lumen.gameplay.light.RgbLightAttenuation;
 import dev.totem.lumen.world.LightingWorldRule;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,8 +36,8 @@ public final class ClientRgbVisualLightSource {
     }
 
     /** Slightly steeper visual falloff; gameplay and the source cell keep their own strengths. */
-    static char attenuate(int packed, BlockState destination) {
-        return RgbLightAttenuation.attenuate(packed, destination,
+    static char attenuate(int packed, BlockState destination, Direction travel) {
+        return RgbLightAttenuation.enter(packed, destination, travel,
                 ClientLightingWorldRules.tuning().attenuationMultiplier());
     }
 

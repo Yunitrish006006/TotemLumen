@@ -1,10 +1,36 @@
 package dev.totem.lumen.gameplay.light;
 
+import net.minecraft.SharedConstants;
+import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class RgbLightAttenuationTest {
+    @Test
+    void movingPanelsInvalidateTheFieldAndBlockOnlyTheOccupiedFace() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var closed = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+        var open = closed.setValue(DoorBlock.OPEN, true);
+        int light = PackedRgbLight.packRgba(15, 8, 2, 14);
+        assertEquals(closed.getLightDampening(), open.getLightDampening());
+        assertTrue(RgbLightAttenuation.propagationChanged(closed, open));
+        assertTrue(RgbLightAttenuation.propagationChanged(open, closed));
+        assertFalse(RgbLightAttenuation.propagationChanged(closed, closed.setValue(DoorBlock.POWERED, true)));
+        assertEquals(0, RgbLightAttenuation.enter(light, closed, Direction.EAST, 1));
+        assertEquals(RgbLightAttenuation.attenuate(light, open),
+                RgbLightAttenuation.enter(light, open, Direction.EAST, 1));
+        var hatch = Blocks.IRON_TRAPDOOR.defaultBlockState();
+        assertTrue(RgbLightAttenuation.propagationChanged(hatch, hatch.setValue(TrapDoorBlock.OPEN, true)));
+    }
+
     @Test
     void clientAndServerUseTheSameRadialDistanceScale() {
         assertEquals(18, RgbLightAttenuation.ROUND_STEPS.size());

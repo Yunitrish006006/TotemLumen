@@ -34,15 +34,15 @@ abstract class ClientLevelBlockUpdateMixin {
     ) {
         if (RendererSettings.rendererEnabled()) FluidRenderGeometryCache.invalidateNeighborhood(pos);
         SceneExtractionBridge.onBlockChanged(pos, updateFlags);
-        if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) {
-            ClientGameplayLightPredictor.onBlockChanged((ClientLevel) (Object) this, pos, oldState, newState);
-        }
     }
 
     // Level.setBlock invokes this for each actual state transition, including
     // neighbor shape corrections with flags that suppress sendBlockUpdated.
     @Inject(method = "setBlocksDirty", at = @At("HEAD"))
     private void totemLumen$onStateChanged(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
+        if (RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) {
+            ClientGameplayLightPredictor.onBlockChanged((ClientLevel) (Object) this, pos, oldState, newState);
+        }
         RasterLightingScene.onBlockChanged((ClientLevel) (Object) this, pos);
     }
 }

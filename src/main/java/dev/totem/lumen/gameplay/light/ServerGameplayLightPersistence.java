@@ -32,7 +32,7 @@ import java.util.zip.GZIPOutputStream;
 final class ServerGameplayLightPersistence {
     private static final int MAGIC = 0x544C5247; // TLRG
     private static final int FORMAT_VERSION = 1;
-    private static final int SOLVER_VERSION = 2;
+    private static final int SOLVER_VERSION = 3;
     private static final int MAX_SOURCES = 1_000_000;
     private static final int MAX_SECTIONS = 65_536;
     private static final long MAX_COMPRESSED_BYTES = 256L * 1024L * 1024L;

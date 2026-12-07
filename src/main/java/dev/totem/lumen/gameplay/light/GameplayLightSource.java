@@ -2,6 +2,7 @@ package dev.totem.lumen.gameplay.light;
 
 import dev.totem.lumen.world.LightingWorldRule;
 import dev.totem.lumen.world.LightingWorldRulesReloadListener;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,6 +36,11 @@ public final class GameplayLightSource {
 
     public static char attenuate(int packed, BlockState state) {
         return RgbLightAttenuation.attenuate(packed, state,
+                LightingWorldRulesReloadListener.currentTuning().attenuationMultiplier());
+    }
+
+    public static char attenuate(int packed, BlockState state, Direction travel) {
+        return RgbLightAttenuation.enter(packed, state, travel,
                 LightingWorldRulesReloadListener.currentTuning().attenuationMultiplier());
     }
 }
