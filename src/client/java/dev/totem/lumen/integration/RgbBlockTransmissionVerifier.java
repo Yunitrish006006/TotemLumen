@@ -15,28 +15,37 @@ public final class RgbBlockTransmissionVerifier {
                 texture.setPixel(8 + x, y, 0xffffffff);
             paint(coverage, axis, 1, texture, 8, 255);
             paint(coverage, axis, 1, texture, 8, 255);
-            expect(coverage.level(axis), 8, "half-open cutout including its back face");
+            expect(coverage.level(axis), 9, "half-open cutout including its back face");
             coverage = new RgbBlockTransmission.Coverage();
             paint(coverage, axis, 1, texture, 0, 255);
             expect(coverage.level(axis), 15, "fully transparent frame");
 
-            for (int alpha : new int[]{0, 64, 128, 192, 255}) {
+            int[] alphaSamples = {0, 64, 128, 192, 255};
+            int[] transmissionLevels = {15, 13, 9, 5, 0};
+            for (int i = 0; i < alphaSamples.length; i++) {
+                int alpha = alphaSamples[i];
                 for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++)
                     texture.setPixel(x, y, alpha << 24);
                 coverage = new RgbBlockTransmission.Coverage();
                 for (var direction : Direction.Axis.values()) paint(coverage, direction, 1, texture, 0, 255);
-                int expected = Math.round((255 - alpha) * (15f / 255));
+                int expected = transmissionLevels[i];
                 expect(coverage.level(null), expected, "whole block with alpha " + alpha);
                 expect(coverage.level(axis), expected, "closed panel with alpha " + alpha);
             }
 
             var tinted = new RgbBlockTransmission.Coverage();
             paint(tinted, axis, 1, texture, 0, 128);
-            expect(tinted.level(axis), 7, "semi-transparent emitted quad over an opaque sprite");
+            expect(tinted.level(axis), 9, "semi-transparent emitted quad over an opaque sprite");
             var open = new RgbBlockTransmission.Coverage();
             // Once the opaque panel swings aside its edge occupies only one column of the doorway.
             paint(open, axis, .125f, texture, 0, 255);
-            expect(open.level(axis), 13, "rotated solid panel leaves a broad opening");
+            expect(open.level(axis), 14, "rotated solid panel leaves a broad opening");
+
+            for (int y = 0; y < 3; y++) for (int x = 0; x < 4; x++)
+                texture.setPixel(x, y, 0);
+            var window = new RgbBlockTransmission.Coverage();
+            paint(window, axis, 1, texture, 0, 255);
+            expect(window.level(axis), 4, "window covering 12 of 64 samples");
         }
     }
 

@@ -144,7 +144,9 @@ public final class RgbBlockTransmission {
                 for (int alpha : opacity[axis.ordinal()]) open += 255 - alpha;
                 total += GRID * GRID * 255;
             }
-            return Math.round(15f * open / total);
+            float fraction = (float) open / total;
+            // Lift partial openings by at most 1.875 levels before rounding.
+            return Math.round(15f * fraction * (1f + 0.5f * (1f - fraction)));
         }
     }
 
