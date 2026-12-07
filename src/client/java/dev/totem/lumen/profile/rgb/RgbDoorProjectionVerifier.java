@@ -1,6 +1,7 @@
 package dev.totem.lumen.profile.rgb;
 
 import dev.totem.lumen.integration.RgbDoorMasks;
+import dev.totem.lumen.integration.RgbMaterialGeometry;
 import net.minecraft.core.Direction;
 import org.joml.Vector3d;
 
@@ -12,6 +13,7 @@ final class RgbDoorProjectionVerifier {
     private RgbDoorProjectionVerifier() {}
 
     static void verify() {
+        verifyMovingModelProjection();
         var source = new Vector3d(.45, .55, 0);
         var edges = rectangle(.482, .506, .508, .529);
         double area = 0, litArea = 0;
@@ -59,6 +61,41 @@ final class RgbDoorProjectionVerifier {
         }
         if (receiver(false).project(source, new Vector3d(0,0,1), Direction.Axis.Z, 0, dense))
             throw new AssertionError("Dense projection exceeded the fragment budget without falling back");
+    }
+
+    private static void verifyMovingModelProjection() {
+        // An in-flight payload is translated by a quarter block. Its sloped face has one
+        // edge nearer the emitter, so the receiving wall sees a trapezoid.
+        var source = new Vector3d(.5, .5, 0);
+        var origin = new Vector3d(.25, 0, 1);
+        var face = List.of(new RgbMaterialGeometry.Edge(.125,.4375,0, .375,.4375,.25),
+                new RgbMaterialGeometry.Edge(.375,.4375,.25, .375,.5625,.25),
+                new RgbMaterialGeometry.Edge(.375,.5625,.25, .125,.5625,0),
+                new RgbMaterialGeometry.Edge(.125,.5625,0, .125,.4375,0));
+        var center = new Vector3d(.25,.5,.125).add(origin);
+        var half = new Vector3d(.125,.0625,.125);
+        double shadow = 0;
+        for (boolean upper : new boolean[]{false, true}) {
+            var tri = receiver(upper);
+            if (!tri.reaches(source, center, half.length()) || !tri.project(source, origin, center, half, face))
+                throw new AssertionError("Translated sloped payload failed to project");
+            for (var cell : tri.cells) {
+                double u = 0, v = 0, twiceArea = 0;
+                var points = cell.vertices();
+                for (int i = 0; i < points.size(); i++) {
+                    var a = points.get(i);
+                    var b = points.get((i + 1) % points.size());
+                    u += a.u(); v += a.v();
+                    twiceArea += a.u()*b.v() - b.u()*a.v();
+                }
+                u /= points.size();
+                v /= points.size();
+                double verticalRadius = .125 - .025 * (u - .25) / .45;
+                if (u > .25 && u < .70 && Math.abs(v-.5) < verticalRadius) shadow += twiceArea*.5;
+            }
+        }
+        if (Math.abs(shadow - .45*(.25+.20)*.5) > 1e-8)
+            throw new AssertionError("Wrong translated model silhouette area: " + shadow);
     }
 
     private static RgbDoorProjection.Triangle receiver(boolean upper) {

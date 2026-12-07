@@ -6,7 +6,7 @@ import dev.totem.lumen.integration.ClientLightingWorldRules;
 import dev.totem.lumen.integration.RgbDoorRay;
 import dev.totem.lumen.integration.RgbDoorScene;
 
-/** Direct colored block light crossing a textured panel. All coordinates are world-space. */
+/** Direct colored block light crossing a textured mechanism. All coordinates are world-space. */
 public final class RgbDoorLighting {
     public static final long NO_CHANGE = -1L;
     private static final float MAX_PRODUCT = 225f;
@@ -24,14 +24,17 @@ public final class RgbDoorLighting {
             double reach = PackedRgbLight.alpha(source.packed()) + radius + 3;
             if (length2 > reach * reach) continue;
             for (var panel : scene.panels()) {
-                double px = panel.x() + .5 - source.x();
-                double py = panel.y() + .5 - source.y();
-                double pz = panel.z() + .5 - source.z();
+                if (source.owns(panel)) continue;
+                var box = panel.material().envelope();
+                double px = panel.x() + (box.minX + box.maxX) * .5 - source.x();
+                double py = panel.y() + (box.minY + box.maxY) * .5 - source.y();
+                double pz = panel.z() + (box.minZ + box.maxZ) * .5 - source.z();
                 double t = length2 == 0 ? 0 : Math.clamp((px * dx + py * dy + pz * dz) / length2, 0, 1);
                 px -= t * dx;
                 py -= t * dy;
                 pz -= t * dz;
-                double extent = radius + .867;
+                double extent = radius + .5 * Math.sqrt(box.getXsize()*box.getXsize()
+                        + box.getYsize()*box.getYsize() + box.getZsize()*box.getZsize());
                 if (px * px + py * py + pz * pz <= extent * extent) return true;
             }
         }
@@ -61,7 +64,8 @@ public final class RgbDoorLighting {
             }
             int hit = RgbDoorRay.MISS;
             for (var panel : scene.panels()) {
-                int next = RgbDoorRay.test(panel.state(), panel.x(), panel.y(), panel.z(),
+                if (source.owns(panel)) continue;
+                int next = RgbDoorRay.test(panel,
                         source.x(), source.y(), source.z(), x, y, z);
                 hit = Math.max(hit, next);
                 if (hit == RgbDoorRay.BLOCKED) break;

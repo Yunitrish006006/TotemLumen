@@ -4,7 +4,7 @@ import dev.totem.lumen.world.DoorPanel;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Tests a light segment against the native-resolution cutout columns of a hinged door or trapdoor. */
+/** Classifies a world-space light segment against a translated material snapshot. */
 public final class RgbDoorRay {
     public static final int MISS = 0;
     public static final int OPENING = 1;
@@ -44,17 +44,32 @@ public final class RgbDoorRay {
 
     private RgbDoorRay() {}
 
-    public static int test(BlockState state, int cellX, int cellY, int cellZ,
+    public static int test(RgbDoorScene.Panel panel,
                            double fromX, double fromY, double fromZ, double toX, double toY, double toZ) {
-        return test(state, cellX, cellY, cellZ, fromX, fromY, fromZ, toX, toY, toZ, RgbDoorMasks.panel(state));
+        double x = fromX - panel.x(), y = fromY - panel.y(), z = fromZ - panel.z();
+        double ex = toX - panel.x(), ey = toY - panel.y(), ez = toZ - panel.z();
+        if (x == ex && y == ey && z == ez) return MISS;
+        var material = panel.material();
+        if (!RgbMaterialGeometry.intersectsBounds(material.envelope(), x, y, z, ex, ey, ez)) return MISS;
+        // A shaft can occupy a narrow strip while vanilla block light still treats its whole
+        // cell as occluding. Empty space around the model must restore the same direct source.
+        if (!RgbMaterialGeometry.intersectsBounds(material.bounds(), x, y, z, ex, ey, ez)) return OPENING;
+        var face = DoorPanel.face(panel.state());
+        var slab = face == null ? null : material.slabMask(face);
+        if (slab != null) return Math.max(OPENING, test(face, x, y, z, ex, ey, ez, slab));
+        return material.blocksWithinBounds(x, y, z, ex, ey, ez) ? BLOCKED : OPENING;
     }
 
     static int test(BlockState state, int cellX, int cellY, int cellZ,
                     double fromX, double fromY, double fromZ, double toX, double toY, double toZ, RgbDoorMasks.Panel panel) {
-        Direction face = DoorPanel.face(state);
+        return test(DoorPanel.face(state), fromX-cellX, fromY-cellY, fromZ-cellZ,
+                toX-cellX, toY-cellY, toZ-cellZ, panel);
+    }
+
+    private static int test(Direction face, double x, double y, double z,
+                            double ex, double ey, double ez, RgbDoorMasks.Panel panel) {
         if (face == null) return MISS;
-        double x = fromX - cellX, y = fromY - cellY, z = fromZ - cellZ;
-        double dx = toX - fromX, dy = toY - fromY, dz = toZ - fromZ;
+        double dx = ex-x, dy = ey-y, dz = ez-z;
         if (dx == 0 && dy == 0 && dz == 0) return MISS;
 
         Direction.Axis axis = face.getAxis();

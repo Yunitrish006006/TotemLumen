@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.LongAdder;
 
-/** Bake sharp door openings into the ordinary RGB terrain mesh, after native culling and shading. */
+/** Bake textured mechanism shadows into the ordinary RGB terrain mesh after culling and shading. */
 public final class RgbDoorMesh {
     public static final long UNTESTED = Long.MIN_VALUE;
     private static final int COARSE_SAMPLES_PER_BLOCK = 4;

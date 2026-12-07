@@ -2,31 +2,16 @@ package dev.totem.lumen.integration;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.totem.lumen.mixin.LumiaSpritePixelsAccessor;
-import dev.totem.lumen.world.DoorPanel;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.TrapDoorBlock;
-import net.minecraft.world.level.block.state.BlockState;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.BitSet;
-import java.util.EnumMap;
-import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.List;
 import java.util.LinkedHashSet;
 
 /** Native-resolution alpha masks for RGB. Only the extracting client thread reads the stitched sprites. */
 public final class RgbDoorMasks {
-    private static WeakReference<BlockStateModelSet> lastModels = new WeakReference<>(null);
-    private static volatile Map<BlockState, Panel> panels = Map.of();
-
     record Frame(int width, int height, BitSet opaque, List<Edge> uvEdges) {
         Frame(int width, int height, BitSet opaque) {
             this(width, height, opaque, nativeEdges(width, height, opaque));
@@ -57,7 +42,7 @@ public final class RgbDoorMasks {
     private static final List<Edge> RECTANGLE = List.of(new Edge(0, 0, 1, 0), new Edge(1, 0, 1, 1),
             new Edge(0, 1, 1, 1), new Edge(0, 0, 0, 1));
 
-    static final class Panel {
+    public static final class Panel {
         private final Direction.Axis axis;
         private final Face[] faces;
         private final List<Edge> outline;
@@ -67,6 +52,7 @@ public final class RgbDoorMasks {
             this.outline = buildOutline(faces);
         }
         Face[] faces() { return faces; }
+        public List<Edge> outline() { return outline; }
         Direction.Axis axis() { return axis; }
 
         boolean blocks(double x, double y, double z) {
@@ -79,21 +65,6 @@ public final class RgbDoorMasks {
             }
             return false;
         }
-
-        static Panel copy(BlockStateModel model, Direction.Axis axis, Map<SpriteContents, Frame> sprites) {
-            var faces = new ArrayList<Face>();
-            LumiaPanelMasks.visitPanelQuads(model, axis, quad -> {
-                Frame frame = sprites.computeIfAbsent(quad.materialInfo().sprite().contents(), Frame::copy);
-                LumiaPanelMasks.projectTriangles(axis, quad, triangle -> faces.add(new Face(triangle, frame)));
-            });
-            return faces.isEmpty() ? null : new Panel(axis, faces.toArray(Face[]::new));
-        }
-    }
-
-    /** A null outline means the renderer should use its bounded sampling fallback. */
-    public static List<Edge> outline(BlockState state) {
-        Panel panel = panel(state);
-        return panel == null ? RECTANGLE : panel.outline;
     }
 
     private static List<Edge> buildOutline(Face[] faces) {
@@ -135,7 +106,7 @@ public final class RgbDoorMasks {
                 ? 1 << (x + 2 * y) : 0;
     }
 
-    /** Extract straight runs of alpha transitions once per unique stitched sprite, shared by door states. */
+    /** Extract straight runs of alpha transitions once per unique stitched sprite, shared by captured models. */
     private static List<Edge> nativeEdges(int w, int h, BitSet opaque) {
         if (opaque.isEmpty() || opaque.nextClearBit(0) >= (long) w * h) return List.of();
         if ((long) w * h > 1024L * 1024) return null;
@@ -197,37 +168,4 @@ public final class RgbDoorMasks {
     private static double exit(double a, double d) { return d < -1e-12 ? -a/d : Double.POSITIVE_INFINITY; }
 
     private RgbDoorMasks() {}
-
-    /** Publish before RGB extraction. A new model set changes the visual lighting even in an unchanged world. */
-    public static boolean refresh() {
-        var models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
-        if (models == null || models == lastModels.get()) return false;
-        var next = new IdentityHashMap<BlockState, Panel>();
-        var sprites = new IdentityHashMap<SpriteContents, Frame>();
-        var axes = new EnumMap<Direction.Axis, Map<BlockStateModel, Panel>>(Direction.Axis.class);
-        for (var block : BuiltInRegistries.BLOCK) {
-            if (!(block instanceof DoorBlock || block instanceof TrapDoorBlock)) continue;
-            for (var state : block.getStateDefinition().getPossibleStates()) {
-                var axis = DoorPanel.face(state).getAxis();
-                var byModel = axes.computeIfAbsent(axis, unused -> new IdentityHashMap<>());
-                var model = models.get(state);
-                if (model == null) continue;
-                var panel = byModel.computeIfAbsent(model, key -> Panel.copy(key, axis, sprites));
-                if (panel != null) next.put(state, panel);
-            }
-        }
-        panels = next;
-        lastModels = new WeakReference<>(models);
-        return true;
-    }
-
-    static Panel panel(BlockState state) {
-        return panels.get(state);
-    }
-
-    /** The caller supplies the hit in block-local coordinates. Unknown panel geometry blocks light. */
-    public static boolean blocks(BlockState state, double x, double y, double z) {
-        Panel panel = panel(state);
-        return panel == null || panel.blocks(x, y, z);
-    }
 }

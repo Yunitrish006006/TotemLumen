@@ -12,6 +12,7 @@ public final class RgbDaylightBalanceVerifier {
 
     public static void main(String[] args) {
         RgbDoorProjectionVerifier.verify();
+        dev.totem.lumen.integration.RgbMaterialGeometryVerifier.verify();
         verifyDoorMesh();
         verifyTerrainSampling();
         verifySmoothedSkyVertices();
