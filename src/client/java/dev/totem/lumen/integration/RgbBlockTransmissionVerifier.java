@@ -15,13 +15,13 @@ public final class RgbBlockTransmissionVerifier {
                 texture.setPixel(8 + x, y, 0xffffffff);
             paint(coverage, axis, 1, texture, 8, 255);
             paint(coverage, axis, 1, texture, 8, 255);
-            expect(coverage.level(axis), 9, "half-open cutout including its back face");
+            expect(coverage.level(axis), 10, "half-open cutout including its back face");
             coverage = new RgbBlockTransmission.Coverage();
             paint(coverage, axis, 1, texture, 0, 255);
             expect(coverage.level(axis), 15, "fully transparent frame");
 
             int[] alphaSamples = {0, 64, 128, 192, 255};
-            int[] transmissionLevels = {15, 13, 9, 5, 0};
+            int[] transmissionLevels = {15, 12, 9, 6, 0};
             for (int i = 0; i < alphaSamples.length; i++) {
                 int alpha = alphaSamples[i];
                 for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++)
@@ -45,7 +45,7 @@ public final class RgbBlockTransmissionVerifier {
                 texture.setPixel(x, y, 0);
             var window = new RgbBlockTransmission.Coverage();
             paint(window, axis, 1, texture, 0, 255);
-            expect(window.level(axis), 4, "window covering 12 of 64 samples");
+            expect(window.level(axis), 5, "window covering 12 of 64 samples");
         }
     }
 

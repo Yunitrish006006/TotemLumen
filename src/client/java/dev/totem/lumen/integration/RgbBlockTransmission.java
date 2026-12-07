@@ -145,8 +145,9 @@ public final class RgbBlockTransmission {
                 total += GRID * GRID * 255;
             }
             float fraction = (float) open / total;
-            // Lift partial openings by at most 1.875 levels before rounding.
-            return Math.round(15f * fraction * (1f + 0.5f * (1f - fraction)));
+            // Allow up to two extra levels, tapering the lift at both ends of the range.
+            float lift = Math.min(2f, Math.min(15f * fraction, 4f * (1f - fraction)));
+            return Math.round(15f * fraction + lift);
         }
     }
 
