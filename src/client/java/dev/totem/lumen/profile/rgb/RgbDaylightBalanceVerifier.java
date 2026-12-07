@@ -4,6 +4,8 @@ import dev.totem.lumen.integration.*;
 
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 /** Checks the reported noon-versus-torch regression without starting a client. */
 public final class RgbDaylightBalanceVerifier {
@@ -13,6 +15,7 @@ public final class RgbDaylightBalanceVerifier {
     public static void main(String[] args) {
         RgbBlockTransmissionVerifier.verify();
         verifyTerrainSampling();
+        verifyClosedPanelSides();
         verifySmoothedSkyVertices();
         verifyVanillaDaylight();
         verifyTorchLift();
@@ -73,6 +76,50 @@ public final class RgbDaylightBalanceVerifier {
                 throw new AssertionError("A vertex at the corner must blend eight cells");
         } finally {
             ClientGameplayLightField.clear();
+        }
+    }
+
+    private static void verifyClosedPanelSides() {
+        String dimension = "minecraft:overworld";
+        float[] sample = new float[3];
+        for (Direction panel : Direction.values()) {
+            // Check both sides of section boundaries, and the upper/lower door seam.
+            for (BlockPos pos : new BlockPos[]{new BlockPos(-16, 79, -16), new BlockPos(16, 80, 16)}) {
+                ClientGameplayLightField.setActiveDimension(dimension);
+                try {
+                    var outside = pos.relative(panel);
+                    var inside = pos.relative(panel.getOpposite());
+                    ClientGameplayLightField.setLocalPacked(dimension, outside.getX(), outside.getY(),
+                            outside.getZ(), PackedRgbLight.packRgba(15, 0, 0, 15));
+                    ClientGameplayLightField.finishLocalBatch(true);
+                    var light = ClientGameplayLightField.localSampler();
+                    double x = pos.getX() + .5 + .3125 * panel.getStepX();
+                    double y = pos.getY() + .5 + .3125 * panel.getStepY();
+                    double z = pos.getZ() + .5 + .3125 * panel.getStepZ();
+                    var inner = VanillaRgbLighting.PanelSide.forFace(panel, panel.getOpposite(), pos, true);
+                    var outer = VanillaRgbLighting.PanelSide.forFace(panel, panel, pos, true);
+                    VanillaRgbLighting.sampleTerrainVertex(x, y, z, inner, light, sample);
+                    if (sample[0] != 0) throw new AssertionError("Outside light crossed inner panel face " + panel);
+                    VanillaRgbLighting.sampleTerrainVertex(x, y, z, outer, light, sample);
+                    if (sample[0] != 1) throw new AssertionError("Outside face lost incident light " + panel);
+                    var frame = VanillaRgbLighting.PanelSide.forFace(panel,
+                            panel.getAxis() == Direction.Axis.Y ? Direction.EAST : Direction.UP, pos, false);
+                    VanillaRgbLighting.sampleTerrainVertex(x, y, z, frame, light, sample);
+                    if (sample[0] != 0) throw new AssertionError("Outside light crossed panel onto frame " + panel);
+
+                    ClientGameplayLightField.setLocalPacked(dimension, inside.getX(), inside.getY(),
+                            inside.getZ(), PackedRgbLight.packRgba(0, 15, 0, 15));
+                    ClientGameplayLightField.finishLocalBatch(true);
+                    VanillaRgbLighting.sampleTerrainVertex(x, y, z, inner, light, sample);
+                    if (sample[0] != 0 || sample[1] != 1)
+                        throw new AssertionError("Opaque panel lost room-side illumination " + panel);
+                    VanillaRgbLighting.sampleTerrainVertex(x, y, z, outer, light, sample);
+                    if (sample[0] != 1 || sample[1] != 0)
+                        throw new AssertionError("Room light crossed exterior panel face " + panel);
+                } finally {
+                    ClientGameplayLightField.clear();
+                }
+            }
         }
     }
 

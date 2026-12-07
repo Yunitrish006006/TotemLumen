@@ -218,7 +218,8 @@ public final class ClientGameplayLightPredictor {
         }
         if (propagationChanged) ClientHeldLightField.chunkChanged(level, pos.getX() >> 4, pos.getZ() >> 4);
         Region influence = Region.aroundBlock(level, pos);
-        if (materialChanged || DoorPanel.face(oldState) != DoorPanel.face(newState)) {
+        boolean panelMoved = DoorPanel.face(oldState) != DoorPanel.face(newState);
+        if (materialChanged || panelMoved) {
             // A sliced additive flood can still have nodes on the far side of the old panel.
             // Replace the affected source's whole flood so other branches finish lighting too.
             removePropagationsIf(task -> {
@@ -271,6 +272,8 @@ public final class ClientGameplayLightPredictor {
             }
         } else {
             scheduleInfluence(influence);
+            // A closing panel must retire its last open field ahead of background source discovery.
+            if (panelMoved) prioritizeNearbyCorrection(pos, influence);
         }
     }
 

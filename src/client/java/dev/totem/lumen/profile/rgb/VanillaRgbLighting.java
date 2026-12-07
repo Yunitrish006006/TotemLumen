@@ -6,6 +6,8 @@ import dev.totem.lumen.render.RendererSettings;
 import dev.totem.lumen.gameplay.light.DefaultEmissionColors;
 import dev.totem.lumen.gameplay.light.EmissionColor;
 import dev.totem.lumen.world.LightingWorldRule;
+import dev.totem.lumen.world.DoorPanel;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -29,6 +31,9 @@ public final class VanillaRgbLighting {
     private static final AtomicInteger DIAGNOSTIC_LOGS = new AtomicInteger();
     private static final AtomicInteger INDIGO_DIAGNOSTIC_LOGS = new AtomicInteger();
     private static final ThreadLocal<float[]> RGB_SAMPLE = ThreadLocal.withInitial(() -> new float[3]);
+    private static final ThreadLocal<float[]> INCIDENT_RGB = ThreadLocal.withInitial(() -> new float[3]);
+    private static final ThreadLocal<BlockPos.MutableBlockPos> NEIGHBOR_POS =
+            ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
     /** Immutable per-tick snapshot read by parallel terrain-mesh workers. */
     private static volatile SkyPalette skyPalette = new SkyPalette(0.92f, 0.96f, 1.0f, 1.0f, 0.04f, 1.0f, null);
 
@@ -49,6 +54,61 @@ public final class VanillaRgbLighting {
         out[0] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueRed(packed), alpha);
         out[1] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueGreen(packed), alpha);
         out[2] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueBlue(packed), alpha);
+    }
+
+    /** Nearest cell center on the visible side of a closed panel. Tangential interpolation stays smooth. */
+    record PanelSide(Direction toward, double limit, boolean interiorPanelFace, boolean exteriorPanelFace) {
+        static PanelSide forFace(Direction panel, Direction face, BlockPos panelPos, boolean ownPanel) {
+            if (panel == null || face == null || (ownPanel && face.getAxis() != panel.getAxis())) return null;
+            boolean exterior = ownPanel && face == panel;
+            Direction toward = exterior ? panel : panel.getOpposite();
+            var axis = panel.getAxis();
+            double center = axis.choose(panelPos.getX(), panelPos.getY(), panelPos.getZ()) + .5;
+            if (exterior) center += panel.getAxisDirection().getStep();
+            return new PanelSide(toward, center, ownPanel && !exterior, exterior);
+        }
+
+        double clamp(double coordinate) {
+            return toward.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                    ? Math.max(coordinate, limit) : Math.min(coordinate, limit);
+        }
+    }
+
+    private static Direction closedPanel(BlockState state) {
+        var panel = DoorPanel.face(state);
+        return panel != null && !state.getValue(BlockStateProperties.OPEN) ? panel : null;
+    }
+
+    private static PanelSide panelSide(BlockAndTintGetter world, BlockState state, BlockPos pos,
+                                       Direction face, boolean perVertex) {
+        if (face == null) return null;
+        Direction panel = closedPanel(state);
+        if (panel != null) return PanelSide.forFace(panel, face, pos, true);
+        if (!perVertex) return null;
+        // Floor, ceiling and jamb border the door cell too. Keep their edge vertices
+        // from importing light across the panel into an otherwise dark doorway.
+        var neighbor = NEIGHBOR_POS.get().setWithOffset(pos, face);
+        return PanelSide.forFace(closedPanel(world.getBlockState(neighbor)), face, neighbor, false);
+    }
+
+    static void sampleTerrainVertex(double x, double y, double z, PanelSide side,
+                                    ClientGameplayLightField.LocalLookup light, float[] out) {
+        if (side != null) {
+            switch (side.toward.getAxis()) {
+                case X -> x = side.clamp(x);
+                case Y -> y = side.clamp(y);
+                case Z -> z = side.clamp(z);
+            }
+        }
+        sampleRgbAt(x, y, z, light, out);
+        if (side != null && side.interiorPanelFace) {
+            // An opaque door cell can be dark even when illuminated from the room.
+            // Its inward face receives incident light from the next cell on this same side.
+            float[] incident = INCIDENT_RGB.get();
+            sampleRgbAt(x + side.toward.getStepX(), y + side.toward.getStepY(),
+                    z + side.toward.getStepZ(), light, incident);
+            for (int i = 0; i < 3; i++) out[i] = Math.max(out[i], incident[i]);
+        }
     }
 
     private VanillaRgbLighting() {
@@ -166,12 +226,13 @@ public final class VanillaRgbLighting {
         ClientGameplayLightField.LocalLookup light = ClientGameplayLightField.localSampler();
         boolean perVertex = samplePerVertex();
         float[] blockRgb = RGB_SAMPLE.get();
-        if (!perVertex) sampleFace(light, pos, faceDirection, packed, blockRgb);
+        PanelSide side = panelSide(world, state, pos, faceDirection, perVertex);
+        if (!perVertex) sampleFace(light, pos, faceDirection, side != null && side.exteriorPanelFace ? 0 : packed, blockRgb);
         for (int vertex = 0; vertex < 4; vertex++) {
             if (perVertex) {
                 var vertexPos = quad.position(vertex);
-                sampleRgbAt(pos.getX() + vertexPos.x(), pos.getY() + vertexPos.y(),
-                        pos.getZ() + vertexPos.z(), light, blockRgb);
+                sampleTerrainVertex(pos.getX() + vertexPos.x(), pos.getY() + vertexPos.y(),
+                        pos.getZ() + vertexPos.z(), side, light, blockRgb);
             }
             float blockRed = blockRgb[0];
             float blockGreen = blockRgb[1];
@@ -256,12 +317,17 @@ public final class VanillaRgbLighting {
             );
         }
         float[] blockRgb = RGB_SAMPLE.get();
-        if (!perVertex) sampleFace(light, pos, faceDirection, light.packedAtCurrentDimension(pos), blockRgb);
+        // Fabric custom quads may omit both nominal and cull faces. The geometric light face
+        // is still available for selecting the incident side of a panel.
+        Direction panelDirection = faceDirection == null ? quad.lightFace() : faceDirection;
+        PanelSide side = panelSide(world, state, pos, panelDirection, perVertex);
+        if (!perVertex) sampleFace(light, pos, side == null ? faceDirection : panelDirection,
+                side != null && side.exteriorPanelFace ? 0 : light.packedAtCurrentDimension(pos), blockRgb);
         boolean skyLit = false;
         for (int vertex = 0; vertex < 4; vertex++) {
             if (perVertex) {
-                sampleRgbAt(pos.getX() + quad.x(vertex), pos.getY() + quad.y(vertex),
-                        pos.getZ() + quad.z(vertex), light, blockRgb);
+                sampleTerrainVertex(pos.getX() + quad.x(vertex), pos.getY() + quad.y(vertex),
+                        pos.getZ() + quad.z(vertex), side, light, blockRgb);
             }
             float blockRed = blockRgb[0];
             float blockGreen = blockRgb[1];
