@@ -32,6 +32,7 @@ class InactiveProfileWorkContractTest {
         assertTrue(read("TotemLumenClient.java").contains(
                 "if (renderProfile == RendererSettings.RenderProfile.MINECRAFT_RGB) {\n"
                 + "                    VanillaRgbLighting.updateSkyPalette(client.level);\n"
+                + "                    if (RgbBlockTransmission.refresh()) ClientGameplayLightPredictor.transmissionChanged();\n"
                 + "                    ClientHeldLightField.tick(client);"));
     }
 
