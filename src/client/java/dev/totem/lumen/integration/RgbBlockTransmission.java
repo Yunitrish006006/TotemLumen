@@ -145,9 +145,8 @@ public final class RgbBlockTransmission {
                 total += GRID * GRID * 255;
             }
             float fraction = (float) open / total;
-            // Allow up to two extra levels, tapering the lift at both ends of the range.
-            float lift = Math.min(2f, Math.min(15f * fraction, 4f * (1f - fraction)));
-            return Math.round(15f * fraction + lift);
+            // Give small apertures enough of the 4-bit range for light to propagate into the room.
+            return Math.round(15f * (4f * fraction / (1f + 3f * fraction)));
         }
     }
 
