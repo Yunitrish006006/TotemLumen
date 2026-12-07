@@ -52,9 +52,8 @@ public final class VanillaRgbLighting {
         out[2] = PackedRgbLight.normalizedChannel(PackedRgbLight.hueBlue(packed), alpha);
     }
 
-    private static long surfaceCorrection(RgbDoorScene.Local scene, long tile, Direction face,
+    private static long surfaceCorrection(RgbDoorScene.Local scene, Direction face,
                                           double x, double y, double z) {
-        if (tile != RgbDoorMesh.UNTESTED) return tile;
         if (scene == null) return RgbDoorLighting.NO_CHANGE;
         if (face != null) {
             x += face.getStepX() * .001;
@@ -177,8 +176,8 @@ public final class VanillaRgbLighting {
         }
         boolean skyLit = false;
         ClientGameplayLightField.LocalLookup light = ClientGameplayLightField.localSampler();
-        long tile = RgbDoorMesh.currentCorrection();
-        RgbDoorScene.Local scene = tile == RgbDoorMesh.UNTESTED && (world instanceof RenderSectionRegion || world instanceof ClientLevel)
+        long[] doorCorrections = RgbDoorMesh.currentVertexCorrections();
+        RgbDoorScene.Local scene = doorCorrections == null && (world instanceof RenderSectionRegion || world instanceof ClientLevel)
                 ? RgbDoorScene.local(pos) : null;
         boolean perVertex = samplePerVertex();
         float[] blockRgb = RGB_SAMPLE.get();
@@ -188,7 +187,7 @@ public final class VanillaRgbLighting {
             double x = pos.getX() + (double) vertexPos.x(), y = pos.getY() + (double) vertexPos.y();
             double z = pos.getZ() + (double) vertexPos.z();
             if (perVertex) sampleRgbAt(x, y, z, light, blockRgb);
-            long correction = surfaceCorrection(scene, tile, faceDirection, x, y, z);
+            long correction = doorCorrections == null ? surfaceCorrection(scene, faceDirection, x, y, z) : doorCorrections[vertex];
             float blockRed = RgbDoorLighting.channel(correction, 0, blockRgb[0]);
             float blockGreen = RgbDoorLighting.channel(correction, 1, blockRgb[1]);
             float blockBlue = RgbDoorLighting.channel(correction, 2, blockRgb[2]);
@@ -264,8 +263,8 @@ public final class VanillaRgbLighting {
         }
         SkyPalette palette = skyPalette;
         float blockGain = ClientLightingWorldRules.tuning().brightnessMultiplier();
-        long tile = RgbDoorMesh.currentCorrection();
-        RgbDoorScene.Local scene = tile == RgbDoorMesh.UNTESTED && (world instanceof RenderSectionRegion || world instanceof ClientLevel)
+        long[] doorCorrections = RgbDoorMesh.currentVertexCorrections();
+        RgbDoorScene.Local scene = doorCorrections == null && (world instanceof RenderSectionRegion || world instanceof ClientLevel)
                 ? RgbDoorScene.local(pos) : null;
         boolean perVertex = samplePerVertex();
         if (INDIGO_DIAGNOSTIC_LOGS.get() < 4 && INDIGO_DIAGNOSTIC_LOGS.getAndIncrement() < 4) {
@@ -281,7 +280,7 @@ public final class VanillaRgbLighting {
             double x = pos.getX() + (double) quad.x(vertex), y = pos.getY() + (double) quad.y(vertex);
             double z = pos.getZ() + (double) quad.z(vertex);
             if (perVertex) sampleRgbAt(x, y, z, light, blockRgb);
-            long correction = surfaceCorrection(scene, tile, faceDirection, x, y, z);
+            long correction = doorCorrections == null ? surfaceCorrection(scene, faceDirection, x, y, z) : doorCorrections[vertex];
             float blockRed = RgbDoorLighting.channel(correction, 0, blockRgb[0]);
             float blockGreen = RgbDoorLighting.channel(correction, 1, blockRgb[1]);
             float blockBlue = RgbDoorLighting.channel(correction, 2, blockRgb[2]);
