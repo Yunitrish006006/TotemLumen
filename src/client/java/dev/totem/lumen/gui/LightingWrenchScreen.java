@@ -49,8 +49,11 @@ public final class LightingWrenchScreen extends Screen {
         controlHeight = Math.max(paletteSize, 4 * sliderStep);
         top = Math.max(0, (height - controlHeight - 84) / 2);
         int y = top + 38;
-        addRenderableWidget(new Palette(left, y, paletteSize));
-        int sliderX = left + paletteSize + 10;
+        addRenderableWidget(new Palette(left, y, paletteSize, paletteSize, false));
+        int grayX = left + paletteSize + 4;
+        int grayWidth = Math.max(9, cell * 2);
+        addRenderableWidget(new Palette(grayX, y, grayWidth, paletteSize, true));
+        int sliderX = grayX + grayWidth + 8;
         int sliderWidth = left + panelWidth - sliderX;
         for (int ch = 0; ch < channels.length; ch++) {
             int channel = ch;
@@ -115,39 +118,54 @@ public final class LightingWrenchScreen extends Screen {
         graphics.outline(swatch, row - 1, left + panelWidth - swatch, 11, 0xFFAAAAAA);
     }
 
-    /** One blue slice of the 16 × 16 × 16 RGB cube. Slider changes immediately recolor the slice. */
+    /** The color grid uses the current blue channel. The adjacent grayscale strip spans all three channels. */
     private final class Palette extends AbstractWidget {
-        Palette(int x, int y, int size) {
-            super(x, y, size, size, Component.translatable(PREFIX + "palette"));
+        private final boolean grayscale;
+
+        Palette(int x, int y, int width, int height, boolean grayscale) {
+            super(x, y, width, height, Component.translatable(PREFIX + (grayscale ? "grayscale" : "palette")));
+            this.grayscale = grayscale;
+            if (grayscale) setTooltip(net.minecraft.client.gui.components.Tooltip.create(getMessage()));
         }
 
         @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-            int cell = getWidth() / 16;
+            int cell = getHeight() / 16;
             for (int row = 0; row < 16; row++) {
                 int y = getY() + row * cell;
+                if (grayscale) {
+                    int level = 15 - row;
+                    graphics.fill(getX(), y, getX() + getWidth(), y + cell, rgb(level, level, level));
+                    continue;
+                }
                 for (int red = 0; red < 16; red++) {
                     int x = getX() + red * cell;
                     graphics.fill(x, y, x + cell, y + cell, rgb(red, 15 - row, channels[2]));
                 }
             }
-            int x = getX() + channels[0] * cell;
+            int x = grayscale ? getX() : getX() + channels[0] * cell;
             int y = getY() + (15 - channels[1]) * cell;
             graphics.outline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
                     isFocused() ? 0xFFFFFFFF : 0xFF777777);
-            graphics.outline(x - 1, y - 1, cell + 2, cell + 2, 0xFF111111);
-            graphics.outline(x, y, cell, cell, 0xFFFFFFFF);
+            if (grayscale && (channels[0] != channels[1] || channels[1] != channels[2])) return;
+            int markerWidth = grayscale ? getWidth() : cell;
+            graphics.outline(x - 1, y - 1, markerWidth + 2, cell + 2, 0xFF111111);
+            graphics.outline(x, y, markerWidth, cell, 0xFFFFFFFF);
         }
 
         private void select(int red, int green) {
-            channels[0] = Math.clamp(red, 0, 15);
             channels[1] = Math.clamp(green, 0, 15);
+            channels[0] = grayscale ? channels[1] : Math.clamp(red, 0, 15);
+            if (grayscale) {
+                channels[2] = channels[1];
+                sliders[2].refreshValue();
+            }
             sliders[0].refreshValue();
             sliders[1].refreshValue();
         }
 
         private void pick(MouseButtonEvent event) {
-            int cell = getWidth() / 16;
+            int cell = getHeight() / 16;
             select((int) Math.floor((event.x() - getX()) / cell),
                     15 - (int) Math.floor((event.y() - getY()) / cell));
         }
@@ -157,8 +175,8 @@ public final class LightingWrenchScreen extends Screen {
 
         @Override
         public boolean keyPressed(KeyEvent event) {
-            if (event.isLeft()) select(channels[0] - 1, channels[1]);
-            else if (event.isRight()) select(channels[0] + 1, channels[1]);
+            if (!grayscale && event.isLeft()) select(channels[0] - 1, channels[1]);
+            else if (!grayscale && event.isRight()) select(channels[0] + 1, channels[1]);
             else if (event.isUp()) select(channels[0], channels[1] + 1);
             else if (event.isDown()) select(channels[0], channels[1] - 1);
             else return super.keyPressed(event);
