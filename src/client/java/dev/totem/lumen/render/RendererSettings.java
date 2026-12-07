@@ -205,6 +205,7 @@ public final class RendererSettings {
     private static volatile boolean betaRendering;
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
+    private static volatile boolean rgbDoorShadows = true;
     private static volatile RgbSampling rgbSampling = RgbSampling.FOLLOW_SMOOTH_LIGHTING;
     private static GiQuality giQuality = GiQuality.BALANCED;
     private static Quality shadowQuality = Quality.BALANCED;
@@ -244,6 +245,7 @@ public final class RendererSettings {
                         : RenderProfile.MINECRAFT_PURE;
             }
             ensureAvailableProfile();
+            rgbDoorShadows = parseBoolean(properties, "rgbDoorShadows", true);
             rgbSampling = parseEnum(properties, "rgbSampling", RgbSampling.class, RgbSampling.FOLLOW_SMOOTH_LIGHTING);
             giQuality = parseEnum(properties, "giQuality", GiQuality.class, giQuality);
             shadowQuality = parseEnum(properties, "shadowQuality", Quality.class, shadowQuality);
@@ -445,6 +447,15 @@ public final class RendererSettings {
     public static synchronized void toggleLumiaWaterLighting() {
         lumiaWaterLighting = !lumiaWaterLighting;
         changed();
+    }
+
+    public static boolean rgbDoorShadows() {
+        return rgbDoorShadows;
+    }
+
+    public static synchronized void toggleRgbDoorShadows() {
+        rgbDoorShadows = !rgbDoorShadows;
+        save();
     }
 
     public static RgbSampling rgbSampling() {
@@ -708,6 +719,7 @@ public final class RendererSettings {
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
+        properties.setProperty("rgbDoorShadows", Boolean.toString(rgbDoorShadows));
         properties.setProperty("rgbSampling", rgbSampling.name());
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));

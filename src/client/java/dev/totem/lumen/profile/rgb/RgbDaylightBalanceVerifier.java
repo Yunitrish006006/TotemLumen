@@ -11,6 +11,7 @@ public final class RgbDaylightBalanceVerifier {
     }
 
     public static void main(String[] args) {
+        verifyDoorMesh();
         verifyTerrainSampling();
         verifySmoothedSkyVertices();
         verifyVanillaDaylight();
@@ -51,6 +52,26 @@ public final class RgbDaylightBalanceVerifier {
                 throw new AssertionError("A torch brightened a sky-lit rainy noon surface");
             }
         }
+    }
+
+    private static void verifyDoorMesh() {
+        // One isolated opening in an otherwise solid face must survive with four dark corners.
+        long[] values = new long[16 * 16];
+        for (int row = 5; row < 11; row++) for (int col = 3; col < 9; col++) values[row * 16 + col] = 42;
+        long[] result = new long[values.length];
+        java.util.Arrays.fill(result, Long.MIN_VALUE);
+        int count = RgbDoorMesh.rectangles(values.clone(), 16, 16, (l, b, r, t, light) -> {
+            for (int y = b; y < t; y++) for (int x = l; x < r; x++) {
+                if (result[y * 16 + x] != Long.MIN_VALUE) throw new AssertionError("Overlapping door shadow tiles");
+                result[y * 16 + x] = light;
+            }
+        });
+        if (!java.util.Arrays.equals(values, result) || count != 5)
+            throw new AssertionError("Subdivided door shadow lost its interior silhouette");
+        float[] rotatedU = {.5f, .25f, .25f, .5f}, rotatedV = {.375f, .375f, .5f, .5f};
+        if (RgbDoorMesh.interpolate(rotatedU, .25f, .75f) != .4375f
+                || RgbDoorMesh.interpolate(rotatedV, .25f, .75f) != .46875f)
+            throw new AssertionError("Door tile changed the original atlas UV transform");
     }
 
     private static void verifyTerrainSampling() {

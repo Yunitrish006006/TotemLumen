@@ -1,4 +1,5 @@
 {
+  "screen.totem-lumen.rgb.door_shadows": "Textured door shadows: %s",
   "screen.totem-lumen.rgb.sampling": "RGB terrain sampling: %s",
   "screen.totem-lumen.rgb.sampling.follow_smooth_lighting": "Follow Smooth Lighting",
   "screen.totem-lumen.rgb.sampling.per_face": "Per face",
