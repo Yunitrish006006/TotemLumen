@@ -35,7 +35,7 @@ public final class VanillaRgbLighting {
     private static final ThreadLocal<BlockPos.MutableBlockPos> NEIGHBOR_POS =
             ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
     /** Immutable per-tick snapshot read by parallel terrain-mesh workers. */
-    private static volatile SkyPalette skyPalette = new SkyPalette(0.92f, 0.96f, 1.0f, 1.0f, 0.04f, 1.0f, null);
+    private static volatile SkyPalette skyPalette = new SkyPalette(0.92f, 0.96f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, null);
 
     private static boolean samplePerVertex() {
         return switch (RendererSettings.rgbSampling()) {
@@ -426,13 +426,14 @@ public final class VanillaRgbLighting {
 
     public static void updateSkyPalette(ClientLevel level) {
         double gamma = Minecraft.getInstance().options.gamma().get();
-        float ambient = 0.04f + 0.16f * (float) Math.max(0.0, Math.min(1.0, gamma));
+        float brightnessGain = 1f + 0.16f * (float) gamma;
         float timeFactor = Math.max(0.0f, (15.0f - level.getSkyDarken()) / 15.0f);
         String dimension = level.dimension().identifier().toString();
+        float ambient = RendererSettings.rgbAmbientPercent(dimension) / 100f;
         if ("minecraft:the_nether".equals(dimension)) {
-            skyPalette = new SkyPalette(1.0f, 0.34f, 0.16f, timeFactor, ambient + 0.04f, 0.0f, null);
+            skyPalette = new SkyPalette(1.0f, 0.34f, 0.16f, timeFactor, ambient, 0.0f, brightnessGain, null);
         } else if ("minecraft:the_end".equals(dimension)) {
-            skyPalette = new SkyPalette(0.58f, 0.48f, 1.0f, timeFactor, ambient, 0.0f, null);
+            skyPalette = new SkyPalette(0.58f, 0.48f, 1.0f, timeFactor, ambient, 0.0f, brightnessGain, null);
         } else {
             float daylight = daylight(level);
             float night = 1.0f - daylight;
@@ -452,7 +453,7 @@ public final class VanillaRgbLighting {
                     0.82f * night + daylight,
                     timeFactor,
                     ambient,
-                    daylight, map
+                    daylight, brightnessGain, map
             );
         }
     }
@@ -482,17 +483,18 @@ public final class VanillaRgbLighting {
         return (float) Math.max(0.0, Math.cos(sunAngle));
     }
 
-    private record SkyPalette(float red, float green, float blue, float timeFactor,
-                              float ambient, float daylight, DaylightMap map) {
+    record SkyPalette(float red, float green, float blue, float timeFactor,
+                              float ambient, float daylight, float brightnessGain, DaylightMap map) {
         float illumination(int channel, float level, float block, float gain) {
             float sky = level * timeFactor / 15f;
+            block *= brightnessGain;
             float tint = channel == 0 ? red : channel == 1 ? green : blue;
             if (map == null || level <= 0) {
-                return RgbSurfaceLightMath.illumination(ambient, block, tint * sky, sky * daylight, gain);
+                return RgbSurfaceLightMath.illumination(ambient, block, brightnessGain * tint * sky, sky * daylight, gain);
             }
             float coverage = Mth.lerp(map.weight, sky * daylight, level / 15f * map.coverage);
             float artificial = RgbSurfaceLightMath.illumination(ambient, block, 0, coverage, gain);
-            float sunlight = Mth.lerp(map.weight, ambient + tint * sky, map.at(channel, level));
+            float sunlight = Mth.lerp(map.weight, ambient + brightnessGain * tint * sky, map.at(channel, level));
             return Math.max(artificial, sunlight);
         }
     }

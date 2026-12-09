@@ -2,8 +2,10 @@ package dev.totem.lumen.gui;
 
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
 import dev.totem.lumen.mixin.OptionsSubScreenAccessor;
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.OptionsList;
@@ -12,6 +14,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.network.chat.Component;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -85,6 +89,7 @@ public final class TotemLumenVideoSettingsIntegration {
                     });
             transmission.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_transmission.hint")));
             list.addBig(transmission);
+            addRgbAmbientControls(client, list);
             return;
         }
 
@@ -217,6 +222,33 @@ public final class TotemLumenVideoSettingsIntegration {
         reflectionControls[1] = reflectionDistanceSlider;
 
         refreshReflectionControls(reflectionControls);
+    }
+
+    private static void addRgbAmbientControls(Minecraft client, OptionsList list) {
+        var dimensions = new LinkedHashSet<>(List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"));
+        var connection = client.getConnection();
+        if (connection != null) {
+            connection.levels().stream().map(key -> key.identifier().toString()).sorted().forEach(dimensions::add);
+        }
+        for (String id : dimensions) {
+            Component name = switch (id) {
+                case "minecraft:overworld" -> Component.translatable("screen.totem-lumen.rgb.ambient.overworld");
+                case "minecraft:the_nether" -> Component.translatable("screen.totem-lumen.rgb.ambient.nether");
+                case "minecraft:the_end" -> Component.translatable("screen.totem-lumen.rgb.ambient.end");
+                default -> Component.literal(id);
+            };
+            String key = "screen.totem-lumen.rgb.ambient";
+            list.addBig(new OptionInstance<>(key,
+                    OptionInstance.cachedConstantTooltip(Component.translatable(key + ".hint")),
+                    (caption, value) -> Component.translatable(key + ".value", caption, name, value),
+                    new OptionInstance.IntRange(0, 100, false), RendererSettings.rgbAmbientPercent(id), value -> {
+                        RendererSettings.setRgbAmbientPercent(id, value);
+                        if (client.level != null && client.level.dimension().identifier().toString().equals(id)) {
+                            VanillaRgbLighting.updateSkyPalette(client.level);
+                            client.levelExtractor.allChanged();
+                        }
+                    }));
+        }
     }
 
     private static Button booleanSettingButton(String key, BooleanSupplier enabled, Runnable toggle) {

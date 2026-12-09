@@ -10,7 +10,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -205,6 +207,8 @@ public final class RendererSettings {
     private static volatile boolean betaRendering;
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
+    private static final String RGB_AMBIENT_PREFIX = "rgbAmbient.";
+    private static final Map<String, Integer> rgbAmbientOverrides = new HashMap<>();
     private static volatile boolean rgbMaterialTransmission = true;
     private static volatile RgbSampling rgbSampling = RgbSampling.FOLLOW_SMOOTH_LIGHTING;
     private static GiQuality giQuality = GiQuality.BALANCED;
@@ -247,6 +251,13 @@ public final class RendererSettings {
             ensureAvailableProfile();
             rgbMaterialTransmission = parseBoolean(properties, "rgbMaterialTransmission",
                     parseBoolean(properties, "rgbMovingBlockShadows", parseBoolean(properties, "rgbDoorShadows", true)));
+            rgbAmbientOverrides.clear();
+            for (String key : properties.stringPropertyNames()) {
+                if (!key.startsWith(RGB_AMBIENT_PREFIX)) continue;
+                String dimension = key.substring(RGB_AMBIENT_PREFIX.length());
+                int percent = parseInt(properties, key, defaultRgbAmbientPercent(dimension));
+                rgbAmbientOverrides.put(dimension, Math.clamp(percent, 0, 100));
+            }
             rgbSampling = parseEnum(properties, "rgbSampling", RgbSampling.class, RgbSampling.FOLLOW_SMOOTH_LIGHTING);
             giQuality = parseEnum(properties, "giQuality", GiQuality.class, giQuality);
             shadowQuality = parseEnum(properties, "shadowQuality", Quality.class, shadowQuality);
@@ -448,6 +459,26 @@ public final class RendererSettings {
     public static synchronized void toggleLumiaWaterLighting() {
         lumiaWaterLighting = !lumiaWaterLighting;
         changed();
+    }
+
+    private static int defaultRgbAmbientPercent(String dimension) {
+        return switch (dimension) {
+            case "minecraft:the_nether" -> 8;
+            case "minecraft:the_end" -> 4;
+            default -> 0;
+        };
+    }
+
+    public static synchronized int rgbAmbientPercent(String dimension) {
+        return rgbAmbientOverrides.getOrDefault(dimension, defaultRgbAmbientPercent(dimension));
+    }
+
+    public static synchronized void setRgbAmbientPercent(String dimension, int percent) {
+        int bounded = Math.clamp(percent, 0, 100);
+        if (bounded == rgbAmbientPercent(dimension)) return;
+        if (bounded == defaultRgbAmbientPercent(dimension)) rgbAmbientOverrides.remove(dimension);
+        else rgbAmbientOverrides.put(dimension, bounded);
+        save();
     }
 
     public static boolean rgbMaterialTransmission() {
@@ -721,6 +752,8 @@ public final class RendererSettings {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
         properties.setProperty("rgbMaterialTransmission", Boolean.toString(rgbMaterialTransmission));
+        rgbAmbientOverrides.forEach((dimension, percent) ->
+                properties.setProperty(RGB_AMBIENT_PREFIX + dimension, percent.toString()));
         properties.setProperty("rgbSampling", rgbSampling.name());
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));
