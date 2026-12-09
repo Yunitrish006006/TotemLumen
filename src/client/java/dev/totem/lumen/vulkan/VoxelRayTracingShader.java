@@ -14,15 +14,18 @@ final class VoxelRayTracingShader {
     private VoxelRayTracingShader() {}
 
     private static String loadSource() {
-        try (var stream = VoxelRayTracingShader.class.getResourceAsStream(RESOURCE)) {
-            if (stream == null) throw new IllegalStateException("Missing bundled shader " + RESOURCE);
+        return loadBundledSource(RESOURCE).replace("RGB_RADIAL_DISTANCE_SCALE_VALUE",
+                Float.toString(RgbLightAttenuation.RADIAL_DISTANCE_SCALE));
+    }
+
+    static String loadBundledSource(String resource) {
+        try (var stream = VoxelRayTracingShader.class.getResourceAsStream(resource)) {
+            if (stream == null) throw new IllegalStateException("Missing bundled shader " + resource);
             // Shader patches and the SPIR-V cache use the canonical LF source on every platform.
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("\r\n", "\n")
-                    .replace("RGB_RADIAL_DISTANCE_SCALE_VALUE",
-                            Float.toString(RgbLightAttenuation.RADIAL_DISTANCE_SCALE));
+                    .replace("\r\n", "\n");
         } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to read bundled shader " + RESOURCE, failure);
+            throw new UncheckedIOException("Failed to read bundled shader " + resource, failure);
         }
     }
 
