@@ -25,6 +25,7 @@
   "screen.totem-lumen.rgb.material_transmission.hint": "依材質空隙估算整格方塊能通過多少彩色光。",
   "screen.totem-lumen.rgb.ambient.dimension": "%s環境底光",
   "screen.totem-lumen.rgb.ambient.intensity": "強度 %s%%",
+  "screen.totem-lumen.rgb.ambient.restore": "恢復預設值",
   "screen.totem-lumen.rgb.ambient.preview": "顏色預覽",
   "screen.totem-lumen.rgb.ambient.overworld": "主世界",
   "screen.totem-lumen.rgb.ambient.nether": "地獄",

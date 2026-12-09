@@ -25,6 +25,7 @@
   "screen.totem-lumen.rgb.material_transmission.hint": "Estimate how much colored light passes through an entire block from its material openings.",
   "screen.totem-lumen.rgb.ambient.dimension": "Ambient light · %s",
   "screen.totem-lumen.rgb.ambient.intensity": "Intensity %s%%",
+  "screen.totem-lumen.rgb.ambient.restore": "Restore defaults",
   "screen.totem-lumen.rgb.ambient.preview": "Color preview",
   "screen.totem-lumen.rgb.ambient.overworld": "Overworld",
   "screen.totem-lumen.rgb.ambient.nether": "Nether",

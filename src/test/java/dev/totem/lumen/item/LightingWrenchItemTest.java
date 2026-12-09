@@ -77,6 +77,12 @@ class LightingWrenchItemTest {
             assertEquals(resetValue, LightingWrenchPackets.ResetValue.CODEC.decode(buf));
             var dimension = Identifier.withDefaultNamespace("the_end");
             var ambient = new RgbAmbient(0xcaf, 4);
+            var resetAmbient = new LightingWrenchPackets.ResetAmbient(session, 810, dimension);
+            var ambientValue = new LightingWrenchPackets.ResetAmbientValue(session, 810, dimension, ambient);
+            LightingWrenchPackets.ResetAmbient.CODEC.encode(buf, resetAmbient);
+            LightingWrenchPackets.ResetAmbientValue.CODEC.encode(buf, ambientValue);
+            assertEquals(resetAmbient, LightingWrenchPackets.ResetAmbient.CODEC.decode(buf));
+            assertEquals(ambientValue, LightingWrenchPackets.ResetAmbientValue.CODEC.decode(buf));
             var openAmbient = new LightingWrenchPackets.OpenAmbient(session, Map.of(dimension, ambient));
             var editAmbient = new LightingWrenchPackets.EditAmbient(session, dimension, ambient);
             LightingWrenchPackets.OpenAmbient.CODEC.encode(buf, openAmbient);
