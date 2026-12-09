@@ -109,6 +109,44 @@ public final class LightingWrenchPackets {
         @Override public Type<OpenAmbient> type() { return TYPE; }
     }
 
+    public record ResetAmbient(UUID session, int requestId, Identifier dimension) implements CustomPacketPayload {
+        public static final Type<ResetAmbient> TYPE = LightingWrenchPackets.type("wrench_reset_ambient");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ResetAmbient> CODEC =
+                CustomPacketPayload.codec(ResetAmbient::write, ResetAmbient::new);
+
+        private ResetAmbient(RegistryFriendlyByteBuf buf) {
+            this(buf.readUUID(), buf.readVarInt(), buf.readIdentifier());
+        }
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUUID(session);
+            buf.writeVarInt(requestId);
+            buf.writeIdentifier(dimension);
+        }
+
+        @Override public Type<ResetAmbient> type() { return TYPE; }
+    }
+
+    public record ResetAmbientValue(UUID session, int requestId, Identifier dimension, RgbAmbient ambient)
+            implements CustomPacketPayload {
+        public static final Type<ResetAmbientValue> TYPE = LightingWrenchPackets.type("wrench_reset_ambient_value");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ResetAmbientValue> CODEC =
+                CustomPacketPayload.codec(ResetAmbientValue::write, ResetAmbientValue::new);
+
+        private ResetAmbientValue(RegistryFriendlyByteBuf buf) {
+            this(buf.readUUID(), buf.readVarInt(), buf.readIdentifier(), readAmbient(buf));
+        }
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUUID(session);
+            buf.writeVarInt(requestId);
+            buf.writeIdentifier(dimension);
+            writeAmbient(buf, ambient);
+        }
+
+        @Override public Type<ResetAmbientValue> type() { return TYPE; }
+    }
+
     public record EditAmbient(UUID session, Identifier dimension, RgbAmbient ambient) implements CustomPacketPayload {
         public static final Type<EditAmbient> TYPE = LightingWrenchPackets.type("wrench_edit_ambient");
         public static final StreamCodec<RegistryFriendlyByteBuf, EditAmbient> CODEC =

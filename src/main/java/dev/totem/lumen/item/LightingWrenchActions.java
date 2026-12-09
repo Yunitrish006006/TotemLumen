@@ -62,6 +62,10 @@ public final class LightingWrenchActions {
         PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.Action.TYPE, LightingWrenchPackets.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.OpenAmbient.TYPE, LightingWrenchPackets.OpenAmbient.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.EditAmbient.TYPE, LightingWrenchPackets.EditAmbient.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.ResetAmbient.TYPE, LightingWrenchPackets.ResetAmbient.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.ResetAmbientValue.TYPE, LightingWrenchPackets.ResetAmbientValue.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.ResetAmbient.TYPE,
+                (request, context) -> resetAmbient(context.player(), request));
         ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.EditAmbient.TYPE,
                 (edit, context) -> editAmbient(context.player(), edit));
         ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.Edit.TYPE,
@@ -177,16 +181,35 @@ public final class LightingWrenchActions {
         ServerPlayNetworking.send(player, new LightingWrenchPackets.OpenAmbient(session.nonce(), dimensions));
     }
 
+    private static LightingWrenchItem.Draft validatedAmbientDraft(ServerPlayer player, Session session, UUID nonce,
+                                                                 Identifier dimension) {
+        if (session == null || !session.nonce().equals(nonce) || session.block() != null) {
+            message(player, "stale");
+            return null;
+        }
+        var draft = heldDraft(player);
+        if (draft == null) return null;
+        if (!draft.equals(session.draft()) || !player.level().dimension().equals(session.level())
+                || !player.level().getServer().levelKeys().contains(ResourceKey.create(Registries.DIMENSION, dimension))) {
+            message(player, "stale");
+            return null;
+        }
+        return draft;
+    }
+
+    private static void resetAmbient(ServerPlayer player, LightingWrenchPackets.ResetAmbient request) {
+        var session = EDITORS.get(player.getUUID());
+        if (validatedAmbientDraft(player, session, request.session(), request.dimension()) == null
+                || !ServerPlayNetworking.canSend(player, LightingWrenchPackets.ResetAmbientValue.TYPE)) return;
+        var baseline = LightingWorldRulesReloadListener.packAmbient(request.dimension());
+        ServerPlayNetworking.send(player, new LightingWrenchPackets.ResetAmbientValue(
+                session.nonce(), request.requestId(), request.dimension(), baseline));
+    }
+
     private static void editAmbient(ServerPlayer player, LightingWrenchPackets.EditAmbient edit) {
         var session = EDITORS.remove(player.getUUID());
-        var draft = heldDraft(player);
+        var draft = validatedAmbientDraft(player, session, edit.session(), edit.dimension());
         if (draft == null) return;
-        if (session == null || !session.nonce().equals(edit.session()) || session.block() != null
-                || !draft.equals(session.draft()) || !player.level().dimension().equals(session.level())
-                || !player.level().getServer().levelKeys().contains(ResourceKey.create(Registries.DIMENSION, edit.dimension()))) {
-            message(player, "stale");
-            return;
-        }
         if (!draft.ambient().containsKey(edit.dimension()) && draft.ambient().size() >= LightingWrenchItem.MAX_RULES) {
             message(player, "full");
             return;

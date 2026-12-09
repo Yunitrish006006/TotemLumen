@@ -202,8 +202,11 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
     }
 
     public static RgbAmbient ambient(Identifier dimension) {
-        return WrenchLightingPacks.ambientOverlay().getOrDefault(dimension,
-                ambientRules.getOrDefault(dimension, RgbAmbient.NONE));
+        return WrenchLightingPacks.ambientOverlay().getOrDefault(dimension, packAmbient(dimension));
+    }
+
+    public static RgbAmbient packAmbient(Identifier dimension) {
+        return ambientRules.getOrDefault(dimension, RgbAmbient.NONE);
     }
 
     public static Map<Identifier, RgbAmbient> effectiveAmbientRules() {

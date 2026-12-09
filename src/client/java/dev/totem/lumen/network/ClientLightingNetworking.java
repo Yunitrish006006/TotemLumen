@@ -31,6 +31,9 @@ public final class ClientLightingNetworking {
                 client.gui.setScreen(RgbAmbientScreen.selectDimension(client, payload));
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.ResetAmbientValue.TYPE, (payload, context) -> {
+            if (context.client().gui.screen() instanceof RgbAmbientScreen editor) editor.acceptReset(payload);
+        });
         ClientPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.ResetValue.TYPE, (payload, context) -> {
             if (context.client().gui.screen() instanceof LightingWrenchScreen editor) editor.acceptReset(payload);
         });

@@ -83,6 +83,30 @@ final class WrenchLightingPacksTest {
     }
 
     @Test
+    void ambientResetReadsReloadedDimensionDefaultsWithoutChangingThePreview() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var listener = new LightingWorldRulesReloadListener();
+        var owner = UUID.randomUUID();
+        var preview = new RgbAmbient(0xf00, 75);
+        try {
+            WrenchLightingPacks.setPreview(owner, new WrenchLightingPacks.Preview(owner, Map.of(), Map.of(NETHER, preview)));
+            for (var baseline : java.util.List.of(AMBER, new RgbAmbient(0x08f, 0))) {
+                listener.apply(new LightingWorldRulesReloadListener.Prepared(LightingWorldRuleSet.EMPTY, Map.of(),
+                        Map.of(), Set.of(), true, LightingTuning.DEFAULT, Map.of(NETHER, baseline), Set.of()), null);
+                assertEquals(baseline, LightingWorldRulesReloadListener.packAmbient(NETHER));
+                assertEquals(preview, LightingWorldRulesReloadListener.ambient(NETHER));
+            }
+            LightingWorldRulesReloadListener.reset();
+            assertEquals(RgbAmbient.NONE, LightingWorldRulesReloadListener.packAmbient(NETHER));
+            assertEquals(preview, LightingWorldRulesReloadListener.ambient(NETHER));
+        } finally {
+            LightingWorldRulesReloadListener.reset();
+            EffectiveLightingRules.reset();
+        }
+    }
+
+    @Test
     void previewOwnershipChecksTheWholeInventoryAndTheCursor() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
