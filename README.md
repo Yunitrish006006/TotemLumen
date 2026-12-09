@@ -38,7 +38,7 @@ Find the Lighting Wrench in the creative Tools & Utilities tab, or use `/totemlu
 | Left-click | Toggle the temporary pack stored in this wrench. |
 | Shift + left-click | Save this wrench’s rules together as a world data pack. Saving again updates the same pack. |
 
-A preview stays active while its owner carries the wrench, including in a different inventory slot. Removing the last matching wrench from that player’s inventory restores the underlying lighting.
+A preview stays active while its owner carries the wrench, including in a different inventory slot. Removing the last matching wrench from that player’s inventory restores the underlying lighting. Packs previously saved with Shift + left-click stay in the world.
 
 Use **Video Settings → Lighting Data Packs** to enable a saved pack in a singleplayer world. On a dedicated server, operators can enable it with the vanilla `/datapack` command.
 

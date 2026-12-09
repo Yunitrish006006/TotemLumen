@@ -56,13 +56,6 @@ public final class LightingWrenchItem {
                 && stack.getCount() == 1 && stack.getMaxStackSize() == 1;
     }
 
-    /** Reads an existing identity without assigning one to an uninitialized or copied creative template. */
-    public static java.util.Optional<UUID> existingPackId(ItemStack stack) {
-        if (!isWrench(stack)) return java.util.Optional.empty();
-        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
-                .getCompoundOrEmpty(PACK).read(ID, UUIDUtil.CODEC);
-    }
-
     /** Prepare the partial NBT match once; inventory checks do not copy or parse the wrench rule maps. */
     public static Predicate<ItemStack> packMatcher(UUID pack) {
         var identity = new CompoundTag();
