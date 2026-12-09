@@ -2,6 +2,7 @@ package dev.totem.lumen.item;
 
 import dev.totem.lumen.TotemLumen;
 import dev.totem.lumen.world.LightingWorldRule;
+import dev.totem.lumen.world.RgbAmbient;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +25,7 @@ public final class LightingWrenchItem {
     private static final String PACK = "totem_lumen_wrench";
     private static final String ID = "id";
     private static final String RULES = "rules";
+    private static final String AMBIENT = "ambient";
 
     private LightingWrenchItem() {}
 
@@ -42,6 +44,7 @@ public final class LightingWrenchItem {
             lines.add(Component.translatable("tooltip.totem-lumen.wrench.pack", pack.toString().substring(0, 8)));
         }
         lines.add(Component.translatable("tooltip.totem-lumen.wrench.edit"));
+        lines.add(Component.translatable("tooltip.totem-lumen.wrench.ambient"));
         lines.add(Component.translatable("tooltip.totem-lumen.wrench.toggle"));
         lines.add(Component.translatable("tooltip.totem-lumen.wrench.save"));
         return new ItemLore(lines);
@@ -57,7 +60,7 @@ public final class LightingWrenchItem {
         var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
                 .getCompoundOrEmpty(PACK);
         if (tag.isEmpty()) {
-            Draft fresh = new Draft(UUID.randomUUID(), Map.of());
+            Draft fresh = new Draft(UUID.randomUUID(), Map.of(), Map.of());
             fresh.write(stack);
             return fresh;
         }
@@ -73,7 +76,17 @@ public final class LightingWrenchItem {
             }
             rules.put(block, unpack(rgba));
         }
-        return new Draft(id, rules);
+        CompoundTag ambientValues = tag.contains(AMBIENT)
+                ? tag.getCompound(AMBIENT).orElseThrow(IllegalArgumentException::new) : new CompoundTag();
+        if (ambientValues.size() > MAX_RULES) throw new IllegalArgumentException("Too many wrench ambient rules");
+        Map<Identifier, RgbAmbient> ambient = new HashMap<>();
+        for (String key : ambientValues.keySet()) {
+            var dimension = Identifier.tryParse(key);
+            if (dimension == null || !key.equals(dimension.toString())) throw new IllegalArgumentException("Invalid dimension ID");
+            int value = ambientValues.getInt(key).orElseThrow(IllegalArgumentException::new);
+            ambient.put(dimension, new RgbAmbient(value >>> 8, value & 255));
+        }
+        return new Draft(id, rules, ambient);
     }
 
     static int pack(LightingWorldRule rule, int stateEmission) {
@@ -85,13 +98,22 @@ public final class LightingWrenchItem {
         return new LightingWorldRule(rgba >>> 12 & 15, rgba >>> 8 & 15, rgba >>> 4 & 15, rgba & 15);
     }
 
-    record Draft(UUID id, Map<Identifier, LightingWorldRule> rules) {
-        Draft { rules = Map.copyOf(rules); }
+    record Draft(UUID id, Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
+        Draft {
+            rules = Map.copyOf(rules);
+            ambient = Map.copyOf(ambient);
+        }
 
         Draft with(Identifier block, int rgba) {
             var next = new HashMap<>(rules);
             next.put(block, unpack(rgba));
-            return new Draft(id, next);
+            return new Draft(id, next, ambient);
+        }
+
+        Draft withAmbient(Identifier dimension, RgbAmbient value) {
+            var next = new HashMap<>(ambient);
+            next.put(dimension, value);
+            return new Draft(id, rules, next);
         }
 
         void write(ItemStack stack) {
@@ -100,6 +122,10 @@ public final class LightingWrenchItem {
             var values = new CompoundTag();
             rules.forEach((block, rule) -> values.putInt(block.toString(), pack(rule, 0)));
             pack.put(RULES, values);
+            var ambientValues = new CompoundTag();
+            ambient.forEach((dimension, value) -> ambientValues.putInt(dimension.toString(),
+                    (value.color() << 8) | value.percent()));
+            pack.put(AMBIENT, ambientValues);
             CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(PACK, pack));
             stack.set(DataComponents.LORE, lore(id));
         }

@@ -1,30 +1,71 @@
 package dev.totem.lumen.gui;
 
-import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
-import dev.totem.lumen.render.RendererSettings;
+import dev.totem.lumen.item.LightingWrenchItem;
+import dev.totem.lumen.network.LightingWrenchPackets;
+import dev.totem.lumen.world.RgbAmbient;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 
+import java.util.UUID;
 import java.util.function.IntConsumer;
 
-/** Preview a dimension's ambient tint before applying it to the RGB terrain. */
-final class RgbAmbientScreen extends Screen {
+/** Edits one dimension in the held wrench's lighting pack. */
+public final class RgbAmbientScreen extends Screen {
     private final Screen parent;
-    private final String dimension;
+    private final UUID session;
+    private final Identifier dimension;
     private int percent;
     private int red;
     private int green;
     private int blue;
 
-    RgbAmbientScreen(Screen parent, String dimension, Component title) {
+    public static Screen selectDimension(Minecraft client, LightingWrenchPackets.OpenAmbient target) {
+        return new OptionsSubScreen(null, client.options, Component.translatable("screen.totem-lumen.wrench.ambient")) {
+            @Override
+            protected void addOptions() {
+                for (var id : target.dimensions().keySet().stream().sorted().toList()) {
+                    Component name = switch (id.toString()) {
+                        case "minecraft:overworld" -> Component.translatable("screen.totem-lumen.rgb.ambient.overworld");
+                        case "minecraft:the_nether" -> Component.translatable("screen.totem-lumen.rgb.ambient.nether");
+                        case "minecraft:the_end" -> Component.translatable("screen.totem-lumen.rgb.ambient.end");
+                        default -> Component.literal(id.toString());
+                    };
+                    var title = Component.translatable("screen.totem-lumen.rgb.ambient.dimension", name);
+                    list.addBig(Button.builder(name, button -> minecraft.gui.setScreen(new RgbAmbientScreen(
+                            this, title, target.session(), id, target.dimensions().get(id)))).width(310).build());
+                }
+            }
+
+            @Override
+            public boolean isPauseScreen() {
+                return false;
+            }
+
+            @Override
+            public void tick() {
+                if (!holdingWrench(minecraft)) onClose();
+            }
+        };
+    }
+
+    private static boolean holdingWrench(Minecraft client) {
+        return client.player != null && LightingWrenchItem.isWrench(client.player.getMainHandItem());
+    }
+
+    private RgbAmbientScreen(Screen parent, Component title, UUID session, Identifier dimension, RgbAmbient initial) {
         super(title);
         this.parent = parent;
+        this.session = session;
         this.dimension = dimension;
-        percent = RendererSettings.rgbAmbientPercent(dimension);
-        int color = RendererSettings.rgbAmbientColor(dimension);
+        percent = initial.percent();
+        int color = initial.color();
         red = (color >> 8) & 15;
         green = (color >> 4) & 15;
         blue = color & 15;
@@ -40,7 +81,7 @@ final class RgbAmbientScreen extends Screen {
         addSlider(x, y + 44, w, "screen.totem-lumen.rule_editor.green", 15, green, v -> green = v);
         addSlider(x, y + 66, w, "screen.totem-lumen.rule_editor.blue", 15, blue, v -> blue = v);
         int half = (w - 4) / 2;
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), ignored -> apply())
+        addRenderableWidget(Button.builder(Component.translatable("screen.totem-lumen.wrench.apply"), ignored -> apply())
                 .bounds(x, y + 111, half, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), ignored -> onClose())
                 .bounds(x + half + 4, y + 111, w - half - 4, 20).build());
@@ -55,12 +96,10 @@ final class RgbAmbientScreen extends Screen {
 
     private void apply() {
         int color = (red << 8) | (green << 4) | blue;
-        if (RendererSettings.setRgbAmbient(dimension, percent, color) && minecraft.level != null
-                && minecraft.level.dimension().identifier().toString().equals(dimension)) {
-            VanillaRgbLighting.updateSkyPalette(minecraft.level);
-            minecraft.levelExtractor.allChanged();
+        if (holdingWrench(minecraft) && ClientPlayNetworking.canSend(LightingWrenchPackets.EditAmbient.TYPE)) {
+            ClientPlayNetworking.send(new LightingWrenchPackets.EditAmbient(session, dimension, new RgbAmbient(color, percent)));
         }
-        onClose();
+        minecraft.gui.setScreen(null);
     }
 
     @Override
@@ -75,6 +114,16 @@ final class RgbAmbientScreen extends Screen {
         int tint = 0xFF000000 | ((red * 17) << 16) | ((green * 17) << 8) | blue * 17;
         graphics.fill(x, y, width - left, y + 12, tint);
         graphics.outline(x, y, width - left - x, 12, 0xFFAAAAAA);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        if (!holdingWrench(minecraft)) minecraft.gui.setScreen(null);
     }
 
     @Override

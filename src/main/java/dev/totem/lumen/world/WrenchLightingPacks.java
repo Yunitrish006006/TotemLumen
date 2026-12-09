@@ -30,9 +30,15 @@ public final class WrenchLightingPacks {
     private static final String PREFIX = "totem-lumen-wrench-";
     private static final Pattern PACK_ID = Pattern.compile("file[/:]" + PREFIX
             + "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    record Preview(UUID pack, Map<Identifier, LightingWorldRule> rules) {}
+    record Preview(UUID pack, Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
+        Preview {
+            rules = Map.copyOf(rules);
+            ambient = Map.copyOf(ambient);
+        }
+    }
     private static final LinkedHashMap<UUID, Preview> previews = new LinkedHashMap<>();
     private static volatile Map<Identifier, LightingWorldRule> overlay = Map.of();
+    private static volatile Map<Identifier, RgbAmbient> ambientOverlay = Map.of();
     // Reloads are asynchronous, and two overlapping reloads can apply in the wrong order.
     private static boolean saving;
 
@@ -46,20 +52,24 @@ public final class WrenchLightingPacks {
         return overlay;
     }
 
+    public static Map<Identifier, RgbAmbient> ambientOverlay() {
+        return ambientOverlay;
+    }
+
     public static boolean toggle(MinecraftServer server, UUID player, UUID pack,
-                                 Map<Identifier, LightingWorldRule> rules) {
+                                 Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
         Preview current = previews.get(player);
         if (current != null && current.pack().equals(pack)) {
             disconnect(server, player);
             return false;
         }
-        preview(server, player, pack, rules);
+        preview(server, player, pack, rules, ambient);
         return true;
     }
 
     public static void preview(MinecraftServer server, UUID player, UUID pack,
-                               Map<Identifier, LightingWorldRule> rules) {
-        update(server, player, new Preview(pack, Map.copyOf(rules)));
+                               Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
+        update(server, player, new Preview(pack, rules, ambient));
     }
 
     public static void disconnect(MinecraftServer server, UUID player) {
@@ -67,9 +77,12 @@ public final class WrenchLightingPacks {
     }
 
     private static void update(MinecraftServer server, UUID player, Preview next) {
+        var previousBlocks = overlay;
         if (!setPreview(player, next)) return;
-        ServerGameplayLightingManager.refreshWorldRules(server);
-        ServerHeldLightManager.forceResync();
+        if (previousBlocks != overlay) {
+            ServerGameplayLightingManager.refreshWorldRules(server);
+            ServerHeldLightManager.forceResync();
+        }
         TotemLumen.broadcastLightingRules(server);
         ServerLightingViewService.broadcast(server);
     }
@@ -79,7 +92,11 @@ public final class WrenchLightingPacks {
         candidates.remove(player);
         if (next != null) candidates.put(player, next);
         var merged = new LinkedHashMap<Identifier, LightingWorldRule>();
-        candidates.values().forEach(preview -> merged.putAll(preview.rules()));
+        var mergedAmbient = new LinkedHashMap<Identifier, RgbAmbient>();
+        candidates.values().forEach(preview -> {
+            merged.putAll(preview.rules());
+            mergedAmbient.putAll(preview.ambient());
+        });
         Map<Identifier, LightingWorldRule> previous = overlay;
         boolean changed = !previous.equals(merged);
         if (changed) {
@@ -91,27 +108,30 @@ public final class WrenchLightingPacks {
                 throw invalid;
             }
         }
+        boolean ambientChanged = !ambientOverlay.equals(mergedAmbient);
+        if (ambientChanged) ambientOverlay = Map.copyOf(mergedAmbient);
         previews.clear();
         previews.putAll(candidates);
-        return changed;
+        return changed || ambientChanged;
     }
 
     static void reset() {
         previews.clear();
         overlay = Map.of();
+        ambientOverlay = Map.of();
         saving = false;
     }
 
     /** New packs are available in the selector. Updating an enabled pack keeps its priority. */
     public static CompletableFuture<Void> save(MinecraftServer server, UUID pack,
-                                                Map<Identifier, LightingWorldRule> rules) {
+                                                Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
         if (saving) return CompletableFuture.failedFuture(new IOException("Lighting pack save in progress"));
-        if (rules.isEmpty()) return CompletableFuture.failedFuture(new IOException("Empty lighting pack"));
+        if (rules.isEmpty() && ambient.isEmpty()) return CompletableFuture.failedFuture(new IOException("Empty lighting pack"));
         var repository = server.getPackRepository();
         List<String> selected = repository.getSelectedPacks().stream().map(Pack::getId).toList();
         Installed change;
         try {
-            change = install(server.getWorldPath(LevelResource.DATAPACK_DIR), pack, rules);
+            change = install(server.getWorldPath(LevelResource.DATAPACK_DIR), pack, rules, ambient);
         } catch (IOException | RuntimeException failure) {
             return CompletableFuture.failedFuture(failure);
         }
@@ -190,7 +210,8 @@ public final class WrenchLightingPacks {
         }
     }
 
-    static Installed install(Path datapacks, UUID pack, Map<Identifier, LightingWorldRule> rules) throws IOException {
+    static Installed install(Path datapacks, UUID pack, Map<Identifier, LightingWorldRule> rules,
+                             Map<Identifier, RgbAmbient> ambient) throws IOException {
         Files.createDirectories(datapacks);
         Path destination = datapacks.resolve(PREFIX + pack);
         Path transaction = Files.createTempDirectory(datapacks.getParent(), ".totem-lumen-wrench-");
@@ -218,17 +239,15 @@ public final class WrenchLightingPacks {
                 }
             }
             Files.writeString(staging.resolve("pack.mcmeta"), metadata);
-            Path authored = staging.resolve(".wrench-rules");
-            if (Files.exists(authored)) {
-                for (String key : Files.readAllLines(authored)) {
-                    Identifier id = Identifier.tryParse(key);
-                    if (id == null) throw new IOException("Invalid wrench rule index");
-                    if (!rules.containsKey(id)) Files.deleteIfExists(rulePath(staging, id));
-                }
+            updateIndex(staging, ".wrench-rules", "totem_lumen/lighting", rules.keySet());
+            updateIndex(staging, ".wrench-ambient", RgbAmbient.DIRECTORY, ambient.keySet());
+            for (var entry : ambient.entrySet()) {
+                Path file = rulePath(staging, RgbAmbient.DIRECTORY, entry.getKey());
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, entry.getValue().toJson() + "\n");
             }
-            Files.write(authored, rules.keySet().stream().map(Identifier::toString).sorted().toList());
             for (var entry : rules.entrySet()) {
-                Path file = rulePath(staging, entry.getKey());
+                Path file = rulePath(staging, "totem_lumen/lighting", entry.getKey());
                 LightingWorldRule rule = entry.getValue();
                 if (rule.gameplayStrength() < 0) throw new IOException("Missing wrench alpha");
                 Files.createDirectories(file.getParent());
@@ -252,9 +271,22 @@ public final class WrenchLightingPacks {
         }
     }
 
-    private static Path rulePath(Path staging, Identifier id) throws IOException {
+    private static void updateIndex(Path staging, String name, String directory,
+                                    java.util.Set<Identifier> rules) throws IOException {
+        Path index = staging.resolve(name);
+        if (Files.exists(index)) {
+            for (String key : Files.readAllLines(index)) {
+                Identifier id = Identifier.tryParse(key);
+                if (id == null) throw new IOException("Invalid wrench rule index");
+                if (!rules.contains(id)) Files.deleteIfExists(rulePath(staging, directory, id));
+            }
+        }
+        Files.write(index, rules.stream().map(Identifier::toString).sorted().toList());
+    }
+
+    private static Path rulePath(Path staging, String directory, Identifier id) throws IOException {
         Path data = staging.resolve("data");
-        Path dir = data.resolve(id.getNamespace()).resolve("totem_lumen/lighting");
+        Path dir = data.resolve(id.getNamespace()).resolve(directory);
         Path file = dir.resolve(id.getPath() + ".json").normalize();
         if (!dir.normalize().startsWith(data) || !file.startsWith(dir)) throw new IOException("Invalid wrench rule path");
         return file;

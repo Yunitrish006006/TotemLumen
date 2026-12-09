@@ -1,6 +1,7 @@
 package dev.totem.lumen.network;
 
 import dev.totem.lumen.world.LightingTuning;
+import dev.totem.lumen.world.RgbAmbient;
 import dev.totem.lumen.world.LightingWorldRule;
 import dev.totem.lumen.world.LightingWorldRuleSet;
 import io.netty.buffer.Unpooled;
@@ -13,6 +14,21 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LightingWorldRulesPayloadTest {
+    @Test
+    void roundTripsDimensionAmbientSnapshotAndItsRemoval() {
+        var custom = Identifier.parse("test:island/night");
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), null);
+        try {
+            for (var payload : java.util.List.of(new RgbAmbientPayload(Map.of(custom, new RgbAmbient(0x107, 4))),
+                    new RgbAmbientPayload(Map.of()))) {
+                RgbAmbientPayload.CODEC.encode(buffer, payload);
+                assertEquals(payload, RgbAmbientPayload.CODEC.decode(buffer));
+            }
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Test
     void roundTripsIntegerRgbaRule() {
         Identifier id = Identifier.parse("minecraft:torch");
