@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** Vanilla components let a wrench travel through worlds, containers and vanilla network connections. */
 public final class LightingWrenchItem {
@@ -53,6 +54,23 @@ public final class LightingWrenchItem {
     public static boolean isWrench(ItemStack stack) {
         return stack.is(Items.STICK) && MODEL.equals(stack.get(DataComponents.ITEM_MODEL))
                 && stack.getCount() == 1 && stack.getMaxStackSize() == 1;
+    }
+
+    /** Reads an existing identity without assigning one to an uninitialized or copied creative template. */
+    public static java.util.Optional<UUID> existingPackId(ItemStack stack) {
+        if (!isWrench(stack)) return java.util.Optional.empty();
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag()
+                .getCompoundOrEmpty(PACK).read(ID, UUIDUtil.CODEC);
+    }
+
+    /** Prepare the partial NBT match once; inventory checks do not copy or parse the wrench rule maps. */
+    public static Predicate<ItemStack> packMatcher(UUID pack) {
+        var identity = new CompoundTag();
+        identity.store(ID, UUIDUtil.CODEC, pack);
+        var pattern = new CompoundTag();
+        pattern.put(PACK, identity);
+        return stack -> isWrench(stack) && stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .matchedBy(pattern);
     }
 
     /** Generate the identity on first server interaction, never on the shared creative tab template. */

@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -71,27 +70,12 @@ public final class LightingWrenchPackets {
         public OpenAmbient { dimensions = Map.copyOf(dimensions); }
 
         private OpenAmbient(RegistryFriendlyByteBuf buf) {
-            this(buf.readUUID(), readDimensions(buf));
-        }
-
-        private static Map<Identifier, RgbAmbient> readDimensions(RegistryFriendlyByteBuf buf) {
-            int count = buf.readVarInt();
-            if (count < 0 || count > 8192) throw new IllegalArgumentException("Invalid wrench dimension count");
-            var values = new HashMap<Identifier, RgbAmbient>();
-            for (int i = 0; i < count; i++) {
-                if (values.put(buf.readIdentifier(), readAmbient(buf)) != null)
-                    throw new IllegalArgumentException("Duplicate wrench dimension");
-            }
-            return values;
+            this(buf.readUUID(), RgbAmbientPayload.CODEC.decode(buf).rules());
         }
 
         private void write(RegistryFriendlyByteBuf buf) {
             buf.writeUUID(session);
-            buf.writeVarInt(dimensions.size());
-            dimensions.forEach((dimension, value) -> {
-                buf.writeIdentifier(dimension);
-                writeAmbient(buf, value);
-            });
+            RgbAmbientPayload.CODEC.encode(buf, new RgbAmbientPayload(dimensions));
         }
 
         @Override public Type<OpenAmbient> type() { return TYPE; }

@@ -11,6 +11,7 @@ import dev.totem.lumen.world.RgbAmbient;
 import dev.totem.lumen.world.LightingWorldRulesReloadListener;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -91,6 +92,7 @@ public final class LightingWrenchActions {
             EDITORS.remove(player);
             WrenchLightingPacks.disconnect(server, player);
         });
+        ServerTickEvents.END_SERVER_TICK.register(WrenchLightingPacks::discardLostPreviews);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> EDITORS.clear());
     }
 

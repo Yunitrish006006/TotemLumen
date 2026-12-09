@@ -31,6 +31,7 @@ class LightingWrenchItemTest {
         var stack = LightingWrenchItem.create();
         var other = stack.copy();
         var torch = Identifier.withDefaultNamespace("torch");
+        assertTrue(LightingWrenchItem.existingPackId(other).isEmpty());
         var draft = LightingWrenchItem.draft(stack).with(torch, 0xF370)
                 .withAmbient(Identifier.withDefaultNamespace("overworld"), new RgbAmbient(0xdef, 0));
         draft.write(stack);
@@ -49,7 +50,14 @@ class LightingWrenchItemTest {
         assertEquals(draft.rules(), LightingWrenchItem.draft(legacy).rules());
         assertEquals(draft.id(), LightingWrenchItem.draft(legacy).id());
         assertTrue(LightingWrenchItem.draft(legacy).ambient().isEmpty());
+        var matcher = LightingWrenchItem.packMatcher(draft.id());
+        assertTrue(matcher.test(loaded.copy()));
+        assertTrue(matcher.test(legacy));
+        assertFalse(matcher.test(other));
+        assertTrue(LightingWrenchItem.existingPackId(other).isEmpty());
+        assertEquals(draft.id(), LightingWrenchItem.existingPackId(legacy).orElseThrow());
         var second = LightingWrenchItem.draft(other);
+        assertFalse(matcher.test(other));
         assertNotEquals(draft.id(), second.id());
         assertTrue(second.rules().isEmpty());
         assertFalse(LightingWrenchItem.isWrench(new ItemStack(Items.STICK)));

@@ -1,12 +1,15 @@
 package dev.totem.lumen.world;
 
 import dev.totem.lumen.TotemLumen;
+import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.gameplay.light.ServerGameplayLightingManager;
 import dev.totem.lumen.gameplay.light.ServerHeldLightManager;
 import dev.totem.lumen.gameplay.light.ServerLightingViewService;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.storage.LevelResource;
@@ -24,16 +27,21 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
+import java.util.function.Predicate;
 
 /** Server-thread preview stack and world data packs authored by lighting wrenches. */
 public final class WrenchLightingPacks {
     private static final String PREFIX = "totem-lumen-wrench-";
     private static final Pattern PACK_ID = Pattern.compile("file[/:]" + PREFIX
             + "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    record Preview(UUID pack, Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
-        Preview {
-            rules = Map.copyOf(rules);
-            ambient = Map.copyOf(ambient);
+    record Preview(UUID pack, Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient,
+                   Predicate<ItemStack> matches) {
+        Preview(UUID pack, Map<Identifier, LightingWorldRule> rules, Map<Identifier, RgbAmbient> ambient) {
+            this(pack, Map.copyOf(rules), Map.copyOf(ambient), LightingWrenchItem.packMatcher(pack));
+        }
+
+        boolean stillCarried(Container inventory, ItemStack cursor) {
+            return matches.test(cursor) || inventory.hasAnyMatching(matches);
         }
     }
     private static final LinkedHashMap<UUID, Preview> previews = new LinkedHashMap<>();
@@ -74,6 +82,16 @@ public final class WrenchLightingPacks {
 
     public static void disconnect(MinecraftServer server, UUID player) {
         if (previews.containsKey(player)) update(server, player, null);
+    }
+
+    /** End-of-tick ownership covers drops, inventory commands, creative deletion and transfers alike. */
+    public static void discardLostPreviews(MinecraftServer server) {
+        if (previews.isEmpty()) return;
+        var missing = previews.entrySet().stream().filter(entry -> {
+            var player = server.getPlayerList().getPlayer(entry.getKey());
+            return player == null || !entry.getValue().stillCarried(player.getInventory(), player.containerMenu.getCarried());
+        }).map(Map.Entry::getKey).toList();
+        missing.forEach(owner -> disconnect(server, owner));
     }
 
     private static void update(MinecraftServer server, UUID player, Preview next) {

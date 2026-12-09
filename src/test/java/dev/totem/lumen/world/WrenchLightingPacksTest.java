@@ -1,6 +1,9 @@
 package dev.totem.lumen.world;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
@@ -50,6 +53,26 @@ final class WrenchLightingPacksTest {
         } finally {
             EffectiveLightingRules.reset();
         }
+    }
+
+    @Test
+    void previewOwnershipChecksTheWholeInventoryAndTheCursor() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var stick = Items.STICK.builtInRegistryHolder();
+        if (!stick.areComponentsBound()) stick.bindComponents(net.minecraft.core.component.DataComponents.COMMON_ITEM_COMPONENTS);
+        var inventory = new SimpleContainer(41);
+        var preview = new WrenchLightingPacks.Preview(UUID.randomUUID(), Map.of(), Map.of(),
+                stack -> stack.is(Items.STICK));
+        var wrench = new ItemStack(Items.STICK);
+        inventory.setItem(40, wrench);
+        assertTrue(preview.stillCarried(inventory, ItemStack.EMPTY));
+        inventory.setItem(12, wrench.copy());
+        inventory.removeItemNoUpdate(40);
+        assertTrue(preview.stillCarried(inventory, ItemStack.EMPTY));
+        var cursor = inventory.removeItemNoUpdate(12);
+        assertTrue(preview.stillCarried(inventory, cursor));
+        assertFalse(preview.stillCarried(inventory, ItemStack.EMPTY));
     }
 
     @Test
