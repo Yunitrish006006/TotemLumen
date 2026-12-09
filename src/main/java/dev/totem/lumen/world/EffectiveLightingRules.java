@@ -36,6 +36,19 @@ public final class EffectiveLightingRules {
         return snapshot.rules().ruleFor(id);
     }
 
+    /** Editor baseline for an emitting block before temporary wrench previews are composed. */
+    public static LightingWorldRule packRuleFor(Identifier id) {
+        var rule = LightingWorldRulesReloadListener.currentRules().ruleFor(id);
+        if (rule != null || LightingWorldRulesReloadListener.defaultPackActive()) return rule;
+        return textureRule(id);
+    }
+
+    private static LightingWorldRule textureRule(Identifier id) {
+        var color = BlockTextureColor.forBlock(id.toString());
+        return new LightingWorldRule(Math.round(color.red() * 15), Math.round(color.green() * 15),
+                Math.round(color.blue() * 15), LightingWorldRule.USE_BLOCK_STATE);
+    }
+
     public static Snapshot compose(LightingWorldRuleSet worldRules, ServerLightingConfig config) {
         return compose(worldRules, config, Set.of());
     }
@@ -57,11 +70,7 @@ public final class EffectiveLightingRules {
                         .anyMatch(state -> state.getLightEmission() > 0);
                 if (emits) {
                     Identifier id = BuiltInRegistries.BLOCK.getKey(block);
-                    merged.computeIfAbsent(id, key -> {
-                        var color = BlockTextureColor.forBlock(key.toString());
-                        return new LightingWorldRule(Math.round(color.red() * 15), Math.round(color.green() * 15),
-                                Math.round(color.blue() * 15), LightingWorldRule.USE_BLOCK_STATE);
-                    });
+                    merged.computeIfAbsent(id, EffectiveLightingRules::textureRule);
                 }
             }
         }

@@ -33,7 +33,7 @@ Find the Lighting Wrench in the creative Tools & Utilities tab, or use `/totemlu
 
 | Control | Action |
 | --- | --- |
-| Right-click a light source | Pick its emission color from the palette and set its intensity with the alpha slider. Each RGBA channel ranges from 0 to 15. Choose **Preview in world** to try the change. |
+| Right-click a light source | Pick its emission color from the palette and set its intensity with the alpha slider. Each RGBA channel ranges from 0 to 15. **Reset** restores the values from the currently enabled data packs in the editor. Choose **Preview in world** to apply them to the wrench preview. |
 | Right-click air | Select a dimension and edit the RGB ambient color (0–15 per channel) and brightness (0–100%) for this pack. |
 | Left-click | Toggle the temporary pack stored in this wrench. |
 | Shift + left-click | Save this wrench’s rules together as a world data pack. Saving again updates the same pack. |

@@ -54,6 +54,10 @@ public final class LightingWrenchActions {
                 Identifier.withDefaultNamespace("tools_and_utilities"))).register(output ->
                 output.accept(LightingWrenchItem.create()));
         PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.Open.TYPE, LightingWrenchPackets.Open.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.Reset.TYPE, LightingWrenchPackets.Reset.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.ResetValue.TYPE, LightingWrenchPackets.ResetValue.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.Reset.TYPE,
+                (request, context) -> reset(context.player(), request));
         PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.Edit.TYPE, LightingWrenchPackets.Edit.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.Action.TYPE, LightingWrenchPackets.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.OpenAmbient.TYPE, LightingWrenchPackets.OpenAmbient.CODEC);
@@ -132,24 +136,32 @@ public final class LightingWrenchActions {
         BlockState state = player.level().getBlockState(pos);
         Identifier block = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         if (locked(player, block)) return;
-        // For an unlit lamp, edit its emitting state, so toggling redstone afterwards uses the same rule.
-        BlockState lit = state.getLightEmission() > 0 ? state : state.getBlock().getStateDefinition()
-                .getPossibleStates().stream().max(java.util.Comparator.comparingInt(BlockState::getLightEmission))
-                .orElse(state);
+        BlockState lit = emittingState(state);
         if (lit.getLightEmission() == 0) {
             message(player, "target");
             return;
         }
         LightingWorldRule rule = draft.rules().getOrDefault(block, EffectiveLightingRules.ruleFor(block));
+        var session = new Session(UUID.randomUUID(), draft, player.level().dimension(), pos.immutable(), block);
+        EDITORS.put(player.getUUID(), session);
+        ServerPlayNetworking.send(player, new LightingWrenchPackets.Open(session.nonce(), block,
+                editorRgba(lit, rule)));
+    }
+
+    private static BlockState emittingState(BlockState state) {
+        // For an unlit lamp, edit its emitting state, so toggling redstone afterwards uses the same rule.
+        return state.getLightEmission() > 0 ? state : state.getBlock().getStateDefinition()
+                .getPossibleStates().stream().max(java.util.Comparator.comparingInt(BlockState::getLightEmission))
+                .orElse(state);
+    }
+
+    private static int editorRgba(BlockState lit, LightingWorldRule rule) {
         if (rule == null) {
             int light = GameplayLightSource.packedFor(lit, null);
             rule = new LightingWorldRule(PackedRgbLight.hueRed(light), PackedRgbLight.hueGreen(light),
                     PackedRgbLight.hueBlue(light), PackedRgbLight.alpha(light));
         }
-        var session = new Session(UUID.randomUUID(), draft, player.level().dimension(), pos.immutable(), block);
-        EDITORS.put(player.getUUID(), session);
-        ServerPlayNetworking.send(player, new LightingWrenchPackets.Open(session.nonce(), block,
-                LightingWrenchItem.pack(rule, lit.getLightEmission())));
+        return LightingWrenchItem.pack(rule, lit.getLightEmission());
     }
 
     private static void openAmbient(ServerPlayer player) {
@@ -182,22 +194,36 @@ public final class LightingWrenchActions {
         preview(player, draft.withAmbient(edit.dimension(), edit.ambient()));
     }
 
-    private static void edit(ServerPlayer player, LightingWrenchPackets.Edit edit) {
-        var session = EDITORS.remove(player.getUUID());
-        if (session == null || session.block() == null || !session.nonce().equals(edit.session())) {
+    private static LightingWrenchItem.Draft validatedBlockDraft(ServerPlayer player, Session session, UUID nonce) {
+        if (session == null || session.block() == null || !session.nonce().equals(nonce)) {
             message(player, "stale");
-            return;
+            return null;
         }
         var draft = heldDraft(player);
-        if (draft == null) return;
+        if (draft == null) return null;
         if (!draft.equals(session.draft()) || !player.level().dimension().equals(session.level())
                 || !player.isWithinBlockInteractionRange(session.pos(), 0)
                 || !BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(session.pos()).getBlock())
                         .equals(session.block())) {
             message(player, "stale");
-            return;
+            return null;
         }
-        if (locked(player, session.block())) return;
+        return locked(player, session.block()) ? null : draft;
+    }
+
+    private static void reset(ServerPlayer player, LightingWrenchPackets.Reset request) {
+        var session = EDITORS.get(player.getUUID());
+        if (validatedBlockDraft(player, session, request.session()) == null
+                || !ServerPlayNetworking.canSend(player, LightingWrenchPackets.ResetValue.TYPE)) return;
+        BlockState lit = emittingState(player.level().getBlockState(session.pos()));
+        int rgba = editorRgba(lit, EffectiveLightingRules.packRuleFor(session.block()));
+        ServerPlayNetworking.send(player, new LightingWrenchPackets.ResetValue(session.nonce(), request.requestId(), rgba));
+    }
+
+    private static void edit(ServerPlayer player, LightingWrenchPackets.Edit edit) {
+        var session = EDITORS.remove(player.getUUID());
+        var draft = validatedBlockDraft(player, session, edit.session());
+        if (draft == null) return;
         if (!draft.rules().containsKey(session.block()) && draft.rules().size() >= LightingWrenchItem.MAX_RULES) {
             message(player, "full");
             return;

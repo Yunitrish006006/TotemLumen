@@ -36,6 +36,34 @@ public final class LightingWrenchPackets {
         @Override public Type<Open> type() { return TYPE; }
     }
 
+    public record Reset(UUID session, int requestId) implements CustomPacketPayload {
+        public static final Type<Reset> TYPE = LightingWrenchPackets.type("wrench_reset");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Reset> CODEC =
+                CustomPacketPayload.codec(Reset::write, buf -> new Reset(buf.readUUID(), buf.readVarInt()));
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUUID(session);
+            buf.writeVarInt(requestId);
+        }
+
+        @Override public Type<Reset> type() { return TYPE; }
+    }
+
+    public record ResetValue(UUID session, int requestId, int rgba) implements CustomPacketPayload {
+        public static final Type<ResetValue> TYPE = LightingWrenchPackets.type("wrench_reset_value");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ResetValue> CODEC =
+                CustomPacketPayload.codec(ResetValue::write,
+                        buf -> new ResetValue(buf.readUUID(), buf.readVarInt(), buf.readUnsignedShort()));
+
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUUID(session);
+            buf.writeVarInt(requestId);
+            buf.writeShort(rgba);
+        }
+
+        @Override public Type<ResetValue> type() { return TYPE; }
+    }
+
     public record Edit(UUID session, int rgba) implements CustomPacketPayload {
         public static final Type<Edit> TYPE = LightingWrenchPackets.type("wrench_edit");
         public static final StreamCodec<RegistryFriendlyByteBuf, Edit> CODEC =

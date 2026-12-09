@@ -69,6 +69,12 @@ class LightingWrenchItemTest {
             UUID session = UUID.randomUUID();
             var open = new LightingWrenchPackets.Open(session, Identifier.withDefaultNamespace("torch"), 0xFA01);
             var edit = new LightingWrenchPackets.Edit(session, 0xFFFF);
+            var reset = new LightingWrenchPackets.Reset(session, 750);
+            var resetValue = new LightingWrenchPackets.ResetValue(session, 750, 0xFE10);
+            LightingWrenchPackets.Reset.CODEC.encode(buf, reset);
+            LightingWrenchPackets.ResetValue.CODEC.encode(buf, resetValue);
+            assertEquals(reset, LightingWrenchPackets.Reset.CODEC.decode(buf));
+            assertEquals(resetValue, LightingWrenchPackets.ResetValue.CODEC.decode(buf));
             var dimension = Identifier.withDefaultNamespace("the_end");
             var ambient = new RgbAmbient(0xcaf, 4);
             var openAmbient = new LightingWrenchPackets.OpenAmbient(session, Map.of(dimension, ambient));

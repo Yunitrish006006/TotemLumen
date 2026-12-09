@@ -24,7 +24,9 @@ public final class LightingWrenchScreen extends Screen {
     private static final Identifier WHEEL = Identifier.fromNamespaceAndPath("totem-lumen", "wrench/color_wheel");
     private float hue;
     private float saturation;
-    private RendererSettingSlider brightness;
+    private int resetRequestId;
+    private boolean awaitingReset;
+    private Button previewButton;
     private final LightingWrenchPackets.Open target;
     private final int[] channels = new int[4];
     private final RendererSettingSlider[] sliders = new RendererSettingSlider[4];
@@ -49,34 +51,38 @@ public final class LightingWrenchScreen extends Screen {
         saturation = hsv[1];
     }
 
-    private void refreshColorControls() {
-        for (int i = 0; i < 3; i++) sliders[i].refreshValue();
-        brightness.refreshValue();
+    private void finishResetWait() {
+        awaitingReset = false;
+        previewButton.active = true;
     }
 
-    private void setColorBrightness(int level) {
+    private void setWheelColor(int level) {
+        finishResetWait();
         int rgb = Color.HSBtoRGB(hue, saturation, level / 15f);
         for (int i = 0; i < 3; i++) {
             channels[i] = Math.round(((rgb >>> (16 - i * 8)) & 255) / 17f);
+            sliders[i].refreshValue();
         }
-        refreshColorControls();
     }
 
     private void setChannel(int channel, int value) {
+        finishResetWait();
         channels[channel] = value;
-        if (channel < 3) {
-            syncWheel();
-            brightness.refreshValue();
+        if (channel < 3) syncWheel();
+    }
+
+    private void loadRgba(int rgba) {
+        for (int ch = 0; ch < channels.length; ch++) {
+            channels[ch] = (rgba >>> (12 - 4 * ch)) & 15;
         }
+        hue = saturation = 0;
+        syncWheel();
     }
 
     public LightingWrenchScreen(LightingWrenchPackets.Open target) {
         super(Component.translatable("item.totem-lumen.lighting_wrench"));
         this.target = target;
-        for (int ch = 0; ch < channels.length; ch++) {
-            channels[ch] = (target.rgba() >>> (12 - 4 * ch)) & 15;
-        }
-        syncWheel();
+        loadRgba(target.rgba());
     }
 
     @Override
@@ -98,7 +104,7 @@ public final class LightingWrenchScreen extends Screen {
         int sliderWidth = left + panelWidth - sliderX;
         for (int ch = 0; ch < channels.length; ch++) {
             int channel = ch;
-            sliders[ch] = addRenderableWidget(new RendererSettingSlider(sliderX, y + (ch == 3 ? 4 : ch) * sliderStep,
+            sliders[ch] = addRenderableWidget(new RendererSettingSlider(sliderX, y + ch * sliderStep,
                     sliderWidth, sliderHeight, 15, () -> channels[channel], value -> setChannel(channel, value),
                     value -> Component.translatable("screen.totem-lumen.rule_editor." + CHANNEL_NAMES[channel], value)) {
                 @Override
@@ -112,24 +118,29 @@ public final class LightingWrenchScreen extends Screen {
                 }
             });
         }
-        brightness = addRenderableWidget(new RendererSettingSlider(sliderX, y + 3 * sliderStep,
-                sliderWidth, sliderHeight, 15, this::colorBrightness, this::setColorBrightness,
-                value -> Component.translatable(PREFIX + "brightness", value)) {
-            @Override
-            public boolean keyPressed(KeyEvent event) {
-                if (canChangeValue && (event.isLeft() || event.isRight())) {
-                    setColorBrightness(Math.clamp(colorBrightness() + (event.isRight() ? 1 : -1), 0, 15));
-                    return true;
-                }
-                return super.keyPressed(event);
-            }
-        });
+        Button reset = addRenderableWidget(Button.builder(Component.translatable(PREFIX + "reset"), ignored -> requestReset())
+                .bounds(sliderX, y + 4 * sliderStep, sliderWidth, sliderHeight).build());
+        reset.active = ClientPlayNetworking.canSend(LightingWrenchPackets.Reset.TYPE);
         int half = (panelWidth - 4) / 2;
         int buttonsY = y + controlHeight + 23;
-        addRenderableWidget(Button.builder(Component.translatable(PREFIX + "apply"), ignored -> apply())
+        previewButton = addRenderableWidget(Button.builder(Component.translatable(PREFIX + "apply"), ignored -> apply())
                 .bounds(left, buttonsY, half, 20).build());
+        previewButton.active = !awaitingReset;
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), ignored -> onClose())
                 .bounds(left + half + 4, buttonsY, panelWidth - half - 4, 20).build());
+    }
+
+    private void requestReset() {
+        awaitingReset = true;
+        previewButton.active = false;
+        ClientPlayNetworking.send(new LightingWrenchPackets.Reset(target.session(), ++resetRequestId));
+    }
+
+    public void acceptReset(LightingWrenchPackets.ResetValue reply) {
+        if (!awaitingReset || !target.session().equals(reply.session()) || resetRequestId != reply.requestId()) return;
+        finishResetWait();
+        loadRgba(reply.rgba());
+        for (var slider : sliders) slider.refreshValue();
     }
 
     private void apply() {
@@ -196,7 +207,7 @@ public final class LightingWrenchScreen extends Screen {
             double angle = Math.atan2(x, -y) / Math.TAU;
             hue = (float) (angle - Math.floor(angle));
             saturation = (float) Math.min(1, Math.hypot(x, y));
-            setColorBrightness(colorBrightness());
+            setWheelColor(colorBrightness());
         }
 
         private void pick(MouseButtonEvent event, boolean dragging) {
@@ -248,7 +259,7 @@ public final class LightingWrenchScreen extends Screen {
 
         private void select(int level) {
             saturation = 0;
-            setColorBrightness(Math.clamp(level, 0, 15));
+            setWheelColor(Math.clamp(level, 0, 15));
         }
 
         private void pick(MouseButtonEvent event) {
