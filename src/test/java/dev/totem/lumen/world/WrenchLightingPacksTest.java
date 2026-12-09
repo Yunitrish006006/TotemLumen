@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -51,6 +52,32 @@ final class WrenchLightingPacksTest {
             assertTrue(WrenchLightingPacks.ambientOverlay().isEmpty());
             assertNotEquals(RED, EffectiveLightingRules.ruleFor(TORCH));
         } finally {
+            EffectiveLightingRules.reset();
+        }
+    }
+
+    @Test
+    void resetReadsTheLatestPackWhilePreviewStaysActive() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var listener = new LightingWorldRulesReloadListener();
+        var owner = UUID.randomUUID();
+        try {
+            WrenchLightingPacks.setPreview(owner, new WrenchLightingPacks.Preview(owner, Map.of(TORCH, BLUE), Map.of()));
+            for (var packRule : java.util.List.of(RED, new LightingWorldRule(7, 10, 15, 0))) {
+                listener.apply(new LightingWorldRulesReloadListener.Prepared(
+                        LightingWorldRuleSet.of(Map.of(TORCH, packRule)), Map.of(), Map.of(), Set.of(),
+                        true, LightingTuning.DEFAULT, Map.of(), Set.of()), null);
+                assertEquals(BLUE, EffectiveLightingRules.ruleFor(TORCH));
+                assertEquals(packRule, EffectiveLightingRules.packRuleFor(TORCH));
+            }
+            LightingWorldRulesReloadListener.reset();
+            var fallback = EffectiveLightingRules.packRuleFor(TORCH);
+            assertEquals(LightingWorldRule.USE_BLOCK_STATE, fallback.gameplayStrength());
+            assertTrue(WrenchLightingPacks.setPreview(owner, null));
+            assertEquals(fallback, EffectiveLightingRules.ruleFor(TORCH));
+        } finally {
+            LightingWorldRulesReloadListener.reset();
             EffectiveLightingRules.reset();
         }
     }

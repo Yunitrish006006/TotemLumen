@@ -16,7 +16,7 @@
   "message.totem-lumen.wrench.saved": "Lighting pack saved. Find it in Lighting Data Packs.",
   "message.totem-lumen.wrench.save_failed": "Could not save the lighting pack. See the server log for details.",
   "screen.totem-lumen.wrench.palette": "RGB color wheel",
-  "screen.totem-lumen.wrench.brightness": "Color brightness: %s",
+  "screen.totem-lumen.wrench.reset": "Reset",
   "screen.totem-lumen.wrench.grayscale": "Grayscale (white at top)",
   "screen.totem-lumen.wrench.preview": "Emitted light",
   "screen.totem-lumen.wrench.ambient": "Ambient light by dimension",
