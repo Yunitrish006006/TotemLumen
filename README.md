@@ -34,8 +34,11 @@ Find the Lighting Wrench in the creative Tools & Utilities tab, or use `/totemlu
 | Control | Action |
 | --- | --- |
 | Right-click a light source | Pick its emission color from the palette and set its intensity with the alpha slider. Each RGBA channel ranges from 0 to 15. Choose **Preview in world** to try the change. |
+| Right-click air | Select a dimension and edit the RGB ambient color (0–15 per channel) and brightness (0–100%) for this pack. |
 | Left-click | Toggle the temporary pack stored in this wrench. |
 | Shift + left-click | Save this wrench’s rules together as a world data pack. Saving again updates the same pack. |
+
+A preview stays active while its owner carries the wrench, including in a different inventory slot. Removing the last matching wrench from that player’s inventory restores the underlying lighting. Packs previously saved with Shift + left-click stay in the world.
 
 Use **Video Settings → Lighting Data Packs** to enable a saved pack in a singleplayer world. On a dedicated server, operators can enable it with the vanilla `/datapack` command.
 

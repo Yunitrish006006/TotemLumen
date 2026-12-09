@@ -3,6 +3,7 @@ package dev.totem.lumen.network;
 import dev.totem.lumen.TotemLumenClient;
 import dev.totem.lumen.gui.ClientServerLightingViewState;
 import dev.totem.lumen.gui.LightingWrenchScreen;
+import dev.totem.lumen.gui.RgbAmbientScreen;
 import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.integration.ClientGameplayLightField;
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
@@ -14,6 +15,7 @@ import dev.totem.lumen.integration.RasterLightingScene;
 import dev.totem.lumen.integration.SceneExtractionBridge;
 import dev.totem.lumen.render.RendererCompileProgressNotifier;
 import dev.totem.lumen.render.RendererSettings;
+import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
@@ -22,6 +24,13 @@ public final class ClientLightingNetworking {
     private ClientLightingNetworking() {}
 
     public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.OpenAmbient.TYPE, (payload, context) -> {
+            var client = context.client();
+            if (client.player != null && LightingWrenchItem.isWrench(client.player.getMainHandItem())
+                    && client.gui.screen() == null) {
+                client.gui.setScreen(RgbAmbientScreen.selectDimension(client, payload));
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.Open.TYPE, (payload, context) -> {
             var client = context.client();
             var screen = client.gui.screen();
@@ -32,6 +41,17 @@ public final class ClientLightingNetworking {
         });
         ClientPlayNetworking.registerGlobalReceiver(LightingWorldRulesPayload.TYPE,
                 (payload, context) -> applyWorldRules(payload));
+        ClientPlayNetworking.registerGlobalReceiver(RgbAmbientPayload.TYPE, (payload, context) -> {
+            var client = context.client();
+            var dimension = client.level == null ? null : client.level.dimension().identifier();
+            var previous = dimension == null ? null : ClientLightingWorldRules.ambient(dimension);
+            ClientLightingWorldRules.applyAmbient(payload.rules());
+            if (dimension != null && !ClientLightingWorldRules.ambient(dimension).equals(previous)
+                    && RendererSettings.renderProfile() == RendererSettings.RenderProfile.MINECRAFT_RGB) {
+                VanillaRgbLighting.updateSkyPalette(client.level);
+                client.levelExtractor.allChanged();
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(HeldLightPolicyPayload.TYPE, (payload, context) ->
                 ClientHeldLightState.setEnabled(payload.enabled()));
         ClientPlayNetworking.registerGlobalReceiver(HeldLightsPayload.TYPE, (payload, context) ->

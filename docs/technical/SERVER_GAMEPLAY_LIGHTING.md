@@ -292,6 +292,19 @@ data/<dimension namespace>/totem_lumen/dimension_lighting/<dimension path>.json
 
 `environment_color` 中四個整數色頻依序為紅、綠、藍與強度，各為 0 至 15。伺服器將它們直接打包供生怪光照查詢。維度環境光是查詢時的常數／函式，不會在每個 section 重複存入 8 KiB。`affects_spawning: false` 允許維度看起來明亮，而不默默改變生物平衡。
 
+### RGB 畫面的環境底光
+
+光照資料包可為每個維度提供底光。例如，地獄使用 `data/minecraft/totem_lumen/rgb_ambient/the_nether.json`。
+
+```json
+{
+  "color": [15, 11, 8],
+  "brightness_percent": 8
+}
+```
+
+`color` 依序為紅、綠、藍，各為 0～15 的整數。`brightness_percent` 為 0～100 的整數。自訂維度沿用維度 ID 的命名空間與路徑。同一維度以優先順序最高的已啟用資料包為準，缺少規則的維度底光為 0%。伺服器在玩家加入或重新載入資料包時同步底光。玩家也可以用光照板手對空氣按右鍵編輯維度底光，左鍵切換暫存包預覽，Shift＋左鍵存成世界的光照資料包。
+
 <a id="network-and-disk-impact"></a>
 ## 網路與磁碟影響
 

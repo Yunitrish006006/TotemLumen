@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,6 +24,22 @@ final class DefaultLightingDataPackTest {
             assertEquals(8, rgb.get(1).getAsInt());
             assertEquals(3, rgb.get(2).getAsInt());
             assertEquals(5, rgb.get(3).getAsInt());
+        }
+    }
+
+    @Test
+    void defaultDimensionFloorsPreserveRgb444AndPercent() throws Exception {
+        var defaults = Map.of("overworld", RgbAmbient.NONE, "the_nether", new RgbAmbient(0xfb8, 8),
+                "the_end", new RgbAmbient(0xcaf, 4));
+        for (var entry : defaults.entrySet()) {
+            String path = "resourcepacks/default_lighting/data/minecraft/" + RgbAmbient.DIRECTORY
+                    + "/" + entry.getKey() + ".json";
+            try (var stream = getClass().getClassLoader().getResourceAsStream(path)) {
+                assertNotNull(stream);
+                var ambient = RgbAmbient.fromJson(JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)));
+                assertEquals(entry.getValue(), ambient);
+                assertEquals(ambient, RgbAmbient.fromJson(ambient.toJson()));
+            }
         }
     }
 

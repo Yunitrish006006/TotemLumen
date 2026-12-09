@@ -429,8 +429,9 @@ public final class VanillaRgbLighting {
         float brightnessGain = 1f + 0.16f * (float) gamma;
         float timeFactor = Math.max(0.0f, (15.0f - level.getSkyDarken()) / 15.0f);
         String dimension = level.dimension().identifier().toString();
-        float ambient = RendererSettings.rgbAmbientPercent(dimension) / 100f;
-        int ambientColor = RendererSettings.rgbAmbientColor(dimension);
+        var rule = ClientLightingWorldRules.ambient(level.dimension().identifier());
+        float ambient = rule.percent() / 100f;
+        int ambientColor = rule.color();
         if ("minecraft:the_nether".equals(dimension)) {
             skyPalette = new SkyPalette(1.0f, 0.34f, 0.16f, timeFactor, ambient, ambientColor, 0.0f, brightnessGain, null);
         } else if ("minecraft:the_end".equals(dimension)) {

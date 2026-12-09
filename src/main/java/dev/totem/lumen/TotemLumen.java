@@ -11,6 +11,7 @@ import dev.totem.lumen.gameplay.light.SpawnLightProfilesReloadListener;
 import dev.totem.lumen.network.GameplayLightSectionsPayload;
 import dev.totem.lumen.network.LightingWorldRulesPayload;
 import dev.totem.lumen.network.HeldLightsPayload;
+import dev.totem.lumen.network.RgbAmbientPayload;
 import dev.totem.lumen.network.HeldLightPolicyPayload;
 import dev.totem.lumen.network.ServerLightingViewPackets;
 import dev.totem.lumen.world.LightingWorldRulesReloadListener;
@@ -54,6 +55,7 @@ public final class TotemLumen implements ModInitializer {
                 LightingWorldRulesPayload.TYPE,
                 LightingWorldRulesPayload.CODEC
         );
+        PayloadTypeRegistry.clientboundPlay().register(RgbAmbientPayload.TYPE, RgbAmbientPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(HeldLightPolicyPayload.TYPE, HeldLightPolicyPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(HeldLightsPayload.TYPE, HeldLightsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
@@ -106,6 +108,9 @@ public final class TotemLumen implements ModInitializer {
                         EffectiveLightingRules.current().rules(), LightingWorldRulesReloadListener.currentTuning()
                 ));
             }
+            if (ServerPlayNetworking.canSend(listener, RgbAmbientPayload.TYPE)) {
+                sender.sendPacket(new RgbAmbientPayload(LightingWorldRulesReloadListener.effectiveAmbientRules()));
+            }
             ServerGameplayLightingManager.sendFullSync(listener.getPlayer());
             ServerLightingViewService.sendSummary(listener.getPlayer());
         });
@@ -119,25 +124,14 @@ public final class TotemLumen implements ModInitializer {
                 return;
             }
 
-            LightingWorldRulesPayload payload = new LightingWorldRulesPayload(
-                    EffectiveLightingRules.current().rules(), LightingWorldRulesReloadListener.currentTuning()
-            );
-            int recipients = 0;
-            for (var player : server.getPlayerList().getPlayers()) {
-                if (ServerPlayNetworking.canSend(player, LightingWorldRulesPayload.TYPE)) {
-                    ServerPlayNetworking.send(player, payload);
-                    recipients++;
-                }
-            }
-
+            broadcastLightingRules(server);
             ServerGameplayLightingManager.refreshWorldRules(server);
             ServerHeldLightManager.forceResync();
             ServerLightingViewService.broadcast(server);
             LOGGER.info(
-                    "Synchronized {} lighting world rule(s) to {} Totem Lumen client(s) after data-pack reload; "
+                    "Synchronized {} lighting world rule(s) after data-pack reload; "
                             + "server profiles: spawn={}, dimensions={}",
-                    payload.rules().size(),
-                    recipients,
+                    EffectiveLightingRules.current().rules().size(),
                     SpawnLightProfilesReloadListener.currentProfiles().size(),
                     DimensionLightingRulesReloadListener.currentRules().size()
             );
@@ -159,9 +153,13 @@ public final class TotemLumen implements ModInitializer {
     public static void broadcastLightingRules(net.minecraft.server.MinecraftServer server) {
         LightingWorldRulesPayload payload = new LightingWorldRulesPayload(
                 EffectiveLightingRules.current().rules(), LightingWorldRulesReloadListener.currentTuning());
+        var ambient = new RgbAmbientPayload(LightingWorldRulesReloadListener.effectiveAmbientRules());
         for (var player : server.getPlayerList().getPlayers()) {
             if (ServerPlayNetworking.canSend(player, LightingWorldRulesPayload.TYPE)) {
                 ServerPlayNetworking.send(player, payload);
+            }
+            if (ServerPlayNetworking.canSend(player, RgbAmbientPayload.TYPE)) {
+                ServerPlayNetworking.send(player, ambient);
             }
         }
     }

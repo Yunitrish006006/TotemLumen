@@ -39,6 +39,7 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
     );
 
     private static final FileToIdConverter CONVERTER = FileToIdConverter.json("totem_lumen/lighting");
+    private static final FileToIdConverter AMBIENT = FileToIdConverter.json(RgbAmbient.DIRECTORY);
     private static final Identifier DEFAULT_PALETTE = Identifier.fromNamespaceAndPath(
             TotemLumen.MOD_ID, "totem_lumen/default_lighting.json");
     private static final Identifier LIGHT_TUNING = Identifier.fromNamespaceAndPath(
@@ -48,11 +49,14 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
     private static volatile Map<String, LightingTuning> currentPackTuning = Map.of();
     private static volatile Set<Identifier> currentDefaultIds = Set.of();
     private static volatile boolean currentDefaultPackActive;
+    private static volatile Map<Identifier, RgbAmbient> ambientRules = Map.of();
+    private static volatile Set<String> ambientPackIds = Set.of();
     private static volatile LightingTuning currentTuning = LightingTuning.DEFAULT;
 
     record Prepared(LightingWorldRuleSet rules, Map<String, LightingWorldRuleSet> packRules,
                     Map<String, LightingTuning> packTuning, Set<Identifier> defaultIds,
-                    boolean defaultPackActive, LightingTuning tuning) {}
+                    boolean defaultPackActive, LightingTuning tuning, Map<Identifier, RgbAmbient> ambient,
+                    Set<String> ambientPackIds) {}
 
     private record Matcher(String exact, String contains, EmissionColor color) {
         boolean matches(String id) {
@@ -140,10 +144,22 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
                 }
             }
         }
+        var ambient = new LinkedHashMap<Identifier, RgbAmbient>();
+        var ambientPacks = new HashSet<String>();
+        for (var entry : AMBIENT.listMatchingResourceStacks(state.resourceManager()).entrySet()) {
+            var stack = entry.getValue();
+            stack.forEach(layer -> ambientPacks.add(layer.sourcePackId()));
+            try (Reader reader = stack.getLast().openAsReader()) {
+                ambient.put(AMBIENT.fileToId(entry.getKey()), RgbAmbient.fromJson(StrictJsonParser.parse(reader)));
+            } catch (IOException | RuntimeException exception) {
+                throw new JsonParseException("Invalid RGB ambient rule " + entry.getKey(), exception);
+            }
+        }
         Map<String, LightingWorldRuleSet> snapshots = new LinkedHashMap<>();
         byPack.forEach((id, rules) -> snapshots.put(id, LightingWorldRuleSet.of(rules)));
         return new Prepared(LightingWorldRuleSet.of(loaded), Map.copyOf(snapshots),
-                Map.copyOf(tuningByPack), Set.copyOf(defaultIds), resource != null, tuning);
+                Map.copyOf(tuningByPack), Set.copyOf(defaultIds), resource != null, tuning,
+                Map.copyOf(ambient), Set.copyOf(ambientPacks));
     }
 
     @Override
@@ -157,6 +173,8 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
         currentDefaultIds = prepared.defaultIds();
         currentDefaultPackActive = prepared.defaultPackActive();
         currentTuning = prepared.tuning();
+        ambientRules = prepared.ambient();
+        ambientPackIds = prepared.ambientPackIds();
         EffectiveLightingRules.install(effective);
         TotemLumen.LOGGER.info(
                 "Loaded {} server-authoritative lighting world rule(s), including {} default data-pack rules",
@@ -179,7 +197,21 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
     public static Set<String> currentPackIds() {
         java.util.Set<String> result = new java.util.HashSet<>(currentPackRules.keySet());
         result.addAll(currentPackTuning.keySet());
+        result.addAll(ambientPackIds);
         return Set.copyOf(result);
+    }
+
+    public static RgbAmbient ambient(Identifier dimension) {
+        return WrenchLightingPacks.ambientOverlay().getOrDefault(dimension,
+                ambientRules.getOrDefault(dimension, RgbAmbient.NONE));
+    }
+
+    public static Map<Identifier, RgbAmbient> effectiveAmbientRules() {
+        var preview = WrenchLightingPacks.ambientOverlay();
+        if (preview.isEmpty()) return ambientRules;
+        var effective = new LinkedHashMap<>(ambientRules);
+        effective.putAll(preview);
+        return Map.copyOf(effective);
     }
 
     public static Set<Identifier> currentDefaultIds() {
@@ -198,6 +230,8 @@ public final class LightingWorldRulesReloadListener extends SimpleReloadListener
         currentRules = LightingWorldRuleSet.EMPTY;
         currentPackRules = Map.of();
         currentPackTuning = Map.of();
+        ambientRules = Map.of();
+        ambientPackIds = Set.of();
         currentDefaultIds = Set.of();
         currentDefaultPackActive = false;
         currentTuning = LightingTuning.DEFAULT;

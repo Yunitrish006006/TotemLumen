@@ -7,9 +7,13 @@ import dev.totem.lumen.network.LightingWrenchPackets;
 import dev.totem.lumen.world.EffectiveLightingRules;
 import dev.totem.lumen.world.LightingWorldRule;
 import dev.totem.lumen.world.WrenchLightingPacks;
+import dev.totem.lumen.world.RgbAmbient;
+import dev.totem.lumen.world.LightingWorldRulesReloadListener;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -52,6 +56,10 @@ public final class LightingWrenchActions {
         PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.Open.TYPE, LightingWrenchPackets.Open.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.Edit.TYPE, LightingWrenchPackets.Edit.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.Action.TYPE, LightingWrenchPackets.Action.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LightingWrenchPackets.OpenAmbient.TYPE, LightingWrenchPackets.OpenAmbient.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(LightingWrenchPackets.EditAmbient.TYPE, LightingWrenchPackets.EditAmbient.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.EditAmbient.TYPE,
+                (edit, context) -> editAmbient(context.player(), edit));
         ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.Edit.TYPE,
                 (edit, context) -> edit(context.player(), edit));
         ServerPlayNetworking.registerGlobalReceiver(LightingWrenchPackets.Action.TYPE,
@@ -69,11 +77,22 @@ public final class LightingWrenchActions {
             }
             return InteractionResult.SUCCESS;
         });
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (hand != InteractionHand.MAIN_HAND || !LightingWrenchItem.isWrench(player.getMainHandItem()))
+                return InteractionResult.PASS;
+            if (player instanceof ServerPlayer serverPlayer) {
+                if (!ServerPlayNetworking.canSend(serverPlayer, LightingWrenchPackets.OpenAmbient.TYPE))
+                    return InteractionResult.PASS;
+                openAmbient(serverPlayer);
+            }
+            return InteractionResult.SUCCESS;
+        });
         ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> {
             UUID player = listener.getPlayer().getUUID();
             EDITORS.remove(player);
             WrenchLightingPacks.disconnect(server, player);
         });
+        ServerTickEvents.END_SERVER_TICK.register(WrenchLightingPacks::discardLostPreviews);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> EDITORS.clear());
     }
 
@@ -133,9 +152,39 @@ public final class LightingWrenchActions {
                 LightingWrenchItem.pack(rule, lit.getLightEmission())));
     }
 
+    private static void openAmbient(ServerPlayer player) {
+        var draft = heldDraft(player);
+        if (draft == null) return;
+        var dimensions = new HashMap<Identifier, RgbAmbient>();
+        for (var key : player.level().getServer().levelKeys()) {
+            var id = key.identifier();
+            dimensions.put(id, draft.ambient().getOrDefault(id, LightingWorldRulesReloadListener.ambient(id)));
+        }
+        var session = new Session(UUID.randomUUID(), draft, player.level().dimension(), null, null);
+        EDITORS.put(player.getUUID(), session);
+        ServerPlayNetworking.send(player, new LightingWrenchPackets.OpenAmbient(session.nonce(), dimensions));
+    }
+
+    private static void editAmbient(ServerPlayer player, LightingWrenchPackets.EditAmbient edit) {
+        var session = EDITORS.remove(player.getUUID());
+        var draft = heldDraft(player);
+        if (draft == null) return;
+        if (session == null || !session.nonce().equals(edit.session()) || session.block() != null
+                || !draft.equals(session.draft()) || !player.level().dimension().equals(session.level())
+                || !player.level().getServer().levelKeys().contains(ResourceKey.create(Registries.DIMENSION, edit.dimension()))) {
+            message(player, "stale");
+            return;
+        }
+        if (!draft.ambient().containsKey(edit.dimension()) && draft.ambient().size() >= LightingWrenchItem.MAX_RULES) {
+            message(player, "full");
+            return;
+        }
+        preview(player, draft.withAmbient(edit.dimension(), edit.ambient()));
+    }
+
     private static void edit(ServerPlayer player, LightingWrenchPackets.Edit edit) {
         var session = EDITORS.remove(player.getUUID());
-        if (session == null || !session.nonce().equals(edit.session())) {
+        if (session == null || session.block() == null || !session.nonce().equals(edit.session())) {
             message(player, "stale");
             return;
         }
@@ -153,9 +202,12 @@ public final class LightingWrenchActions {
             message(player, "full");
             return;
         }
-        var next = draft.with(session.block(), edit.rgba());
+        preview(player, draft.with(session.block(), edit.rgba()));
+    }
+
+    private static void preview(ServerPlayer player, LightingWrenchItem.Draft next) {
         try {
-            WrenchLightingPacks.preview(player.level().getServer(), player.getUUID(), next.id(), next.rules());
+            WrenchLightingPacks.preview(player.level().getServer(), player.getUUID(), next.id(), next.rules(), next.ambient());
             next.write(player.getMainHandItem());
             message(player, "enabled");
         } catch (RuntimeException rejected) {
@@ -167,7 +219,7 @@ public final class LightingWrenchActions {
     private static void act(ServerPlayer player, boolean save) {
         var draft = heldDraft(player);
         if (draft == null) return;
-        if (draft.rules().isEmpty()) {
+        if (draft.rules().isEmpty() && draft.ambient().isEmpty()) {
             message(player, "empty");
             return;
         }
@@ -175,13 +227,13 @@ public final class LightingWrenchActions {
         try {
             if (save) {
                 UUID playerId = player.getUUID();
-                WrenchLightingPacks.save(server, draft.id(), draft.rules()).whenCompleteAsync((ignored, failure) -> {
+                WrenchLightingPacks.save(server, draft.id(), draft.rules(), draft.ambient()).whenCompleteAsync((ignored, failure) -> {
                     if (failure != null) TotemLumen.LOGGER.warn("Could not save lighting wrench pack", failure);
                     ServerPlayer recipient = server.getPlayerList().getPlayer(playerId);
                     if (recipient != null) message(recipient, failure == null ? "saved" : "save_failed");
                 }, server);
             } else {
-                boolean enabled = WrenchLightingPacks.toggle(server, player.getUUID(), draft.id(), draft.rules());
+                boolean enabled = WrenchLightingPacks.toggle(server, player.getUUID(), draft.id(), draft.rules(), draft.ambient());
                 message(player, enabled ? "enabled" : "disabled");
             }
         } catch (RuntimeException rejected) {

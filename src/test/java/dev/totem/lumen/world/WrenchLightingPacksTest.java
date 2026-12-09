@@ -1,6 +1,9 @@
 package dev.totem.lumen.world;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class WrenchLightingPacksTest {
+    private static final Identifier NETHER = Identifier.withDefaultNamespace("the_nether");
+    private static final RgbAmbient AMBER = new RgbAmbient(0xfb8, 8);
     private static final Identifier TORCH = Identifier.withDefaultNamespace("torch");
     private static final Identifier LANTERN = Identifier.withDefaultNamespace("lantern");
     private static final LightingWorldRule RED = new LightingWorldRule(15, 0, 1, 12);
@@ -28,19 +33,22 @@ final class WrenchLightingPacksTest {
         Bootstrap.bootStrap();
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
-        var red = new WrenchLightingPacks.Preview(first, Map.of(TORCH, RED));
-        var blue = new WrenchLightingPacks.Preview(second, Map.of(TORCH, BLUE, LANTERN, BLUE));
+        var red = new WrenchLightingPacks.Preview(first, Map.of(TORCH, RED), Map.of(NETHER, AMBER));
+        var blue = new WrenchLightingPacks.Preview(second, Map.of(TORCH, BLUE, LANTERN, BLUE), Map.of(NETHER, RgbAmbient.NONE));
         try {
             assertTrue(WrenchLightingPacks.setPreview(first, red));
             assertTrue(WrenchLightingPacks.setPreview(second, blue));
             EffectiveLightingRules.rebuild();
             assertEquals(BLUE, EffectiveLightingRules.ruleFor(TORCH));
+            assertEquals(RgbAmbient.NONE, WrenchLightingPacks.ambientOverlay().get(NETHER));
             assertFalse(WrenchLightingPacks.setPreview(second, blue));
             assertTrue(WrenchLightingPacks.setPreview(second, null));
             assertEquals(RED, EffectiveLightingRules.ruleFor(TORCH));
+            assertEquals(AMBER, WrenchLightingPacks.ambientOverlay().get(NETHER));
             assertFalse(WrenchLightingPacks.overlay().containsKey(LANTERN));
             assertTrue(WrenchLightingPacks.setPreview(first, null));
             assertTrue(WrenchLightingPacks.overlay().isEmpty());
+            assertTrue(WrenchLightingPacks.ambientOverlay().isEmpty());
             assertNotEquals(RED, EffectiveLightingRules.ruleFor(TORCH));
         } finally {
             EffectiveLightingRules.reset();
@@ -48,29 +56,53 @@ final class WrenchLightingPacksTest {
     }
 
     @Test
+    void previewOwnershipChecksTheWholeInventoryAndTheCursor() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var stick = Items.STICK.builtInRegistryHolder();
+        if (!stick.areComponentsBound()) stick.bindComponents(net.minecraft.core.component.DataComponents.COMMON_ITEM_COMPONENTS);
+        var inventory = new SimpleContainer(41);
+        var preview = new WrenchLightingPacks.Preview(UUID.randomUUID(), Map.of(), Map.of(),
+                stack -> stack.is(Items.STICK));
+        var wrench = new ItemStack(Items.STICK);
+        inventory.setItem(40, wrench);
+        assertTrue(preview.stillCarried(inventory, ItemStack.EMPTY));
+        inventory.setItem(12, wrench.copy());
+        inventory.removeItemNoUpdate(40);
+        assertTrue(preview.stillCarried(inventory, ItemStack.EMPTY));
+        var cursor = inventory.removeItemNoUpdate(12);
+        assertTrue(preview.stillCarried(inventory, cursor));
+        assertFalse(preview.stillCarried(inventory, ItemStack.EMPTY));
+    }
+
+    @Test
     void repeatedSaveAndRollbackRetainOnePackAndUnrelatedWorldFiles() throws Exception {
         var id = UUID.randomUUID();
         Path datapacks = world.resolve("datapacks");
-        var first = WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, RED, LANTERN, BLUE));
+        var first = WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, RED, LANTERN, BLUE), Map.of(NETHER, AMBER));
         first.cleanup();
         Path pack = first.destination();
+        Path ambient = pack.resolve("data/minecraft/totem_lumen/rgb_ambient/the_nether.json");
+        assertEquals(AMBER, RgbAmbient.fromJson(com.google.gson.JsonParser.parseString(Files.readString(ambient))));
         assertTrue(WrenchLightingPacks.isWrenchPack("file/" + pack.getFileName()));
         var extra = Files.writeString(pack.resolve("author.txt"), "notes");
         var torch = pack.resolve("data/minecraft/totem_lumen/lighting/torch.json");
         var lantern = pack.resolve("data/minecraft/totem_lumen/lighting/lantern.json");
-        var update = WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, BLUE));
+        var update = WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, BLUE), Map.of());
         assertEquals(pack, update.destination());
         assertEquals("{\"emission_color\":[0,2,15,4]}", Files.readString(torch).trim());
         assertFalse(Files.exists(lantern));
+        assertFalse(Files.exists(ambient));
         assertEquals("notes", Files.readString(extra));
         update.restore();
         assertEquals("{\"emission_color\":[15,0,1,12]}", Files.readString(torch).trim());
         assertTrue(Files.exists(lantern));
-        var second = WrenchLightingPacks.install(datapacks, UUID.randomUUID(), Map.of(TORCH, BLUE));
+        assertTrue(Files.exists(ambient));
+        var second = WrenchLightingPacks.install(datapacks, UUID.randomUUID(), Map.of(), Map.of(NETHER, AMBER));
         second.cleanup();
         assertNotEquals(pack, second.destination());
         Files.writeString(pack.resolve("pack.mcmeta"), "{}");
-        assertThrows(IOException.class, () -> WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, BLUE)));
+        assertThrows(IOException.class, () -> WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, BLUE), Map.of()));
         assertEquals("{}", Files.readString(pack.resolve("pack.mcmeta")));
     }
 }

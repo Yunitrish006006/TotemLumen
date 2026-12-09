@@ -3,6 +3,8 @@ package dev.totem.lumen.integration;
 import dev.totem.lumen.world.LightingWorldRule;
 import dev.totem.lumen.world.LightingWorldRuleSet;
 import dev.totem.lumen.world.LightingTuning;
+import dev.totem.lumen.world.RgbAmbient;
+import net.minecraft.resources.Identifier;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -10,6 +12,7 @@ import java.util.Map;
 /** Client-side string-keyed view of the currently connected server's lighting world rules. */
 public final class ClientLightingWorldRules {
     private static volatile Map<String, LightingWorldRule> rules = Map.of();
+    private static volatile Map<Identifier, RgbAmbient> ambient = Map.of();
     private static volatile LightingTuning tuning = LightingTuning.DEFAULT;
 
     private ClientLightingWorldRules() {
@@ -33,11 +36,20 @@ public final class ClientLightingWorldRules {
         return true;
     }
 
+    public static void applyAmbient(Map<Identifier, RgbAmbient> next) {
+        ambient = Map.copyOf(next);
+    }
+
+    public static RgbAmbient ambient(Identifier dimension) {
+        return ambient.getOrDefault(dimension, RgbAmbient.NONE);
+    }
+
     public static boolean reset() {
-        if (rules.isEmpty() && tuning.equals(LightingTuning.DEFAULT)) {
+        if (rules.isEmpty() && ambient.isEmpty() && tuning.equals(LightingTuning.DEFAULT)) {
             return false;
         }
         rules = Map.of();
+        ambient = Map.of();
         tuning = LightingTuning.DEFAULT;
         return true;
     }
