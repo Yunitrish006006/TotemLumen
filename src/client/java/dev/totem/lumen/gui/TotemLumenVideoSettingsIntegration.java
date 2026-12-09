@@ -2,10 +2,8 @@ package dev.totem.lumen.gui;
 
 import dev.totem.lumen.integration.ClientGameplayLightPredictor;
 import dev.totem.lumen.mixin.OptionsSubScreenAccessor;
-import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.OptionsList;
@@ -89,7 +87,7 @@ public final class TotemLumenVideoSettingsIntegration {
                     });
             transmission.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_transmission.hint")));
             list.addBig(transmission);
-            addRgbAmbientControls(client, list);
+            addRgbAmbientControls(client, screen, list);
             return;
         }
 
@@ -224,7 +222,7 @@ public final class TotemLumenVideoSettingsIntegration {
         refreshReflectionControls(reflectionControls);
     }
 
-    private static void addRgbAmbientControls(Minecraft client, OptionsList list) {
+    private static void addRgbAmbientControls(Minecraft client, VideoSettingsScreen screen, OptionsList list) {
         var dimensions = new LinkedHashSet<>(List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"));
         var connection = client.getConnection();
         if (connection != null) {
@@ -237,17 +235,11 @@ public final class TotemLumenVideoSettingsIntegration {
                 case "minecraft:the_end" -> Component.translatable("screen.totem-lumen.rgb.ambient.end");
                 default -> Component.literal(id);
             };
-            String key = "screen.totem-lumen.rgb.ambient";
-            list.addBig(new OptionInstance<>(key,
-                    OptionInstance.cachedConstantTooltip(Component.translatable(key + ".hint")),
-                    (caption, value) -> Component.translatable(key + ".value", caption, name, value),
-                    new OptionInstance.IntRange(0, 100, false), RendererSettings.rgbAmbientPercent(id), value -> {
-                        RendererSettings.setRgbAmbientPercent(id, value);
-                        if (client.level != null && client.level.dimension().identifier().toString().equals(id)) {
-                            VanillaRgbLighting.updateSkyPalette(client.level);
-                            client.levelExtractor.allChanged();
-                        }
-                    }));
+            var title = Component.translatable("screen.totem-lumen.rgb.ambient.dimension", name);
+            var button = Button.builder(title, ignored -> client.gui.setScreen(new RgbAmbientScreen(screen, id, title)))
+                    .width(310).build();
+            button.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.ambient.hint")));
+            list.addBig(button);
         }
     }
 

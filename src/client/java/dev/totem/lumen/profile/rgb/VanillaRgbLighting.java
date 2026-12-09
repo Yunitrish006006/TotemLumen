@@ -35,7 +35,7 @@ public final class VanillaRgbLighting {
     private static final ThreadLocal<BlockPos.MutableBlockPos> NEIGHBOR_POS =
             ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
     /** Immutable per-tick snapshot read by parallel terrain-mesh workers. */
-    private static volatile SkyPalette skyPalette = new SkyPalette(0.92f, 0.96f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, null);
+    private static volatile SkyPalette skyPalette = new SkyPalette(0.92f, 0.96f, 1.0f, 1.0f, 0.0f, 0xfff, 1.0f, 1.0f, null);
 
     private static boolean samplePerVertex() {
         return switch (RendererSettings.rgbSampling()) {
@@ -430,10 +430,11 @@ public final class VanillaRgbLighting {
         float timeFactor = Math.max(0.0f, (15.0f - level.getSkyDarken()) / 15.0f);
         String dimension = level.dimension().identifier().toString();
         float ambient = RendererSettings.rgbAmbientPercent(dimension) / 100f;
+        int ambientColor = RendererSettings.rgbAmbientColor(dimension);
         if ("minecraft:the_nether".equals(dimension)) {
-            skyPalette = new SkyPalette(1.0f, 0.34f, 0.16f, timeFactor, ambient, 0.0f, brightnessGain, null);
+            skyPalette = new SkyPalette(1.0f, 0.34f, 0.16f, timeFactor, ambient, ambientColor, 0.0f, brightnessGain, null);
         } else if ("minecraft:the_end".equals(dimension)) {
-            skyPalette = new SkyPalette(0.58f, 0.48f, 1.0f, timeFactor, ambient, 0.0f, brightnessGain, null);
+            skyPalette = new SkyPalette(0.58f, 0.48f, 1.0f, timeFactor, ambient, ambientColor, 0.0f, brightnessGain, null);
         } else {
             float daylight = daylight(level);
             float night = 1.0f - daylight;
@@ -452,7 +453,7 @@ public final class VanillaRgbLighting {
                     0.38f * night + daylight,
                     0.82f * night + daylight,
                     timeFactor,
-                    ambient,
+                    ambient, ambientColor,
                     daylight, brightnessGain, map
             );
         }
@@ -484,8 +485,9 @@ public final class VanillaRgbLighting {
     }
 
     record SkyPalette(float red, float green, float blue, float timeFactor,
-                              float ambient, float daylight, float brightnessGain, DaylightMap map) {
+                              float ambientStrength, int ambientColor, float daylight, float brightnessGain, DaylightMap map) {
         float illumination(int channel, float level, float block, float gain) {
+            float ambient = ambientStrength * ((ambientColor >> (8 - 4 * channel)) & 15) / 15f;
             float sky = level * timeFactor / 15f;
             block *= brightnessGain;
             float tint = channel == 0 ? red : channel == 1 ? green : blue;

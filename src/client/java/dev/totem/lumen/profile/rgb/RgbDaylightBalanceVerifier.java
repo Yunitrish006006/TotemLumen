@@ -61,8 +61,14 @@ public final class RgbDaylightBalanceVerifier {
     private static void verifyAmbientFloor() {
         var white = new org.joml.Vector3f(1);
         var daylight = new DaylightMap(1, 1, white, white, 1);
+        var tinted = new VanillaRgbLighting.SkyPalette(1, 1, 1, 1, 0.3f, 0xf50, 1, 1.16f, daylight);
+        float[] expected = {0.3f, 0.1f, 0};
+        for (int channel = 0; channel < 3; channel++) {
+            if (Math.abs(tinted.illumination(channel, 0, 0, 1) - expected[channel]) > 0.00001f)
+                throw new AssertionError("Ambient tint must retain each dimension color channel");
+        }
         for (float floor : new float[]{0, 0.04f, 0.08f, 0.12f, 1}) {
-            var palette = new VanillaRgbLighting.SkyPalette(1, 1, 1, 1, floor, 1, 1.16f, daylight);
+            var palette = new VanillaRgbLighting.SkyPalette(1, 1, 1, 1, floor, 0xfff, 1, 1.16f, daylight);
             if (palette.illumination(0, 0, 0, 1) != floor)
                 throw new AssertionError("Unlit surface ignored the dimension's ambient floor");
             if (floor == 0 && palette.illumination(0, 0, 0.1f, 1) <= 0)
