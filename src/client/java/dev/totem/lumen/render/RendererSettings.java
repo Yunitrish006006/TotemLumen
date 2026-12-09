@@ -10,7 +10,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -205,6 +207,10 @@ public final class RendererSettings {
     private static volatile boolean betaRendering;
     // Persist the player's preference while its pipelines are being prepared.
     private static volatile RenderProfile renderProfile = RenderProfile.MINECRAFT_RGB;
+    private static final String RGB_AMBIENT_PREFIX = "rgbAmbient.";
+    private static final String RGB_AMBIENT_COLOR_PREFIX = "rgbAmbientColor.";
+    private static final Map<String, Integer> rgbAmbientColors = new HashMap<>();
+    private static final Map<String, Integer> rgbAmbientOverrides = new HashMap<>();
     private static volatile boolean rgbMaterialTransmission = true;
     private static volatile RgbSampling rgbSampling = RgbSampling.FOLLOW_SMOOTH_LIGHTING;
     private static GiQuality giQuality = GiQuality.BALANCED;
@@ -247,6 +253,21 @@ public final class RendererSettings {
             ensureAvailableProfile();
             rgbMaterialTransmission = parseBoolean(properties, "rgbMaterialTransmission",
                     parseBoolean(properties, "rgbMovingBlockShadows", parseBoolean(properties, "rgbDoorShadows", true)));
+            rgbAmbientColors.clear();
+            rgbAmbientOverrides.clear();
+            for (String key : properties.stringPropertyNames()) {
+                if (key.startsWith(RGB_AMBIENT_COLOR_PREFIX)) {
+                    String hex = properties.getProperty(key);
+                    if (hex.matches("[0-9a-fA-F]{3}")) {
+                        rgbAmbientColors.put(key.substring(RGB_AMBIENT_COLOR_PREFIX.length()), Integer.parseInt(hex, 16));
+                    }
+                    continue;
+                }
+                if (!key.startsWith(RGB_AMBIENT_PREFIX)) continue;
+                String dimension = key.substring(RGB_AMBIENT_PREFIX.length());
+                int percent = parseInt(properties, key, defaultRgbAmbientPercent(dimension));
+                rgbAmbientOverrides.put(dimension, Math.clamp(percent, 0, 100));
+            }
             rgbSampling = parseEnum(properties, "rgbSampling", RgbSampling.class, RgbSampling.FOLLOW_SMOOTH_LIGHTING);
             giQuality = parseEnum(properties, "giQuality", GiQuality.class, giQuality);
             shadowQuality = parseEnum(properties, "shadowQuality", Quality.class, shadowQuality);
@@ -448,6 +469,42 @@ public final class RendererSettings {
     public static synchronized void toggleLumiaWaterLighting() {
         lumiaWaterLighting = !lumiaWaterLighting;
         changed();
+    }
+
+    private static int defaultRgbAmbientPercent(String dimension) {
+        return switch (dimension) {
+            case "minecraft:the_nether" -> 8;
+            case "minecraft:the_end" -> 4;
+            default -> 0;
+        };
+    }
+
+    public static synchronized int rgbAmbientPercent(String dimension) {
+        return rgbAmbientOverrides.getOrDefault(dimension, defaultRgbAmbientPercent(dimension));
+    }
+
+    private static int defaultRgbAmbientColor(String dimension) {
+        return switch (dimension) {
+            case "minecraft:the_nether" -> 0xfb8;
+            case "minecraft:the_end" -> 0xcaf;
+            default -> 0xfff;
+        };
+    }
+
+    public static synchronized int rgbAmbientColor(String dimension) {
+        return rgbAmbientColors.getOrDefault(dimension, defaultRgbAmbientColor(dimension));
+    }
+
+    public static synchronized boolean setRgbAmbient(String dimension, int percent, int color) {
+        if (color < 0 || color > 0xfff) throw new IllegalArgumentException("Expected RGB444 ambient color");
+        int bounded = Math.clamp(percent, 0, 100);
+        if (bounded == rgbAmbientPercent(dimension) && color == rgbAmbientColor(dimension)) return false;
+        if (bounded == defaultRgbAmbientPercent(dimension)) rgbAmbientOverrides.remove(dimension);
+        else rgbAmbientOverrides.put(dimension, bounded);
+        if (color == defaultRgbAmbientColor(dimension)) rgbAmbientColors.remove(dimension);
+        else rgbAmbientColors.put(dimension, color);
+        save();
+        return true;
     }
 
     public static boolean rgbMaterialTransmission() {
@@ -721,6 +778,10 @@ public final class RendererSettings {
         Properties properties = new Properties();
         properties.setProperty("betaRendering", Boolean.toString(betaRendering));
         properties.setProperty("rgbMaterialTransmission", Boolean.toString(rgbMaterialTransmission));
+        rgbAmbientColors.forEach((dimension, color) ->
+                properties.setProperty(RGB_AMBIENT_COLOR_PREFIX + dimension, "%03x".formatted(color)));
+        rgbAmbientOverrides.forEach((dimension, percent) ->
+                properties.setProperty(RGB_AMBIENT_PREFIX + dimension, percent.toString()));
         properties.setProperty("rgbSampling", rgbSampling.name());
         properties.setProperty("renderProfile", renderProfile.name());
         properties.setProperty("rendererEnabled", Boolean.toString(rendererEnabled()));

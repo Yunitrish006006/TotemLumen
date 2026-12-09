@@ -12,6 +12,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.network.chat.Component;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -85,6 +87,7 @@ public final class TotemLumenVideoSettingsIntegration {
                     });
             transmission.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.material_transmission.hint")));
             list.addBig(transmission);
+            addRgbAmbientControls(client, screen, list);
             return;
         }
 
@@ -217,6 +220,27 @@ public final class TotemLumenVideoSettingsIntegration {
         reflectionControls[1] = reflectionDistanceSlider;
 
         refreshReflectionControls(reflectionControls);
+    }
+
+    private static void addRgbAmbientControls(Minecraft client, VideoSettingsScreen screen, OptionsList list) {
+        var dimensions = new LinkedHashSet<>(List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"));
+        var connection = client.getConnection();
+        if (connection != null) {
+            connection.levels().stream().map(key -> key.identifier().toString()).sorted().forEach(dimensions::add);
+        }
+        for (String id : dimensions) {
+            Component name = switch (id) {
+                case "minecraft:overworld" -> Component.translatable("screen.totem-lumen.rgb.ambient.overworld");
+                case "minecraft:the_nether" -> Component.translatable("screen.totem-lumen.rgb.ambient.nether");
+                case "minecraft:the_end" -> Component.translatable("screen.totem-lumen.rgb.ambient.end");
+                default -> Component.literal(id);
+            };
+            var title = Component.translatable("screen.totem-lumen.rgb.ambient.dimension", name);
+            var button = Button.builder(title, ignored -> client.gui.setScreen(new RgbAmbientScreen(screen, id, title)))
+                    .width(310).build();
+            button.setTooltip(Tooltip.create(Component.translatable("screen.totem-lumen.rgb.ambient.hint")));
+            list.addBig(button);
+        }
     }
 
     private static Button booleanSettingButton(String key, BooleanSupplier enabled, Runnable toggle) {
