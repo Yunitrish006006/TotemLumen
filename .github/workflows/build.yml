@@ -22,10 +22,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Set up Gradle 9.6.1
+      - name: Set up Gradle 9.8.0
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.6.1'
+          gradle-version: '9.8.0'
 
       - name: Build
         run: gradle build --stacktrace
@@ -55,6 +55,6 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.6.1'
+          gradle-version: '9.8.0'
       - name: Link Lumia Vulkan pipelines
         run: gradle verifyLumiaPipelines --stacktrace

@@ -12,6 +12,7 @@
     "BlockEntityRenderDispatcherMixin",
     "EntityRendererStateMixin",
     "EntityRgbStateMixin",
+    "RenderTypePipelineAccessor",
     "LumiaActorDrawMixin",
     "LumiaShadowFeatureMixin",
     "LumiaWorldDrawMixin",
@@ -38,6 +39,9 @@
     "RgbEmitterMeshInputMixin",
     "NetherChunkLightQueueMixin",
     "LumiaTerrainMixin",
+    "LumiaTerrainDrawMixin",
+    "ByteBufferBuilderAccessor",
+    "LumiaTerrainTagWriterMixin",
     "LumiaPipelineCacheLifecycleMixin",
     "LumiaPipelineCacheAccessor",
     "LumiaGlassBackgroundMixin",
@@ -52,6 +56,7 @@
     "VulkanComputeProgramMixin",
     "VideoSettingsRenderProfileMixin",
     "VanillaRgbLightingLighterMixin",
+    "VanillaRgbIndigoTerrainMixin",
     "VanillaRgbIndigoLightingMixin"
   ],
   "injectors": {

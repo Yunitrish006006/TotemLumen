@@ -6,16 +6,17 @@ import com.mojang.renderpearl.api.commands.GpuFence;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.DebugPrimitiveRenderPipelineVariant;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -85,7 +86,8 @@ public final class VanillaRgbOverlayRenderer {
     }
 
     private static RenderPipeline createPipeline() {
-        RenderPipeline vanilla = RenderPipelines.DEBUG_FILLED_BOX;
+        RenderPipeline vanilla = RenderPipelines.debugPrimitive(new RenderPipelines.DebugPrimitiveParameters(
+                DebugPrimitiveRenderPipelineVariant.QUADS, null));
         RenderPipeline.Builder builder = RenderPipeline.builder()
                 .withLocation(PIPELINE_ID)
                 .withVertexShader(vanilla.getShaders().get(ShaderType.VERTEX))
@@ -95,9 +97,7 @@ public final class VanillaRgbOverlayRenderer {
                         // already-composited terrain, not a translucent replacement for the
                         // terrain. TRANSLUCENT made the daytime lightmap wash the hue toward
                         // white; additive composition preserves the colored contribution.
-                        Optional.of(BlendFunction.ADDITIVE),
-                        vanilla.getColorTargetStates().getFirst().format(),
-                        ColorTargetState.WRITE_ALL
+                        Optional.of(BlendFunction.ADDITIVE), ColorTargetState.WRITE_ALL
                 ))
                 // Reverse-Z depth with the same polygon-offset convention Minecraft uses for
                 // its depth-biased world overlays. The bias moves boundary faces in front of
@@ -111,7 +111,7 @@ public final class VanillaRgbOverlayRenderer {
                 .withCull(false)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
-        // Projection, dynamic transforms, and fog are separate bind groups in 26.3. Copy the
+        // Projection, dynamic transforms, and fog are separate bind groups. Copy the
         // complete layout instead of assuming the first group contains every vanilla uniform.
         for (var layout : vanilla.getBindGroupLayouts()) {
             builder.withBindGroupLayout(layout);
@@ -158,13 +158,19 @@ public final class VanillaRgbOverlayRenderer {
         }
 
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        RenderPassLayout layout = RenderPassLayout.simple(
+                "Totem Lumen vanilla RGB overlay",
+                target.getColorTextureView().texture().getFormat(),
+                target.getDepthTextureView().texture().getFormat()
+        );
         try (RenderPass pass = encoder.createRenderPass(
                 () -> "Totem Lumen vanilla RGB overlay",
+                layout,
                 target.getColorTextureView(),
                 Optional.empty(),
                 target.getDepthTextureView(),
                 OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             DynamicGpuData uniforms = RenderSystem.getDynamicUniforms();
             pass.setUniform(

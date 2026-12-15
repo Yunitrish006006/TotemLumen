@@ -49,7 +49,7 @@ final class LightingRuleBatchTest {
         assertFalse(torchJson.has("gameplay_strength"));
         assertEquals(14, torchJson.getAsJsonArray("emission_color").get(3).getAsInt());
         assertEquals(15, lanternJson.getAsJsonArray("emission_color").get(3).getAsInt());
-        assertEquals(121, JsonParser.parseString(Files.readString(staging.resolve("pack.mcmeta")))
+        assertEquals(129, JsonParser.parseString(Files.readString(staging.resolve("pack.mcmeta")))
                 .getAsJsonObject().getAsJsonObject("pack").get("max_format").getAsInt());
     }
 
@@ -91,6 +91,90 @@ final class LightingRuleBatchTest {
         assertEquals(14, JsonParser.parseString(
                 Files.readString(original.resolve(rules).resolve("torch.json")))
                 .getAsJsonObject().getAsJsonArray("emission_color").get(0).getAsInt());
+    }
+
+    @Test
+    void savingLegacyPackMigratesOnlyStagedMetadataAndPreservesUnrelatedData() throws Exception {
+        Path original = staging.resolve("totem-lumen-lighting-legacy");
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
+        ClientLightingPackManager.writePack(original, "legacy", List.of(torch));
+        String legacy = """
+                {"pack":{"min_format":121,"max_format":121,"description":"Totem Lumen lighting: legacy",
+                         "custom":{"keep":[1,2]}},"other":{"keep":true}}
+                """;
+        Files.writeString(original.resolve("pack.mcmeta"), legacy);
+        Files.writeString(original.resolve("extra.txt"), "unrelated");
+        Path edited = staging.resolve("edited");
+        ClientLightingPackManager.copyPackForEdit(original, edited, "legacy", List.of(torch));
+
+        assertEquals(legacy, Files.readString(original.resolve("pack.mcmeta")));
+        var migrated = JsonParser.parseString(Files.readString(edited.resolve("pack.mcmeta"))).getAsJsonObject();
+        var pack = migrated.getAsJsonObject("pack");
+        assertEquals(129, pack.get("min_format").getAsInt());
+        assertEquals(129, pack.get("max_format").getAsInt());
+        assertEquals("Totem Lumen lighting: legacy", pack.get("description").getAsString());
+        assertEquals(JsonParser.parseString("{\"keep\":[1,2]}"), pack.get("custom"));
+        assertTrue(migrated.getAsJsonObject("other").get("keep").getAsBoolean());
+        assertEquals("unrelated", Files.readString(edited.resolve("extra.txt")));
+
+        Path backup = staging.resolve("legacy-backup");
+        ClientLightingPackManager.installEditedPack(original, edited, backup);
+        ClientLightingPackManager.restoreEditedPack(original, backup, staging.resolve("legacy-failed"));
+        assertEquals(legacy, Files.readString(original.resolve("pack.mcmeta")));
+    }
+
+    @Test
+    void legacyPackWithOtherGameDataIsNotUpgradedOrChanged() throws Exception {
+        Path original = staging.resolve("legacy-mixed");
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
+        ClientLightingPackManager.writePack(original, "mixed", List.of(torch));
+        String legacy = "{\"pack\":{\"min_format\":121,\"max_format\":121,"
+                + "\"description\":\"Totem Lumen lighting: mixed\"}}";
+        Files.writeString(original.resolve("pack.mcmeta"), legacy);
+        Path foreign = original.resolve("data/minecraft/function/hello.mcfunction");
+        Files.createDirectories(foreign.getParent());
+        Files.writeString(foreign, "say hello");
+        Path edited = staging.resolve("mixed-edited");
+
+        IOException failure = assertThrows(IOException.class,
+                () -> ClientLightingPackManager.copyPackForEdit(original, edited, "mixed", List.of(torch)));
+        assertTrue(failure.getMessage().contains("data/minecraft/function/hello.mcfunction"));
+        assertEquals(legacy, Files.readString(original.resolve("pack.mcmeta")));
+        assertEquals("say hello", Files.readString(foreign));
+        assertFalse(Files.exists(edited));
+    }
+
+    @Test
+    void legacyPackWithOverlaysIsNotUpgraded() throws Exception {
+        Path original = staging.resolve("legacy-overlay");
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
+        ClientLightingPackManager.writePack(original, "overlay", List.of(torch));
+        String legacy = "{\"pack\":{\"min_format\":121,\"max_format\":121,"
+                + "\"description\":\"Totem Lumen lighting: overlay\"},"
+                + "\"overlays\":{\"entries\":[{\"directory\":\"old\",\"formats\":121}]}}";
+        Files.writeString(original.resolve("pack.mcmeta"), legacy);
+        IOException failure = assertThrows(IOException.class, () -> ClientLightingPackManager.copyPackForEdit(
+                original, staging.resolve("overlay-edited"), "overlay", List.of(torch)));
+        assertTrue(failure.getMessage().contains("overlays"));
+        assertEquals(legacy, Files.readString(original.resolve("pack.mcmeta")));
+    }
+
+    @Test
+    void savingDoesNotRewriteOtherFormatRangesOrAdditionalFormatDeclarations() throws Exception {
+        Path original = staging.resolve("totem-lumen-lighting-custom");
+        var torch = new LightingRuleDraft(entry("torch", 3), 14, 8, 4, 14);
+        ClientLightingPackManager.writePack(original, "custom", List.of(torch));
+        String[] metadata = {
+                "{\"pack\":{\"min_format\":120,\"max_format\":121,\"description\":\"Totem Lumen lighting: custom\"}}",
+                "{\"pack\":{\"min_format\":130,\"max_format\":130,\"description\":\"Totem Lumen lighting: custom\"}}",
+                "{\"pack\":{\"min_format\":121,\"max_format\":121,\"pack_format\":121,\"description\":\"Totem Lumen lighting: custom\"}}"
+        };
+        for (int i = 0; i < metadata.length; i++) {
+            Files.writeString(original.resolve("pack.mcmeta"), metadata[i]);
+            Path edited = staging.resolve("custom-" + i);
+            ClientLightingPackManager.copyPackForEdit(original, edited, "custom", List.of(torch));
+            assertEquals(metadata[i], Files.readString(edited.resolve("pack.mcmeta")));
+        }
     }
 
     @Test

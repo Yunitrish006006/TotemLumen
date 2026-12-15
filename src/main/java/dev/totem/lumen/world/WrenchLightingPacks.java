@@ -52,6 +52,11 @@ public final class WrenchLightingPacks {
 
     private WrenchLightingPacks() {}
 
+    private static String metadata(UUID pack, int format) {
+        return "{\"pack\":{\"min_format\":" + format + ",\"max_format\":" + format
+                + ",\"description\":\"Totem Lumen lighting wrench " + pack + "\"}}\n";
+    }
+
     public static boolean isWrenchPack(String repositoryId) {
         return repositoryId != null && PACK_ID.matcher(repositoryId).matches();
     }
@@ -237,19 +242,32 @@ public final class WrenchLightingPacks {
         Path backup = transaction.resolve("backup");
         try {
             Path staging = Files.createDirectory(transaction.resolve("pack"));
-            String metadata = "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"Totem Lumen lighting wrench "
-                    + pack + "\"}}\n";
+            String metadata = metadata(pack, 129);
             if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
                 Path manifest = destination.resolve("pack.mcmeta");
                 if (!Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)
-                        || !Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS)
-                        || !Files.readString(manifest).equals(metadata)) {
+                        || !Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS)) {
                     throw new IOException("Existing data pack does not belong to this wrench");
                 }
+                String existingMetadata = Files.readString(manifest);
+                // 26.3 wrote format 121 with exactly this pack-specific description. Do not
+                // treat other versions or merely similar metadata as proof of ownership.
+                if (!existingMetadata.equals(metadata) && !existingMetadata.equals(metadata(pack, 121))) {
+                    throw new IOException("Existing data pack has unrecognized metadata (including possible overlays)"
+                            + " or does not belong to this wrench");
+                }
+                boolean migrate = existingMetadata.equals(metadata(pack, 121));
                 // Keep additional files installed by the world owner when updating this pack.
                 try (var contents = Files.walk(destination)) {
                     for (Path file : contents.toList()) {
-                        Path target = staging.resolve(destination.relativize(file));
+                        Path relative = destination.relativize(file);
+                        if (migrate && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                                && relative.getNameCount() > 0 && relative.getName(0).toString().equals("data")
+                                && !isKnownWrenchRule(relative)) {
+                            throw new IOException("Cannot upgrade legacy lighting wrench pack automatically: "
+                                    + "unrecognized game data " + relative);
+                        }
+                        Path target = staging.resolve(relative);
                         if (Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(target);
                         else if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) Files.copy(file, target);
                         else throw new IOException("Invalid file in lighting wrench data pack");
@@ -287,6 +305,14 @@ public final class WrenchLightingPacks {
             change.cleanup();
             throw failure;
         }
+    }
+
+    private static boolean isKnownWrenchRule(Path relative) {
+        return relative.getNameCount() >= 5
+                && relative.getName(2).toString().equals("totem_lumen")
+                && (relative.getName(3).toString().equals("lighting")
+                    || relative.getName(3).toString().equals("rgb_ambient"))
+                && relative.getFileName().toString().endsWith(".json");
     }
 
     private static void updateIndex(Path staging, String name, String directory,

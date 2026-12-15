@@ -72,8 +72,8 @@ public final class LightingRuleEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 14, 0xFFFFFFFF);
         graphics.text(font, Component.literal(entry.id().toString()), left, 37, 0xFFCCCCCC);
         graphics.text(font, Component.translatable("screen.totem-lumen.rule_editor.overlay_hint"),

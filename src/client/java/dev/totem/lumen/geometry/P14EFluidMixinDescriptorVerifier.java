@@ -1,159 +1,117 @@
 package dev.totem.lumen.geometry;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 import dev.totem.lumen.mixin.FluidRendererCaptureMixin;
+import dev.totem.lumen.mixin.LumiaTerrainTagWriterMixin;
 import dev.totem.lumen.profile.lumia.LumiaTerrainMaterials;
-import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
+import dev.totem.lumen.scene.FluidGeometrySnapshot;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadView;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.joml.Vector3fc;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
-/** Build-time ABI gate for the Minecraft 26.3 fluid tessellation capture boundary. */
+/** Build-time ABI gate for Minecraft 26.4 fluid capture and terrain face writers. */
 public final class P14EFluidMixinDescriptorVerifier {
-    private static final Class<?>[] TESSELATE_26_3 = {
-            BlockAndTintGetter.class,
-            BlockPos.class,
-            FluidRenderer.Output.class,
-            BlockState.class,
-            FluidState.class
+    private static final Class<?>[] TESSELATE = {
+            BlockAndTintGetter.class, BlockPos.class, FluidRenderer.Output.class,
+            BlockState.class, FluidState.class
+    };
+    private static final Class<?>[] ADD_FACE = {
+            ChunkSectionLayer.class, FluidRenderer.Output.class, float.class, float.class, float.class,
+            Vector3fc.class, float.class, float.class, Vector3fc.class, float.class, float.class,
+            Vector3fc.class, float.class, float.class, Vector3fc.class, float.class, float.class,
+            int.class, int.class, int.class, Direction.class, boolean.class
     };
 
-    private P14EFluidMixinDescriptorVerifier() {
-    }
+    private P14EFluidMixinDescriptorVerifier() {}
 
     public static void main(String[] args) throws Exception {
-        Method tesselate = FluidRenderer.class.getDeclaredMethod("tesselate", TESSELATE_26_3);
-        if (tesselate.getReturnType() != void.class) {
-            throw new IllegalStateException("FluidRenderer.tesselate must return void");
-        }
-        verifyTesselateCallback("totemLumen$beginFluidCapture");
-        verifyTesselateCallback("totemLumen$endFluidCapture");
-
-        Method tint = BlockTintSource.class.getDeclaredMethod(
-                "colorInWorld",
-                BlockState.class,
-                BlockAndTintGetter.class,
-                BlockPos.class
-        );
-        if (tint.getReturnType() != int.class) {
-            throw new IllegalStateException("BlockTintSource.colorInWorld must return int");
-        }
-        verifyTintCallback();
-
-        Class<?>[] addFace = addFaceDescriptor();
-        Method face = FluidRenderer.class.getDeclaredMethod("addFace", addFace);
-        if (face.getReturnType() != void.class) {
-            throw new IllegalStateException("FluidRenderer.addFace must return void");
-        }
-        verifyAddFaceCallback(addFace);
-        var waterArgs = Arrays.copyOf(addFace, addFace.length + 1);
-        waterArgs[addFace.length] = LocalIntRef.class;
-        if (FluidRendererCaptureMixin.class.getDeclaredMethod("totemLumen$tagWater", waterArgs).getReturnType() != int.class)
-            throw new IllegalStateException("Water tagger must modify packed light");
-        verifyFlatWaterTag();
-
-        Method getBuilder = FluidRenderer.Output.class.getDeclaredMethod("getBuilder", ChunkSectionLayer.class);
-        if (getBuilder.getReturnType() != VertexConsumer.class) {
-            throw new IllegalStateException("FluidRenderer.Output.getBuilder must return VertexConsumer");
-        }
-
-        System.out.println(
-                "P14E fluid mixin descriptor verification PASS: minecraft=26.3, "
-                        + "tesselate=BlockAndTintGetter+BlockPos+Output+BlockState+FluidState, "
-                        + "tintSource=BlockState+BlockAndTintGetter+BlockPos->int, "
-                        + "addFace=VertexConsumer+20F+II+Z, output=ChunkSectionLayer->VertexConsumer"
-        );
+        verifyWrapped(FluidRenderer.class, "tesselate", TESSELATE, FluidRendererCaptureMixin.class,
+                "totemLumen$captureFluid");
+        verifyWrapped(FluidRenderer.class, "addFace", ADD_FACE, FluidRendererCaptureMixin.class,
+                "totemLumen$captureFace");
+        Method tint = BlockTintSource.class.getDeclaredMethod("colorInWorld",
+                BlockState.class, BlockAndTintGetter.class, BlockPos.class);
+        if (tint.getReturnType() != int.class || FluidRendererCaptureMixin.class
+                .getDeclaredMethod("totemLumen$captureFluidTint", int.class).getReturnType() != int.class)
+            throw new IllegalStateException("Fluid tint source descriptor changed");
+        var output = FluidRenderer.Output.class.getDeclaredMethod("put", ChunkSectionLayer.class,
+                float.class, float.class, float.class, BakedQuad.class, int.class, int.class, int.class);
+        if (output.getReturnType() != void.class) throw new IllegalStateException("Fluid output descriptor changed");
+        verifyWrapped(SectionBufferBuilder.class, "addFluidQuad", new Class<?>[]{
+                float.class, float.class, float.class, BakedQuad.class, int.class, int.class, int.class
+        }, LumiaTerrainTagWriterMixin.class, "totemLumen$tagFluid");
+        Class<?> fabricWriter = Class.forName(
+                "net.fabricmc.fabric.impl.client.indigo.renderer.render.SectionBufferBuilderExtension");
+        verifyWrapped(fabricWriter, "addQuad", new Class<?>[]{
+                float.class, float.class, float.class, QuadView.class, QuadInstance.class
+        }, LumiaTerrainTagWriterMixin.class, "totemLumen$tagFabric");
+        verifyMaterialTags();
+        verifySectionLocalCapture();
+        System.out.println("P14E fluid descriptor verification PASS: minecraft=26.4, fluidOutput=packedQuad, "
+                + "nativeAndFabricFaceWriters=true, waterTag=127/255, nativeBrightness=true");
     }
 
-    private static void verifyFlatWaterTag() {
-        int nativeLight = 0x00f00050;
-        int shaded = 0xa5000000 | nativeLight;
+    private static void verifyWrapped(Class<?> target, String methodName, Class<?>[] parameters,
+                                      Class<?> mixin, String handlerName) throws Exception {
+        if (target.getDeclaredMethod(methodName, parameters).getReturnType() != void.class)
+            throw new IllegalStateException(target.getName() + "." + methodName + " return type changed");
+        Class<?>[] handlerParameters = Arrays.copyOf(parameters, parameters.length + 1);
+        handlerParameters[parameters.length] = Operation.class;
+        if (mixin.getDeclaredMethod(handlerName, handlerParameters).getReturnType() != void.class)
+            throw new IllegalStateException(handlerName + " wrapper descriptor changed");
+    }
+
+    private static void verifyMaterialTags() {
         float y = 2.887889f;
-        if (LumiaTerrainMaterials.waterLight(nativeLight, 0, y, y, y, y) != nativeLight
-                || LumiaTerrainMaterials.waterLight(nativeLight, 0xa5, y, y, y, y) != (shaded | 0x8000))
-            throw new AssertionError("Flat water tag changed shade or native lighting");
+        if (LumiaTerrainMaterials.waterFaceTag(y, y, y, y) != 255)
+            throw new AssertionError("Flat water tag changed");
         for (int i = 0; i < 4; i++) {
             float[] ys = {y, y, y, y};
             ys[i] = Math.nextUp(y);
-            if (LumiaTerrainMaterials.waterLight(nativeLight, 0xa5, ys[0], ys[1], ys[2], ys[3]) != shaded)
+            if (LumiaTerrainMaterials.waterFaceTag(ys[0], ys[1], ys[2], ys[3]) != 127)
                 throw new AssertionError("Sloped water was certified at corner " + i);
         }
-    }
-
-    private static void verifyTesselateCallback(String methodName) {
-        Method handler = Arrays.stream(FluidRendererCaptureMixin.class.getDeclaredMethods())
-                .filter(method -> method.getName().equals(methodName))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Missing P14E callback " + methodName));
-        Class<?>[] callback = handler.getParameterTypes();
-        if (callback.length != TESSELATE_26_3.length + 1) {
-            throw new IllegalStateException(methodName + " callback parameter count mismatch");
+        int position = 0x0056a43e;
+        for (int tag : new int[]{0, 1, 126, 127, 128, 254, 255}) {
+            int packed = LumiaTerrainMaterials.packedPositionTag(position, tag);
+            if ((packed & 0x00ffffff) != position || (packed >>> 24) != tag)
+                throw new AssertionError("Tag overwrote terrain position: " + tag);
         }
-        for (int i = 0; i < TESSELATE_26_3.length; i++) {
-            if (callback[i] != TESSELATE_26_3[i]) {
-                throw new IllegalStateException(
-                        methodName + " callback parameter " + i + " mismatch: expected "
-                                + TESSELATE_26_3[i].getName() + " but found " + callback[i].getName()
-                );
-            }
-        }
-        if (callback[callback.length - 1] != CallbackInfo.class) {
-            throw new IllegalStateException(methodName + " callback must end with CallbackInfo");
+        try {
+            LumiaTerrainMaterials.packedPositionTag(0x01000000, 1);
+            throw new AssertionError("An occupied tag byte was accepted");
+        } catch (IllegalArgumentException expected) {
+            // Refuse to corrupt a future Minecraft/Fabric layout.
         }
     }
 
-    private static void verifyTintCallback() {
-        Method handler = Arrays.stream(FluidRendererCaptureMixin.class.getDeclaredMethods())
-                .filter(method -> method.getName().equals("totemLumen$captureFluidTint"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Missing P14E tint callback"));
-        if (handler.getReturnType() != int.class
-                || !Arrays.equals(handler.getParameterTypes(), new Class<?>[]{int.class})) {
-            throw new IllegalStateException(
-                    "P14E tint callback must have descriptor (int)->int"
-            );
+    private static void verifySectionLocalCapture() throws Exception {
+        Method coordinate = FluidRendererCaptureMixin.class.getDeclaredMethod(
+                "totemLumen$sectionCoordinate", float.class, float.class);
+        coordinate.setAccessible(true);
+        float x = (float) coordinate.invoke(null, 3f, 0.25f);
+        float y = (float) coordinate.invoke(null, 9f, 0.875f);
+        float z = (float) coordinate.invoke(null, 15f, 0.5f);
+        var snapshot = new FluidGeometrySnapshot("test", "water", -13, 73, 31, true, -1,
+                new float[]{x, y, z, x, y, z, x, y, z, x, y, z}, new float[8], new int[]{-1},
+                new boolean[]{false});
+        if (snapshot.worldVertexX(0, 0) != -12.75 || snapshot.worldVertexY(0, 0) != 73.875
+                || snapshot.worldVertexZ(0, 0) != 31.5) {
+            throw new AssertionError("Fluid capture lost section-local block offset");
         }
     }
 
-    private static void verifyAddFaceCallback(Class<?>[] targetDescriptor) {
-        Method handler = Arrays.stream(FluidRendererCaptureMixin.class.getDeclaredMethods())
-                .filter(method -> method.getName().equals("totemLumen$captureFluidFace"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Missing P14E addFace callback"));
-        Class<?>[] callback = handler.getParameterTypes();
-        if (callback.length != targetDescriptor.length + 1) {
-            throw new IllegalStateException(
-                    "P14E addFace callback parameter count mismatch: " + callback.length
-            );
-        }
-        for (int i = 0; i < targetDescriptor.length; i++) {
-            if (callback[i] != targetDescriptor[i]) {
-                throw new IllegalStateException(
-                        "P14E addFace callback parameter " + i + " mismatch: expected "
-                                + targetDescriptor[i].getName() + " but found " + callback[i].getName()
-                );
-            }
-        }
-        if (callback[callback.length - 1] != CallbackInfo.class) {
-            throw new IllegalStateException("P14E addFace callback must end with CallbackInfo");
-        }
-    }
-
-    private static Class<?>[] addFaceDescriptor() {
-        Class<?>[] result = new Class<?>[24];
-        result[0] = VertexConsumer.class;
-        for (int i = 1; i <= 20; i++) result[i] = float.class;
-        result[21] = int.class;
-        result[22] = int.class;
-        result[23] = boolean.class;
-        return result;
-    }
 }

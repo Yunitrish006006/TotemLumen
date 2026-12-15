@@ -47,7 +47,7 @@ final class RenderProfileSlider extends RendererSettingSlider {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         if (RendererSettings.betaRendering()) {
             boolean changed = false;
             for (var profile : BETA_PROFILES) {
@@ -60,7 +60,7 @@ final class RenderProfileSlider extends RendererSettingSlider {
                 setTooltip(Tooltip.create(CommonComponents.joinLines(lines)));
             }
         }
-        super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+        super.extractWidgetRenderState(graphics);
     }
 
     @Override

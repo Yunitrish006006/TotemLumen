@@ -10,6 +10,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -20,6 +21,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LumiaVoxelShapeTest {
+    @Test void snowLayersUseTheirVanillaHeightInBothTracingModes() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        for (int layers = 1; layers <= 8; layers++) {
+            var state = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, layers);
+            var bounds = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).bounds();
+            int expected = layers == 8 ? 0 : 247 + layers;
+            assertEquals(layers / 8.0, bounds.maxY, 0.000001);
+            assertEquals(expected, LumiaVoxelShape.code(state, false));
+            assertEquals(expected, LumiaVoxelShape.code(state, true));
+        }
+        assertEquals(0, LumiaVoxelShape.code(Blocks.SNOW_BLOCK.defaultBlockState(), false));
+    }
+
     @Test void statePropertiesSelectEveryShaderShape() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();

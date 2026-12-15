@@ -5,7 +5,7 @@
 ## 不可妥協的限制
 
 1. Totem Lumen 客戶端渲染器只使用 Vulkan，不得加入 OpenGL 實作或備援。
-2. Apple Silicon 是必要支援的客戶端目標，透過 Minecraft 26.3 Vulkan 後端及 MoltenVK／Metal 轉譯路徑運作。
+2. Apple Silicon 是必要支援的客戶端目標，透過 Minecraft 26.4 Vulkan 後端及 MoltenVK／Metal 轉譯路徑運作。
 3. Vulkan compute 體素光線追蹤是相容性基準；硬體 RT 擴充只能作為選用加速。
 4. 除非明確核准，玩家與執行時的必要相依套件限於 Fabric Loader、Fabric API 與 Totem Lumen。
 5. 不得要求玩家或伺服器管理員安裝 Vulkan SDK、MoltenVK、shader 編譯器、Xcode、RenderDoc、CUDA、DLSS SDK 或類似開發工具。
@@ -17,7 +17,7 @@
 ## 最上層分工
 
 ```text
-                         Minecraft 26.3
+                         Minecraft 26.4
                               |
               +---------------+----------------+
               |                                |

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonArmRgbMixin {
-    @WrapMethod(method = "renderPlayerHand")
+    @WrapMethod(method = "submitPlayerHand")
     private void totemLumen$lightArm(PoseStack poses, SubmitNodeCollector collector, int light,
             HumanoidArm arm, PlayerRenderState player, Operation<Void> original) {
         var previous = EntityRgbLighting.current();

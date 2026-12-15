@@ -11,7 +11,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -20,7 +19,6 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.util.Mth;
 import dev.totem.lumen.gameplay.light.PackedRgbLight;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
@@ -28,7 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Resolves the client-local RGB field for Minecraft's terrain geometry. */
 public final class VanillaRgbLighting {
-    private static final AtomicInteger DIAGNOSTIC_LOGS = new AtomicInteger();
     private static final AtomicInteger INDIGO_DIAGNOSTIC_LOGS = new AtomicInteger();
     private static final ThreadLocal<float[]> RGB_SAMPLE = ThreadLocal.withInitial(() -> new float[3]);
     private static final ThreadLocal<float[]> INCIDENT_RGB = ThreadLocal.withInitial(() -> new float[3]);
@@ -140,136 +137,6 @@ public final class VanillaRgbLighting {
                 | (toChannel(color.red()) << 16)
                 | (toChannel(color.green()) << 8)
                 | toChannel(color.blue());
-    }
-
-    /** Writes RGB illumination into terrain vertex color while preserving texture and alpha. */
-    public static void applySurfaceTint(
-            QuadInstance instance,
-            BlockAndTintGetter world,
-            BlockState state,
-            BlockPos pos,
-            BakedQuad quad,
-            Direction faceDirection
-    ) {
-        if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB) {
-            return;
-        }
-        if (DIAGNOSTIC_LOGS.get() < 8) {
-            int logIndex = DIAGNOSTIC_LOGS.getAndIncrement();
-            if (logIndex < 8) {
-                dev.totem.lumen.TotemLumen.LOGGER.info(
-                        "RGB quad entered: pos={}, face={}, state={}, color=0x{}",
-                        pos, faceDirection, BuiltInRegistries.BLOCK.getKey(state.getBlock()),
-                        Integer.toHexString(instance.getColor(0))
-                );
-            }
-        }
-        int packed = ClientGameplayLightField.packedAtCurrentDimension(pos);
-        boolean fire = ClientRgbVisualLightSource.isFire(state);
-        if (fire) packed = PackedRgbLight.componentMax(packed, ClientRgbVisualLightSource.packedFor(state));
-        boolean emissive = state.emissiveRendering() || state.getLightEmission() > 0;
-        int skyLight = emissive ? fallbackSky(world, pos, faceDirection) : 0;
-        float red;
-        float green;
-        float blue;
-        float fallbackRed;
-        float fallbackGreen;
-        float fallbackBlue;
-        if (packed != 0) {
-            red = PackedRgbLight.normalizedChannel(PackedRgbLight.hueRed(packed), PackedRgbLight.alpha(packed));
-            green = PackedRgbLight.normalizedChannel(PackedRgbLight.hueGreen(packed), PackedRgbLight.alpha(packed));
-            blue = PackedRgbLight.normalizedChannel(PackedRgbLight.hueBlue(packed), PackedRgbLight.alpha(packed));
-            fallbackRed = red;
-            fallbackGreen = green;
-            fallbackBlue = blue;
-        } else if (!fire && state.getLightEmission() > 0) {
-            String sourceId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-            LightingWorldRule rule = ClientLightingWorldRules.ruleFor(sourceId);
-            EmissionColor color = rule == null
-                    ? DefaultEmissionColors.forBlock(sourceId, state.getLightEmission())
-                    : new EmissionColor(rule.emissionR() / 15.0f, rule.emissionG() / 15.0f, rule.emissionB() / 15.0f);
-            red = color.red();
-            green = color.green();
-            blue = color.blue();
-            float emission = (rule == null ? state.getLightEmission()
-                    : rule.gameplayStrengthOr(state.getLightEmission())) / 15.0f;
-            fallbackRed = red * emission;
-            fallbackGreen = green * emission;
-            fallbackBlue = blue * emission;
-        } else {
-            red = 0.0f;
-            green = 0.0f;
-            blue = 0.0f;
-            fallbackRed = 0.0f;
-            fallbackGreen = 0.0f;
-            fallbackBlue = 0.0f;
-        }
-
-        // Sky light and block light share one terrain-light budget. A sunlit surface should
-        // not become brighter just because a torch is placed beside it.
-        SkyPalette palette = skyPalette;
-        float blockGain = ClientLightingWorldRules.tuning().brightnessMultiplier();
-        int rgbLightmap = LightCoordsUtil.FULL_BRIGHT;
-        if (DIAGNOSTIC_LOGS.get() < 8) {
-            int logIndex = DIAGNOSTIC_LOGS.getAndIncrement();
-            if (logIndex < 8) {
-                dev.totem.lumen.TotemLumen.LOGGER.info(
-                        "RGB quad hook active: pos={}, face={}, packed=0x{}, sky={}, "
-                                + "color=0x{}, lightmap=0x{}",
-                        pos, faceDirection, Integer.toHexString(packed), skyLight,
-                        Integer.toHexString(instance.getColor(0)),
-                        Integer.toHexString(rgbLightmap)
-                );
-            }
-        }
-        boolean skyLit = false;
-        ClientGameplayLightField.LocalLookup light = ClientGameplayLightField.localSampler();
-        boolean perVertex = samplePerVertex();
-        float[] blockRgb = RGB_SAMPLE.get();
-        PanelSide side = panelSide(world, state, pos, faceDirection, perVertex);
-        if (!perVertex) sampleFace(light, pos, faceDirection, side != null && side.exteriorPanelFace ? 0 : packed, blockRgb);
-        for (int vertex = 0; vertex < 4; vertex++) {
-            if (perVertex) {
-                var vertexPos = quad.position(vertex);
-                sampleTerrainVertex(pos.getX() + vertexPos.x(), pos.getY() + vertexPos.y(),
-                        pos.getZ() + vertexPos.z(), side, light, blockRgb);
-            }
-            float blockRed = blockRgb[0];
-            float blockGreen = blockRgb[1];
-            float blockBlue = blockRgb[2];
-            if (fire) {
-                blockRed = Math.max(blockRed, fallbackRed);
-                blockGreen = Math.max(blockGreen, fallbackGreen);
-                blockBlue = Math.max(blockBlue, fallbackBlue);
-            } else if (blockRed == 0.0f && blockGreen == 0.0f && blockBlue == 0.0f
-                    && state.getLightEmission() > 0) {
-                blockRed = fallbackRed;
-                blockGreen = fallbackGreen;
-                blockBlue = fallbackBlue;
-            }
-            blockGreen = RgbSurfaceLightMath.torchGreen(blockRed, blockGreen, blockBlue);
-            float vertexSky = RgbSkyLightMath.vertexSkyLevel(
-                    instance.getLightCoords(vertex), skyLight, emissive
-            );
-            skyLit |= vertexSky > 0.0f;
-            red = palette.illumination(0, vertexSky, blockRed, blockGain);
-            green = palette.illumination(1, vertexSky, blockGreen, blockGain);
-            blue = palette.illumination(2, vertexSky, blockBlue, blockGain);
-            int source = instance.getColor(vertex);
-            int tintedRed = litChannel(ARGB.red(source), red);
-            int tintedGreen = litChannel(ARGB.green(source), green);
-            int tintedBlue = litChannel(ARGB.blue(source), blue);
-            instance.setColor(vertex, ARGB.color(
-                    ARGB.alpha(source), tintedRed, tintedGreen, tintedBlue
-            ));
-            // A full-bright lookup is neutral here: all spatial block and sky brightness is
-            // already in the RGB vertex channels, so the vanilla scalar lightmap cannot add
-            // white block light a second time.
-            instance.setLightCoords(vertex, rgbLightmap);
-        }
-        if (skyLit) {
-            ClientGameplayLightField.noteSkyLitSurface(pos);
-        }
     }
 
     /** Indigo's native terrain path stores the prepared quad in MutableQuadView, not QuadInstance. */

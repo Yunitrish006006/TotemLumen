@@ -4,6 +4,7 @@ import dev.totem.lumen.integration.*;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.*;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.totem.lumen.TotemLumenClient;
@@ -11,7 +12,8 @@ import dev.totem.lumen.render.HybridTerrainPolicy;
 import dev.totem.lumen.scene.FrameSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
@@ -36,7 +38,6 @@ public final class HybridTerrainRenderer {
             .withColorTargetState(new ColorTargetState(Optional.of(new BlendFunction(
                     BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA,
                     BlendFactor.ZERO, BlendFactor.ONE)),
-                    RenderPipelines.DEBUG_FILLED_BOX.getColorTargetStates().getFirst().format(),
                     ColorTargetState.WRITE_ALL))
             .build();
 
@@ -53,14 +54,6 @@ public final class HybridTerrainRenderer {
                 || !client.level.dimension().identifier().toString().equals(frame.dimensionId())) return;
         var target = client.gameRenderer.mainRenderTarget();
         if (target == null || target.getColorTextureView() == null || target.getDepthTextureView() == null) return;
-        CompiledRenderPipeline pipeline;
-        try {
-            pipeline = RenderSystem.getCompiledPipeline(PIPELINE);
-        } catch (IllegalStateException failure) {
-            unavailable = true;
-            TotemLumenClient.LOGGER.error("Hybrid terrain compositor unavailable; retaining Minecraft terrain", failure);
-            return;
-        }
         // Reconstruct relative to the current camera to avoid introducing additional far-world
         // precision loss. Reproject into the camera belonging to the queued RT color/depth pair.
         // 先用本幀相機把深度還原成位置，再交給 shader 投影到產生光追結果的相機。這兩個時間點的視角可能不同。
@@ -75,14 +68,19 @@ public final class HybridTerrainRenderer {
                 RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0));
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         try (var pass = encoder.createRenderPass(() -> "Totem Lumen near lighting over complete terrain",
-                target.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(pipeline);
+                RenderPassLayouts.COLOR_ONLY, target.getColorTextureView(), Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()));
             var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
             pass.setUniform("DepthSampler", target.getDepthTextureView(), sampler);
             pass.setUniform("TotemSampler", output, sampler);
             pass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms().writeTransform(
                     inverse, new Vector4f(HybridTerrainPolicy.FADE_START, 0, 0, 0), new Vector3f(), metadata));
             pass.draw(3, 1, 0, 0);
+        }
+        catch (IllegalStateException failure) {
+            unavailable = true;
+            TotemLumenClient.LOGGER.error("Hybrid terrain compositor unavailable; retaining Minecraft terrain", failure);
+            return;
         }
         encoder.submit();
         if (!logged) {

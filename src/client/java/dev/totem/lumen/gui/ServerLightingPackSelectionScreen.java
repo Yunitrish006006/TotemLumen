@@ -84,13 +84,13 @@ public final class ServerLightingPackSelectionScreen extends Screen {
         for (int slot = 0; slot < rows.size(); slot++) {
             int index = page * rows.size() + slot;
             Button row = rows.get(slot);
-            row.visible = index < total;
-            row.active = row.visible;
-            if (index == 0 && row.visible) {
+            row.setVisible(index < total);
+            row.active = row.isVisible();
+            if (index == 0 && row.isVisible()) {
                 row.setMessage(Component.translatable("screen.totem-lumen.pack_selection.combined"));
                 row.setTooltip(Tooltip.create(Component.translatable(
                         "screen.totem-lumen.pack_selection.combined_hint")));
-            } else if (row.visible) {
+            } else if (row.isVisible()) {
                 var pack = packs.get(index - 1);
                 row.setMessage(Component.literal(pack.title()));
                 row.setTooltip(Tooltip.create(pack.hasTuning()
@@ -104,8 +104,8 @@ public final class ServerLightingPackSelectionScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 13, 0xFFFFFFFF);
         var summary = ClientServerLightingViewState.summary();
         if (summary != null) {

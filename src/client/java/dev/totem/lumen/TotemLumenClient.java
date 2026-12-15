@@ -258,13 +258,13 @@ public final class TotemLumenClient implements ClientModInitializer {
         // HUD elements remain a separate later phase, so F1 affects only the HUD.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen) {
-                ScreenEvents.afterExtract(screen).register((current, graphics, x, y, delta) ->
+                ScreenEvents.afterExtract(screen).register((current, graphics) ->
                         CompileProgressHud.draw(graphics));
             }
         });
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(MOD_ID, "compile_progress"),
-                (graphics, deltaTracker) -> {
+                (graphics) -> {
                     if (net.minecraft.client.Minecraft.getInstance().gui.hud.isHidden()) return;
                     CompileProgressHud.draw(graphics);
                 }

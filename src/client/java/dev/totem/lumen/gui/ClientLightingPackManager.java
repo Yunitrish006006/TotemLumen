@@ -30,6 +30,8 @@ import java.util.stream.Stream;
 public final class ClientLightingPackManager {
     public static final String DEFAULT_PACK_ID = "totem-lumen:default_lighting";
     public static final String TEST_PACK_ID = "totem-lumen:double_light_test";
+    private static final int DATA_PACK_FORMAT = 129;
+    private static final int LEGACY_DATA_PACK_FORMAT = 121;
     private static final String CUSTOM_PREFIX = "totem-lumen-lighting-";
     private static final String FILE_SLASH_PREFIX = "file/" + CUSTOM_PREFIX;
     private static final String FILE_COLON_PREFIX = "file:" + CUSTOM_PREFIX;
@@ -346,33 +348,77 @@ public final class ClientLightingPackManager {
         if (!Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Lighting pack metadata is missing");
         }
+        JsonObject metadataJson;
         try {
-            String description = JsonParser.parseString(Files.readString(metadata, StandardCharsets.UTF_8))
-                    .getAsJsonObject().getAsJsonObject("pack").get("description").getAsString();
+            metadataJson = JsonParser.parseString(Files.readString(metadata, StandardCharsets.UTF_8)).getAsJsonObject();
+            String description = metadataJson.getAsJsonObject("pack").get("description").getAsString();
             if (!description.equals("Totem Lumen lighting: " + name)) {
                 throw new IOException("Only packs created by the lighting editor can be updated");
             }
         } catch (RuntimeException invalidMetadata) {
             throw new IOException("Invalid lighting pack metadata", invalidMetadata);
         }
+        JsonObject pack = metadataJson.getAsJsonObject("pack");
+        boolean migrate = isFormat(pack, "min_format", LEGACY_DATA_PACK_FORMAT)
+                && isFormat(pack, "max_format", LEGACY_DATA_PACK_FORMAT)
+                && !pack.has("pack_format") && !pack.has("supported_formats");
+        if (migrate && metadataJson.has("overlays")) {
+            throw new IOException("Cannot upgrade legacy lighting pack automatically: it declares overlays");
+        }
         try (Stream<Path> contents = Files.walk(original)) {
-            for (Path source : contents.toList()) {
+            List<Path> sources = contents.toList();
+            for (Path source : sources) {
                 if (Files.isSymbolicLink(source)) throw new IOException("Lighting pack contains a symbolic link");
-                Path destination = staging.resolve(original.relativize(source));
-                if (Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
-                    Files.createDirectories(destination);
-                } else if (Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
-                    Files.copy(source, destination);
-                } else {
+                if (Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+                    Path relative = original.relativize(source);
+                    if (migrate && relative.getNameCount() > 0 && relative.getName(0).toString().equals("data")
+                            && !isKnownLightingRule(relative)) {
+                        throw new IOException("Cannot upgrade legacy lighting pack automatically: unrecognized game data "
+                                + relative);
+                    }
+                } else if (!Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
                     throw new IOException("Lighting pack contains an unsupported file");
                 }
             }
+            for (Path source : sources) {
+                Path destination = staging.resolve(original.relativize(source));
+                if (Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.createDirectories(destination);
+                } else {
+                    Files.copy(source, destination);
+                }
+            }
+        }
+        // Migrate only the exact format emitted by the 26.3 editor. Do this in the
+        // staged copy so a failed install/reload leaves the original metadata intact.
+        if (migrate) {
+            pack.addProperty("min_format", DATA_PACK_FORMAT);
+            pack.addProperty("max_format", DATA_PACK_FORMAT);
+            Files.writeString(staging.resolve("pack.mcmeta"), metadataJson + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
         }
         for (LightingRuleDraft draft : batch) {
             Path rulePath = rulePath(staging.resolve("data"), draft);
             Files.createDirectories(rulePath.getParent());
             Files.writeString(rulePath, ruleContents(draft), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        }
+    }
+
+    private static boolean isKnownLightingRule(Path relative) {
+        return relative.getNameCount() >= 5
+                && relative.getName(2).toString().equals("totem_lumen")
+                && relative.getName(3).toString().equals("lighting")
+                && relative.getFileName().toString().endsWith(".json");
+    }
+
+    private static boolean isFormat(JsonObject pack, String field, int expected) {
+        var value = pack.get(field);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return false;
+        try {
+            return value.getAsBigDecimal().compareTo(java.math.BigDecimal.valueOf(expected)) == 0;
+        } catch (NumberFormatException malformed) {
+            return false;
         }
     }
 
@@ -407,7 +453,8 @@ public final class ClientLightingPackManager {
             Files.writeString(rulePath, ruleContents(draft), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE_NEW);
         }
-        String metadata = "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"Totem Lumen lighting: "
+        String metadata = "{\"pack\":{\"min_format\":" + DATA_PACK_FORMAT + ",\"max_format\":"
+                + DATA_PACK_FORMAT + ",\"description\":\"Totem Lumen lighting: "
                 + name + "\"}}\n";
         Files.writeString(staging.resolve("pack.mcmeta"), metadata, StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE_NEW);

@@ -8,9 +8,9 @@ import dev.totem.lumen.item.LightingWrenchActions;
 import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.world.EffectiveLightingRules;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.Prediction;
 
 /** World lighting authoring commands and administrative configuration reload. */
@@ -22,15 +22,22 @@ public final class ServerLightingCommands {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("totemlumen")
                         .then(Commands.literal("wrench")
-                                .requires(source -> LightingWrenchActions.canManage(source.getPlayer()))
+                                // Only permission sets can be serialized in 26.4; the world-owner
+                                // and spectator checks still have to run on the server at execution.
+                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ALL))
                                 .executes(context -> {
                                     var player = context.getSource().getPlayerOrException();
+                                    if (!LightingWrenchActions.canManage(player)) {
+                                        context.getSource().sendFailure(Component.translatable(
+                                                "message.totem-lumen.wrench.permission"));
+                                        return 0;
+                                    }
                                     player.getInventory().placeItemBackInInventory(
                                             LightingWrenchItem.create(), Prediction.SERVER_ONLY);
                                     return 1;
                                 }))
                         .then(Commands.literal("config")
-                                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                                 .then(Commands.literal("reload").executes(context -> {
                                     var source = context.getSource();
                                     try {

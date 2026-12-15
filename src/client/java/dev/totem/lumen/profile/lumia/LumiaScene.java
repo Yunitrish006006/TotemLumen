@@ -88,6 +88,8 @@ public final class LumiaScene {
         pass.setUniform("LumiaLights", lightView, sampler);
     }
 
+    public static boolean probesReady() { return probes.view() != null; }
+
     public static void bindProbes(RenderPass pass) {
         pass.setUniform("LumiaProbes", probes.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
     }
@@ -190,7 +192,7 @@ public final class LumiaScene {
         var encoder = device.createCommandEncoder();
         if (panelRevision != panels.revision()) {
             panels.write(panelPixels);
-            encoder.writeToTexture(lights, panelPixels, 0, 0, 0, PANEL_START_Y);
+            encoder.writeToTexture(lights, panelPixels.getPixelBytes(), 0, 0, 0, PANEL_START_Y, panelPixels.getWidth(), panelPixels.getHeight());
             panelRevision = panels.revision();
         }
         boolean mappingChanged = atlas.update(volume, (slot, section) -> {
@@ -199,11 +201,11 @@ public final class LumiaScene {
                 tile.setPixelABGR(i & 15, i >>> 4, emptyCubes.atlasTexel(i, section.voxel(i)));
             }
             int tileX = RasterLightingVolume.tileX(slot), tileY = RasterLightingVolume.tileY(slot);
-            encoder.writeToTexture(voxels, tile, 0, 0, tileX, tileY);
+            encoder.writeToTexture(voxels, tile.getPixelBytes(), 0, 0, tileX, tileY, tile.getWidth(), tile.getHeight());
             // Ordinary cells never sample the companion plane, including after tile reuse.
             if (section.hasShapes()) {
                 for (int i = 0; i < 4096; i++) tile.setPixelABGR(i & 15, i >>> 4, section.shapeTexel(i));
-                encoder.writeToTexture(voxels, tile, 0, 0, tileX + RasterLightingVolume.ATLAS_WIDTH, tileY);
+                encoder.writeToTexture(voxels, tile.getPixelBytes(), 0, 0, tileX + RasterLightingVolume.ATLAS_WIDTH, tileY, tile.getWidth(), tile.getHeight());
             }
         });
         boolean metadataChanged = mappingChanged || lastVolume == null;
@@ -228,7 +230,7 @@ public final class LumiaScene {
                     }
                 }
             }
-            encoder.writeToTexture(lights, skyPixels, 0, 0, 0, 1);
+            encoder.writeToTexture(lights, skyPixels.getPixelBytes(), 0, 0, 0, 1, skyPixels.getWidth(), skyPixels.getHeight());
         }
         if (glassRevision != revision) {
             LumiaGlassMaterials.writePalette(lightPixels, GLASS_START);
@@ -248,14 +250,14 @@ public final class LumiaScene {
                         maskPixels.setPixelABGR(col, row, emitterMasks.texel(col, row));
                     }
                 }
-                encoder.writeToTexture(lights, maskPixels, 0, 0, RasterLightingVolume.SIDE, 1);
+                encoder.writeToTexture(lights, maskPixels.getPixelBytes(), 0, 0, RasterLightingVolume.SIDE, 1, maskPixels.getWidth(), maskPixels.getHeight());
                 metadataChanged = true;
             }
             lastLights = selected;
             lastVolume = volume;
             lastX = x; lastY = y; lastZ = z;
         }
-        if (metadataChanged) encoder.writeToTexture(lights, lightPixels, 0, 0, 0, 0);
+        if (metadataChanged) encoder.writeToTexture(lights, lightPixels.getPixelBytes(), 0, 0, 0, 0, lightPixels.getWidth(), lightPixels.getHeight());
         encoder.submit();
     }
 

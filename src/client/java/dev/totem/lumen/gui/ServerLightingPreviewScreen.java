@@ -355,7 +355,7 @@ public final class ServerLightingPreviewScreen extends Screen {
             Button cell = gridCells.get(slot);
             int entryIndex = (gridScrollRow + slot / gridColumns) * gridColumns + slot % gridColumns;
             boolean available = blocks && displayed != null && entryIndex < displayed.entries().size();
-            cell.visible = available;
+            cell.setVisible(available);
             cell.active = available;
             if (available) {
                 ServerLightingViewPackets.Entry entry = displayed.entries().get(entryIndex);
@@ -377,7 +377,7 @@ public final class ServerLightingPreviewScreen extends Screen {
             Button row = rows.get(index);
             int entryIndex = scroll + index;
             boolean available = !blocks && displayed != null && entryIndex < displayed.entries().size();
-            row.visible = available;
+            row.setVisible(available);
             row.active = available;
             if (available) {
                 ServerLightingViewPackets.Entry entry = displayed.entries().get(entryIndex);
@@ -388,8 +388,8 @@ public final class ServerLightingPreviewScreen extends Screen {
         if (previous != null) previous.active = pageNumber > 0;
         if (next != null) next.active = displayed != null
                 && (pageNumber + 1) * ServerLightingViewPackets.PAGE_SIZE < displayed.total();
-        if (scrollUp != null) scrollUp.visible = !blocks;
-        if (scrollDown != null) scrollDown.visible = !blocks;
+        if (scrollUp != null) scrollUp.setVisible(!blocks);
+        if (scrollDown != null) scrollDown.setVisible(!blocks);
         if (scrollUp != null) scrollUp.active = !blocks && scroll > 0;
         if (scrollDown != null) scrollDown.active = displayed != null
                 && !blocks && scroll + rows.size() < displayed.entries().size();
@@ -418,8 +418,8 @@ public final class ServerLightingPreviewScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 13, 0xFFFFFFFF);
         ServerLightingViewPackets.Summary summary = ClientServerLightingViewState.summary();
         if (summary == null) {

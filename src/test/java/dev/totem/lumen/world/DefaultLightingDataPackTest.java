@@ -50,8 +50,8 @@ final class DefaultLightingDataPackTest {
             assertNotNull(metadataStream);
             var metadata = JsonParser.parseReader(new InputStreamReader(metadataStream,
                     StandardCharsets.UTF_8)).getAsJsonObject();
-            assertEquals(121, metadata.getAsJsonObject("pack").get("min_format").getAsInt());
-            assertEquals(121, metadata.getAsJsonObject("pack").get("max_format").getAsInt());
+            assertEquals(129, metadata.getAsJsonObject("pack").get("min_format").getAsInt());
+            assertEquals(129, metadata.getAsJsonObject("pack").get("max_format").getAsInt());
         }
         try (var paletteStream = getClass().getClassLoader().getResourceAsStream(
                 root + "data/totem-lumen/totem_lumen/default_lighting.json")) {

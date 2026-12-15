@@ -6,12 +6,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.*;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.*;
 import dev.totem.lumen.render.LumiaProbePlanes;
 import dev.totem.lumen.render.LumiaProbeUpdate;
 import dev.totem.lumen.render.RasterLightingVolume;
 import dev.totem.lumen.render.RendererSettings;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -23,6 +24,8 @@ import java.util.Optional;
 final class LumiaProbeCache {
     static final BindGroupLayout READ = BindGroupLayout.builder()
             .withUniform("LumiaProbes", UniformType.COMBINED_IMAGE_SAMPLER).build();
+    static final RenderPassLayout PROBE_LAYOUT =
+            RenderPassLayout.simple("Lumia daylight probes", GpuFormat.RGBA32_FLOAT);
     private static final RenderPipeline DETAILED = pipeline(false), SIMPLE = pipeline(true);
     private final LumiaProbePlanes planes = new LumiaProbePlanes();
     // Retain the original full-atlas shader pass for paired developer measurements.
@@ -44,7 +47,7 @@ final class LumiaProbeCache {
                 .withFragmentShader(Identifier.fromNamespaceAndPath("totem-lumen", "core/lumia_probe"))
                 .withBindGroupLayout(LumiaScene.layout())
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA32_FLOAT, ColorTargetState.WRITE_ALL));
+                .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL));
         if (simple) builder.withShaderDefine("LUMIA_SIMPLE_BLOCK_SHAPES");
         return builder.build();
     }
@@ -90,11 +93,12 @@ final class LumiaProbeCache {
     }
 
     void draw(GpuDevice gpu, Matrix4f orbit) {
+        if (!LumiaPreparation.installed(pipelineFor(simple), PROBE_LAYOUT.subpass(0))) return;
         if (texture == null) {
             texture = createAtlas(gpu);
             view = gpu.createTextureView(texture);
         }
-        var pipeline = RenderSystem.getCompiledPipeline(pipelineFor(simple));
+        var pipeline = RenderSystem.getCompiledPipeline(pipelineFor(simple), PROBE_LAYOUT.subpass(0));
         boolean full = dirty || previousPipeline != pipeline;
         if (!full && !moved && editedFrom == null) return;
         long activeSamples = 0;
@@ -102,7 +106,7 @@ final class LumiaProbeCache {
         referenceTexels += activeSamples;
         if (full || FULL_REFRESH) {
             var encoder = gpu.createCommandEncoder();
-            try (var pass = encoder.createRenderPass(() -> "Lumia daylight probes", view, Optional.empty())) {
+            try (var pass = encoder.createRenderPass(() -> "Lumia daylight probes", PROBE_LAYOUT, view, Optional.empty())) {
                 pass.setPipeline(pipeline);
                 LumiaScene.bind(pass);
                 pass.draw(3, 1, 0, 0);
@@ -136,7 +140,7 @@ final class LumiaProbeCache {
         }
         if (!update.redraws.isEmpty()) {
             var target = update.swapAtlas ? spareView : view;
-            try (var pass = encoder.createRenderPass(() -> "Lumia daylight probe strips", target, Optional.empty())) {
+            try (var pass = encoder.createRenderPass(() -> "Lumia daylight probe strips", PROBE_LAYOUT, target, Optional.empty())) {
                 pass.setPipeline(pipeline);
                 LumiaScene.bind(pass);
                 for (var r : update.redraws) {
