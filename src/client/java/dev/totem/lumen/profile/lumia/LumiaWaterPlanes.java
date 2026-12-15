@@ -2,14 +2,13 @@ package dev.totem.lumen.profile.lumia;
 
 import dev.totem.lumen.integration.*;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.GpuFormat;
 import dev.totem.lumen.render.LumiaProbePlanes;
 import dev.totem.lumen.render.RasterLightingVolume;
 import it.unimi.dsi.fastutil.floats.Float2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 
@@ -39,38 +38,43 @@ public final class LumiaWaterPlanes {
 
     // 從完成的地形網格找出可用的平坦水面並保留其高度，讓探針能對準原生水面實際繪製的位置。
     public static long[] capture(MeshData mesh) {
-        var state = mesh.drawState();
-        var format = state.format();
-        if (format != DefaultVertexFormat.BLOCK) return EMPTY;
-        var position = format.getElement(DefaultVertexFormat.POSITION_SEMANTIC_NAME);
-        var light = format.getElement(DefaultVertexFormat.UV2_SEMANTIC_NAME);
-        if (position == null || position.format() != GpuFormat.RGB32_FLOAT
-                || light == null || light.format() != GpuFormat.RG16_SINT) return EMPTY;
-        return capture(mesh.vertexBuffer(), state.vertexCount(), format.getVertexSize(), position.offset(), light.offset());
+        var layer = ChunkSectionLayer.TRANSLUCENT;
+        return capturePacked(mesh.vertexBuffer(), mesh.drawState().vertexCount(),
+                layer.vertexBufferFaceSize(), layer.vertexBufferBakedFaceSize());
     }
 
-    static long[] capture(ByteBuffer vertices, int count, int stride, int position, int light) {
+    // 26.4 stores per-face instances first, then deduplicated baked vertices.
+    // The material byte is bits 24..31 of the packed face position; 255 is planar water.
+    static long[] capturePacked(ByteBuffer vertices, int count, int faceSize, int bakedFaceSize) {
         if (vertices.order() != ByteOrder.nativeOrder() || count <= 0 || count % 4 != 0
-                || position < 0 || position > stride - 12 || light < 0 || light > stride - 4
-                || (long) count * stride != vertices.remaining()) return EMPTY;
+                || faceSize < 24 || bakedFaceSize < 48 || bakedFaceSize % 4 != 0) return EMPTY;
+        int faceCount = count / 4;
+        long faceBytes = (long) faceCount * faceSize;
+        if (faceBytes > vertices.remaining() || (vertices.remaining() - faceBytes) % bakedFaceSize != 0) return EMPTY;
+        int bakedCount = (int) ((vertices.remaining() - faceBytes) / bakedFaceSize);
+        int bakedBase = vertices.position() + (int) faceBytes;
+        int bakedVertexSize = bakedFaceSize / 4;
         Long2IntOpenHashMap tiles = null;
-        for (int i = 0; i < count; i += 4) {
-            int first = vertices.position() + i * stride;
-            boolean water = true;
-            for (int v = 0; v < 4; v++) {
-                if ((vertices.getShort(first + v * stride + light + 2) & 0xff00) == 0) {
-                    water = false;
-                    break;
-                }
-            }
-            if (!water) continue;
-            int p = first + position;
-            float y = vertices.getFloat(p + 4);
-            if (!(y >= 0 && y <= 16) || vertices.getFloat(p + stride + 4) != y
-                    || vertices.getFloat(p + 2 * stride + 4) != y || vertices.getFloat(p + 3 * stride + 4) != y) continue;
-            float x0 = vertices.getFloat(p), z0 = vertices.getFloat(p + 8);
-            float x1 = vertices.getFloat(p + stride), z1 = vertices.getFloat(p + stride + 8);
-            float x2 = vertices.getFloat(p + 2 * stride), z2 = vertices.getFloat(p + 2 * stride + 8);
+        for (int i = 0; i < faceCount; i++) {
+            int face = vertices.position() + i * faceSize;
+            int packedPosition = vertices.getInt(face);
+            int index = vertices.getInt(face + 20);
+            if (index < 0 || index >= bakedCount) return EMPTY;
+            if ((packedPosition >>> 24) != 255) continue;
+            int baked = bakedBase + index * bakedFaceSize;
+            float originX = ((packedPosition & 255) - 7) / 15.0f;
+            float originY = (((packedPosition >>> 8) & 255) - 7) / 15.0f;
+            float originZ = (((packedPosition >>> 16) & 255) - 7) / 15.0f;
+            float y = originY + vertices.getFloat(baked + 4);
+            if (!(y >= 0 && y <= 16)
+                    || originY + vertices.getFloat(baked + bakedVertexSize + 4) != y
+                    || originY + vertices.getFloat(baked + 2 * bakedVertexSize + 4) != y
+                    || originY + vertices.getFloat(baked + 3 * bakedVertexSize + 4) != y) continue;
+            float x0 = originX + vertices.getFloat(baked), z0 = originZ + vertices.getFloat(baked + 8);
+            float x1 = originX + vertices.getFloat(baked + bakedVertexSize);
+            float z1 = originZ + vertices.getFloat(baked + bakedVertexSize + 8);
+            float x2 = originX + vertices.getFloat(baked + 2 * bakedVertexSize);
+            float z2 = originZ + vertices.getFloat(baked + 2 * bakedVertexSize + 8);
             // Only the upward winding votes. The bottom and the optional duplicate back face face down.
             if (!((z1 - z0) * (x2 - x0) > (x1 - x0) * (z2 - z0))) continue;
             float cx = (x0 + x2) * 0.5f, cz = (z0 + z2) * 0.5f;

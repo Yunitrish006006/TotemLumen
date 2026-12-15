@@ -18,8 +18,8 @@ final class DoubleLightTestPackTest {
             assertNotNull(stream);
             var pack = JsonParser.parseReader(new InputStreamReader(stream,
                     StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("pack");
-            assertEquals(121, pack.get("min_format").getAsInt());
-            assertEquals(121, pack.get("max_format").getAsInt());
+            assertEquals(129, pack.get("min_format").getAsInt());
+            assertEquals(129, pack.get("max_format").getAsInt());
         }
         try (var stream = getClass().getClassLoader().getResourceAsStream(
                 root + "data/totem-lumen/totem_lumen/light_tuning.json")) {

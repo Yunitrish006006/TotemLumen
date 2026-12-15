@@ -133,8 +133,8 @@ public final class RgbAmbientScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, height / 2 - 89, 0xFFFFFFFF);
         var label = Component.translatable("screen.totem-lumen.rgb.ambient.preview");
         int left = (width - Math.min(250, width - 20)) / 2;

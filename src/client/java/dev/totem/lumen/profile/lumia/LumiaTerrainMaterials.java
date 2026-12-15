@@ -42,6 +42,19 @@ public final class LumiaTerrainMaterials {
         }
     }
 
+    /** Encodes water without consuming Fabric's tint-alpha or vertex-color channels. */
+    public static int waterFaceTag(float y0, float y1, float y2, float y3) {
+        return y0 == y1 && y0 == y2 && y0 == y3 ? 255 : 127;
+    }
+
+    /** Only the top byte of 26.4's packed position belongs to Lumia. */
+    public static int packedPositionTag(int packedPosition, int tag) {
+        if ((packedPosition & 0xff000000) != 0 || tag < 0 || tag > 255) {
+            throw new IllegalArgumentException("Invalid Lumia terrain tag or occupied position byte");
+        }
+        return packedPosition | (tag << 24);
+    }
+
     public static int waterLight(int light, int shade, float y0, float y1, float y2, float y3) {
         // Certify the whole quad before interpolation. A triangle of a sloping
         // quad can still produce a perfectly horizontal derivative normal.

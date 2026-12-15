@@ -41,7 +41,7 @@ public final class LightingRuleBatchSaveScreen extends Screen {
         name.setHint(Component.translatable("screen.totem-lumen.rule_editor.pack_name"));
         name.setValue("lighting-" + Long.toString(System.currentTimeMillis(), 36));
         addRenderableWidget(name);
-        name.visible = selectedPackId.isEmpty();
+        name.setVisible(selectedPackId.isEmpty());
         save = addRenderableWidget(Button.builder(
                 Component.translatable(selectedPackId.isEmpty()
                         ? "screen.totem-lumen.batch_save.save"
@@ -91,8 +91,8 @@ public final class LightingRuleBatchSaveScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 16, 0xFFFFFFFF);
         graphics.text(font, Component.translatable("screen.totem-lumen.batch_save.count", drafts.size()),
                 left, 35, 0xFFFFFF55);

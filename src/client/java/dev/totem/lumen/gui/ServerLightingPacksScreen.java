@@ -213,9 +213,9 @@ public final class ServerLightingPacksScreen extends Screen {
         for (int slot = 0; slot < rows.size(); slot++) {
             Button row = rows.get(slot);
             int index = page * rows.size() + slot;
-            row.visible = index < column.size();
-            row.active = row.visible && !busy && manageable;
-            if (row.visible) {
+            row.setVisible(index < column.size());
+            row.active = row.isVisible() && !busy && manageable;
+            if (row.isVisible()) {
                 ClientLightingPackManager.PackInfo pack = column.get(index);
                 Component name = name(pack);
                 row.setMessage(pack.id().equals(chosen)
@@ -247,10 +247,10 @@ public final class ServerLightingPacksScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(left, 72, left + panelWidth, height - 94, 0x66000000);
         graphics.fill(right, 72, right + panelWidth, height - 94, 0x66000000);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 13, 0xFFFFFFFF);
         graphics.centeredText(font, status, width / 2, 31, 0xFFCCCCCC);
         graphics.centeredText(font, Component.translatable("screen.totem-lumen.server_packs.available"),

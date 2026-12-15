@@ -4,7 +4,7 @@ import dev.totem.lumen.item.LightingWrenchItem;
 import dev.totem.lumen.network.LightingWrenchPackets;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -164,8 +164,8 @@ public final class LightingWrenchScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, top, 0xFFFFFFFF);
         var block = BuiltInRegistries.BLOCK.getValue(target.block());
         Component name = block == null ? Component.literal(target.block().toString()) : block.getName();
@@ -191,9 +191,9 @@ public final class LightingWrenchScreen extends Screen {
         private double cursorY() { return -saturation * Math.cos(hue * Math.TAU); }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             int level = colorBrightness();
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, WHEEL, getX(), getY(),
+            graphics.blitSprite(GuiPipeline.TEXTURED, WHEEL, getX(), getY(),
                     getWidth(), getHeight(), rgb(level, level, level));
             double radius = getWidth() * .5;
             int x = getX() + (int) Math.round(radius + cursorX() * (radius - .5));
@@ -241,7 +241,7 @@ public final class LightingWrenchScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             int cell = getHeight() / 16;
             for (int row = 0; row < 16; row++) {
                 int y = getY() + row * cell;

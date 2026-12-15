@@ -14,14 +14,14 @@ final class DaylightMap {
 
     DaylightMap(float weight, float factor, Vector3fc sky, Vector3fc ambient, float gamma) {
         this.weight = weight;
-        coverage = Mth.clamp(factor, 0f, 1f);
+        coverage = Math.clamp(factor, 0f, 1f);
         for (int level = 0; level <= 15; level++) {
             float normalized = level / 15f;
             float strength = factor * normalized / (4f - 3f * normalized);
             int i = level * 3;
-            colors[i] = Mth.clamp(ambient.x() + strength * sky.x(), 0f, 1f);
-            colors[i + 1] = Mth.clamp(ambient.y() + strength * sky.y(), 0f, 1f);
-            colors[i + 2] = Mth.clamp(ambient.z() + strength * sky.z(), 0f, 1f);
+            colors[i] = Math.clamp(ambient.x() + strength * sky.x(), 0f, 1f);
+            colors[i + 1] = Math.clamp(ambient.y() + strength * sky.y(), 0f, 1f);
+            colors[i + 2] = Math.clamp(ambient.z() + strength * sky.z(), 0f, 1f);
             float peak = Math.max(colors[i], Math.max(colors[i + 1], colors[i + 2]));
             // (1 - (1 - peak)^4) / peak, including its finite limit at zero.
             float inverse = 1f - peak;
@@ -37,7 +37,7 @@ final class DaylightMap {
     }
 
     float at(int channel, float level) {
-        float coordinate = Mth.clamp(level, 0f, 15f);
+        float coordinate = Math.clamp(level, 0f, 15f);
         int lower = (int) coordinate;
         return Mth.lerp(coordinate - lower, colors[lower * 3 + channel],
                 colors[Math.min(15, lower + 1) * 3 + channel]);
@@ -47,6 +47,6 @@ final class DaylightMap {
     static float dayWeight(long clock) {
         int tick = Math.floorMod(clock, 24000);
         int fromNoon = Math.min(Math.abs(tick - 6000), 24000 - Math.abs(tick - 6000));
-        return Mth.clamp((7140 - fromNoon) / 1870f, 0f, 1f);
+        return Math.clamp((7140 - fromNoon) / 1870f, 0f, 1f);
     }
 }

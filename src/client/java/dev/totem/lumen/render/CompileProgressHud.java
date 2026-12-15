@@ -6,7 +6,7 @@ import dev.totem.lumen.vulkan.P12FullBasePipeline;
 import dev.totem.lumen.vulkan.P16MultipassReflection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -65,9 +65,9 @@ public final class CompileProgressHud {
         var font = Minecraft.getInstance().font;
         graphics.fill(x - 4, y - 2, x + Math.max(WIDTH, font.width(label)) + 4, y + 17, 0xa0000000);
         graphics.text(font, label, x, y, 0xffffffff, true);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TRACK, x, y + 10, WIDTH, 5);
+        graphics.blitSprite(GuiPipeline.TEXTURED, TRACK, x, y + 10, WIDTH, 5);
         if (filled > 0) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FILL, WIDTH, 5, 0, 0, x, y + 10, filled, 5);
+            graphics.blitSprite(GuiPipeline.TEXTURED, FILL, WIDTH, 5, 0, 0, x, y + 10, filled, 5);
         }
         return offset + ROW_HEIGHT;
     }

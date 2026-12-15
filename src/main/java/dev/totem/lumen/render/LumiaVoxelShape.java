@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,6 +26,12 @@ public final class LumiaVoxelShape {
     }
 
     public static int code(BlockState state, boolean detailed) {
+        // Snow retains its real height in both tracing modes: treating a partial
+        // layer as a full cube makes its visible top shadow itself.
+        if (state.is(Blocks.SNOW)) {
+            int layers = state.getValue(SnowLayerBlock.LAYERS);
+            return layers == 8 ? 0 : 247 + layers;
+        }
         // ChestRenderer animates the lid and lock. Only the fixed base belongs in the static volume.
         if (state.getBlock() instanceof ChestBlock) {
             return state.getValue(ChestBlock.TYPE) == ChestType.SINGLE ? 243

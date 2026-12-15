@@ -15,6 +15,8 @@ import dev.totem.lumen.profile.lumia.LumiaScene;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LevelTargetBundle;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.renderer.chunk.SectionMesh;
@@ -69,12 +71,13 @@ abstract class LumiaGlassBackgroundMixin {
     // Classic normally draws into the still-open opaque pass. Run the same draw after
     // that pass closes so the two attachment copies are legal on Vulkan and MoltenVK.
     @WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"))
     private void totemLumen$deferClassic(LevelRenderer renderer, ChunkSectionsToRender chunks,
-            FeatureRenderDispatcher.PreparedFrame features, RenderPass opaquePass, Operation<Void> draw,
+            ChunkSectionsToRender.ImprovedFogTextures fogTextures, FeatureRenderDispatcher.PreparedFrame features,
+            RenderPass opaquePass, boolean waterMask, Operation<Void> draw,
             @Share("lumiaClassic") LocalRef<Runnable> deferred) {
         if (!LumiaScene.ready() || LumiaGlassDemand.glassFree(chunks)) {
-            draw.call(renderer, chunks, features, opaquePass);
+            draw.call(renderer, chunks, fogTextures, features, opaquePass, waterMask);
             return;
         }
         var target = targets.main.get();
@@ -82,10 +85,12 @@ abstract class LumiaGlassBackgroundMixin {
         deferred.set(() -> {
             LumiaGlassBackground.capture(target);
             try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    () -> "Lumia classic transparency", target.getColorTextureView(), Optional.empty(),
+                    () -> "Lumia classic transparency", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), Optional.empty(),
                     target.getDepthTextureView(), OptionalDouble.empty())) {
                 RenderSystem.bindDefaultUniforms(pass);
-                draw.call(renderer, chunks, features, pass);
+                pass.setUniform("WaterMaskSampler", targets.waterMask.get().getColorTextureView(),
+                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+                draw.call(renderer, chunks, fogTextures, features, pass, waterMask);
             } finally {
                 LumiaGlassBackground.endTransparency();
             }
@@ -99,16 +104,16 @@ abstract class LumiaGlassBackgroundMixin {
     }
 
     @WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeOit(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;)V"))
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeOit(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Z)V"))
     private void totemLumen$captureBeforeOit(LevelRenderer renderer, ChunkSectionsToRender chunks,
-            FeatureRenderDispatcher.PreparedFrame features, Operation<Void> draw) {
+            FeatureRenderDispatcher.PreparedFrame features, boolean waterMask, Operation<Void> draw) {
         if (!LumiaScene.ready() || LumiaGlassDemand.glassFree(chunks)) {
-            draw.call(renderer, chunks, features);
+            draw.call(renderer, chunks, features, waterMask);
             return;
         }
         LumiaGlassBackground.capture(targets.main.get());
         try {
-            draw.call(renderer, chunks, features);
+            draw.call(renderer, chunks, features, waterMask);
         } finally {
             LumiaGlassBackground.endTransparency();
         }

@@ -31,7 +31,6 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.entity.Entity;
-import org.joml.Vector4f;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
@@ -47,7 +46,7 @@ import java.util.List;
 /**
  * Build-time regression gate for Minecraft-facing render-submission mixins used by P14D/P17.
  *
- * <p>These signatures are intentionally checked against the actual Minecraft 26.3 classes on the
+ * <p>These signatures are intentionally checked against the actual Minecraft 26.4 classes on the
  * client runtime classpath. A source-compatible mixin can still fail at game startup when its
  * callback descriptor no longer matches the transformed target, so this verifier keeps that ABI
  * mismatch inside CI instead of deferring it to an in-game crash.</p>
@@ -75,13 +74,11 @@ public final class P14DMixinDescriptorVerifier {
             SubmitNodeCollector.class
     };
 
-    private static final Class<?>[] LEVEL_RENDER_26_3 = {
+    private static final Class<?>[] LEVEL_RENDER_26_4 = {
             GraphicsResourceAllocator.class,
             boolean.class,
             CameraRenderState.class,
             GpuBufferSlice.class,
-            Vector4f.class,
-            boolean.class,
             boolean.class
     };
 
@@ -115,13 +112,13 @@ public final class P14DMixinDescriptorVerifier {
         verifyLevelRenderTakeover();
         verifyVideoSettingsProfileHooks();
         System.out.println(
-                "P14D/P17 mixin descriptor verification PASS: minecraft=26.3, "
+                "P14D/P17 mixin descriptor verification PASS: minecraft=26.4, "
                         + "gpuBackend=FrontendGpuDevice.backend, "
                         + "submitModel=Model+Object+PoseStack+RenderType+III+UvMapping+I, "
                         + "createRenderState=Entity+F->EntityRenderState, "
                         + "entitySubmit=EntityRenderState+CameraRenderState+DDD+PoseStack+SubmitNodeCollector, "
                         + "itemSubmit=PoseStack+ItemDisplayContext+III+int[]+ItemQuads+FoilType, "
-                        + "levelRender=GraphicsResourceAllocator+Z+CameraRenderState+GpuBufferSlice+Vector4f+ZZ, "
+                        + "levelRender=GraphicsResourceAllocator+Z+CameraRenderState+GpuBufferSlice+Z, "
                         + "videoSettings=qualityOptions/displayOptions/preferenceOptions/addOptions"
         );
     }
@@ -274,7 +271,7 @@ public final class P14DMixinDescriptorVerifier {
     }
 
     private static void verifyLevelRenderTakeover() throws Exception {
-        Method target = LevelRenderer.class.getDeclaredMethod("render", LEVEL_RENDER_26_3);
+        Method target = LevelRenderer.class.getDeclaredMethod("render", LEVEL_RENDER_26_4);
         if (target.getReturnType() != void.class) {
             throw new IllegalStateException("LevelRenderer.render must return void");
         }
@@ -292,19 +289,25 @@ public final class P14DMixinDescriptorVerifier {
         if (!Arrays.equals(handler.getParameterTypes(), hybrid.getParameterTypes())) {
             throw new IllegalStateException("Hybrid terrain callback must match the verified level render signature");
         }
+        Method prepare = Arrays.stream(LevelRendererTakeoverMixin.class.getDeclaredMethods())
+                .filter(method -> method.getName().equals("totemLumen$prepareLumiaScene"))
+                .findFirst().orElseThrow(() -> new IllegalStateException("Missing Lumia scene preparation callback"));
+        if (!Arrays.equals(handler.getParameterTypes(), prepare.getParameterTypes())) {
+            throw new IllegalStateException("Lumia scene callback must match the verified level render signature");
+        }
 
         Class<?>[] callback = handler.getParameterTypes();
-        if (callback.length != LEVEL_RENDER_26_3.length + 1) {
+        if (callback.length != LEVEL_RENDER_26_4.length + 1) {
             throw new IllegalStateException(
                     "LevelRenderer takeover callback parameter count mismatch: "
                             + callback.length
             );
         }
-        for (int i = 0; i < LEVEL_RENDER_26_3.length; i++) {
-            if (callback[i] != LEVEL_RENDER_26_3[i]) {
+        for (int i = 0; i < LEVEL_RENDER_26_4.length; i++) {
+            if (callback[i] != LEVEL_RENDER_26_4[i]) {
                 throw new IllegalStateException(
                         "LevelRenderer takeover callback parameter " + i + " mismatch: expected "
-                                + LEVEL_RENDER_26_3[i].getName() + " but found "
+                                + LEVEL_RENDER_26_4[i].getName() + " but found "
                                 + callback[i].getName()
                 );
             }

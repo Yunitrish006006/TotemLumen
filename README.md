@@ -1,6 +1,6 @@
 # Totem Lumen
 
-Totem Lumen is a Minecraft 26.3 Fabric lighting mod with two deliberately separate systems:
+Totem Lumen is a Minecraft 26.4 Fabric lighting mod with two deliberately separate systems:
 
 - a Vulkan-first, Vulkan-only client renderer for real-time voxel ray tracing, shadows, GI, temporal accumulation, denoising, transmission and composition;
 - server-authoritative gameplay lighting for deterministic RGB light semantics used by spawning and future world rules.
@@ -13,7 +13,7 @@ The server gameplay subsystem never initializes or depends on Vulkan. A dedicate
 
 - Vulkan-only client rendering path. No OpenGL implementation or fallback inside Totem Lumen.
 - Vulkan compute voxel ray tracing is the cross-platform baseline.
-- Apple Silicon is a first-class target through Minecraft 26.3's Vulkan backend and MoltenVK/Metal path.
+- Apple Silicon is a first-class target through Minecraft 26.4's Vulkan backend and MoltenVK/Metal path.
 - Vulkan hardware ray tracing is optional acceleration, never a required baseline.
 - Server-authoritative gameplay lighting must remain deterministic, bounded, and independent of client rendering settings.
 - Player runtime dependencies should remain limited to Fabric Loader, Fabric API, and Totem Lumen.
@@ -58,7 +58,7 @@ Lumia runs on Minecraft’s Vulkan backend. Secondary rays use a rolling 96 × 9
 
 ## Current milestone
 
-The current development baseline is **Alpha 61** for Minecraft 26.3. Minecraft RGB gameplay-light propagation, reload persistence and sky/torch presentation have received focused local checks; the broader Totem renderer and dedicated-server parity matrices remain active. See [Alpha 61 release notes](docs/releases/RELEASE_ALPHA61.md) for the tested scope and remaining limits.
+The current development target is Minecraft 26.4. A local NVIDIA Vulkan smoke test reached a world with Minecraft RGB and Lumia lighting, including snow under Low and Standard shadow quality. Glass, water, metals, Totem Lumen, Apple Silicon and dedicated-server runtime acceptance remain in progress. Earlier 26.3 results are documented in the [Alpha 61 release notes](docs/releases/RELEASE_ALPHA61.md).
 
 Explore the [interactive system architecture diagram](docs/technical/system-architecture.html) (Traditional Chinese) for the server authority, sync boundary, three client profiles, and Vulkan rendering path.
 
@@ -79,9 +79,9 @@ The authoritative milestone/status list lives in [docs/ROADMAP.md](docs/ROADMAP.
 
 ## Runtime requirements
 
-- Minecraft Java Edition 26.3
-- Fabric Loader 0.19.5 or newer
-- Fabric API for Minecraft 26.3
+- Minecraft Java Edition 26.4
+- Fabric Loader 0.20.1 or newer
+- Fabric API for Minecraft 26.4
 - Java 25 (normally provided by the Minecraft launcher/server runtime)
 - A Minecraft-compatible Vulkan backend **only when using the client renderer**
 
@@ -126,7 +126,7 @@ Minecraft client extraction / submission
 Current execution direction:
 
 ```text
-Alpha 61 / Minecraft 26.3 baseline
+Minecraft 26.4 migration baseline
   -> finish P14D/P14E/P17/P18 runtime and coverage gates
   -> primary-hit/G-buffer + reflection/GI performance architecture
   -> GL4 gameplay-light profiling / GL5 hardening
@@ -135,14 +135,14 @@ Alpha 61 / Minecraft 26.3 baseline
 
 Development client runs request the Vulkan backend.
 
-Until the Gradle wrapper binary is generated in-repository, use Gradle 9.6.1 locally:
+Until the Gradle wrapper binary is generated in-repository, use Gradle 9.8.0 locally:
 
 ```bash
 gradle build
 gradle runClient
 ```
 
-CI installs Gradle 9.6.1 explicitly. The development client uses `run/client-26.3`, leaving the earlier 26.2 test worlds untouched.
+CI installs Gradle 9.8.0 explicitly. The development client uses `run/client-26.4`, leaving the earlier 26.2 and 26.3 test worlds untouched.
 
 Stop `runClient` before rebuilding, then start it again. The development client reads `build/classes` directly; compiling while it runs can replace a class between loads and crash the game. A running client does not hot-update to the new mod code.
 

@@ -5,7 +5,8 @@ import dev.totem.lumen.profile.rgb.VanillaRgbLighting;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.totem.lumen.mixin.RenderTypePipelineAccessor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
@@ -30,6 +31,7 @@ public record EntityRgbLighting(int lightCoords, int tint, EntityLightVolume vol
     }
 
     private static final ThreadLocal<EntityRgbLighting> CURRENT = new ThreadLocal<>();
+    private static final Identifier ENTITY_VERTEX_SHADER = Identifier.fromNamespaceAndPath("minecraft", "core/entity");
 
     public static EntityRgbLighting sample(Entity entity, float partialTick, int coords) {
         if (RendererSettings.renderProfile() != RendererSettings.RenderProfile.MINECRAFT_RGB
@@ -65,10 +67,9 @@ public record EntityRgbLighting(int lightCoords, int tint, EntityLightVolume vol
     }
 
     public boolean applies(RenderType type, int submittedLight) {
-        var pipeline = type.pipeline();
+        var pipeline = ((RenderTypePipelineAccessor) (Object) type).totemLumen$nonOitPipeline();
         return submittedLight == lightCoords && !type.isOutline()
-                && RenderPipelines.ENTITY_SOLID.getShaders().get(ShaderType.VERTEX)
-                    .equals(pipeline.getShaders().get(ShaderType.VERTEX))
+                && ENTITY_VERTEX_SHADER.equals(pipeline.getShaders().get(ShaderType.VERTEX))
                 && !pipeline.getShaderDefines().flags().contains("EMISSIVE");
     }
 }

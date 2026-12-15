@@ -31,7 +31,8 @@ import dev.totem.lumen.scene.SectionVoxelData;
 import dev.totem.lumen.vulkan.resource.VulkanOwnedBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VkBufferCopy;
@@ -476,10 +477,11 @@ public final class P5StableLookupRenderer {
                 .createCommandEncoder()
                 .createRenderPass(
                         () -> "Totem Lumen world takeover",
+                        RenderPassLayouts.COLOR_ONLY,
                         target.getColorTextureView(),
                         Optional.empty()
                 )) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT, pass.activeSubpass()));
             pass.setUniform(
                     "InSampler",
                     r.view,

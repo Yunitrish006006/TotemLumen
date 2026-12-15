@@ -108,9 +108,14 @@ bool lumiaBoxHit(vec3 lo, vec3 hi, vec3 start, vec3 direction, vec3 invDir,
 
 // IDs 221..226 are 3/16 panels on N/E/S/W/bottom/top. Gates use the
 // vanilla model boxes in their south-facing pose, rotated into the voxel.
+// IDs 248..254 are snow layers one through seven, two sixteenths per layer.
 void lumiaMovingBox(int shape, int part, out vec3 lo, out vec3 hi) {
     lo = vec3(0);
     hi = vec3(16);
+    if (shape >= 248) {
+        hi.y = float((shape - 247) * 2);
+        return;
+    }
     if (shape >= 243) {
         // ChestModel.bottom is 14x10x14; each double half reaches the shared face.
         lo = vec3(1, 0, 1);
@@ -606,7 +611,7 @@ vec4 lumiaTrace(vec3 origin, vec3 direction, float limit, int skipActors, LUMIA_
             int shape = int(round(descriptor.r * 255.0));
             vec3 start = origin - vec3(cell), inv = delta * vec3(stride);
             float end = min(t, limit), hit;
-            if (shape >= 221 && shape <= 247) {
+            if (shape >= 221 && shape <= 254) {
                 // Simple DDA uses a bounded reciprocal for stepping. Box intersections
                 // need the actual reciprocal for near-parallel rays in either variant.
                 vec3 boxInv = 1.0 / mix(direction, vec3(1), equal(direction, vec3(0)));

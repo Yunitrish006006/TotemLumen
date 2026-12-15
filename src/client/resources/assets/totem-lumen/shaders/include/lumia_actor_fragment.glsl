@@ -76,12 +76,12 @@ void main() {
     base.rgb += glint.rgb * glint.rgb;
     base.a = max(base.a, GlintAlpha);
 #endif
+    // Match the native 26.4 entity and particle order: fog in surface color space,
+    // then encode the result for OIT accumulation.
+    base = apply_fog(base, fog_spherical_distance(relativePos), fog_cylindrical_distance(relativePos),
+            FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 #ifdef OIT_ACCUMULATE
     base = sampleColorForAccumulation(base);
-    vec4 fog = vec4(FogColor.rgb * base.a, FogColor.a);
-#else
-    vec4 fog = FogColor;
 #endif
-    fragColor = apply_fog(base, fog_spherical_distance(relativePos), fog_cylindrical_distance(relativePos),
-            FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fog);
+    fragColor = base;
 }

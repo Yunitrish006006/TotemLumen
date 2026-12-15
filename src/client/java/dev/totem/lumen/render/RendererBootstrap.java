@@ -13,7 +13,8 @@ import dev.totem.lumen.vulkan.VulkanBackendInfo;
 import dev.totem.lumen.vulkan.VulkanCapabilities;
 import dev.totem.lumen.vulkan.VulkanCapabilityProbe;
 import dev.totem.lumen.vulkan.VulkanComputeProgram;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 import java.util.List;
 
@@ -57,8 +58,9 @@ public final class RendererBootstrap {
         boolean enabled = RendererSettings.betaRendering();
         try {
             presentation.tick(enabled && state == RendererState.READY_FOR_SCENE_EXTRACTION,
-                    ignored -> List.of(HybridTerrainPolicy.ENABLED
-                            ? HybridTerrainRenderer.presentationPipeline() : RenderPipelines.TRACY_BLIT));
+                    ignored -> List.of(new PipelineCache.Key(HybridTerrainPolicy.ENABLED
+                            ? HybridTerrainRenderer.presentationPipeline() : RenderPipelines.TRACY_BLIT,
+                            RenderPassLayouts.COLOR_ONLY.subpass(0))));
             if (enabled) advanceBootstrap();
         } catch (RuntimeException | LinkageError failure) {
             state = RendererState.PIPELINE_FAILED;

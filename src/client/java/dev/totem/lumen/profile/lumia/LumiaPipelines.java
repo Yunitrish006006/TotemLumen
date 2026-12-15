@@ -6,9 +6,10 @@ import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.PolygonMode;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.totem.lumen.render.RendererSettings;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.ShaderDefines;
@@ -43,7 +44,7 @@ public final class LumiaPipelines extends RenderPipeline {
     static final int DENSE_QUAD_THRESHOLD = 256;
 
     static boolean solidTerrain(RenderPipeline source) {
-        return source == ChunkSectionLayer.SOLID.pipeline(false) || source == ChunkSectionLayer.SOLID.pipeline(true);
+        return matchesLayer(source, ChunkSectionLayer.SOLID);
     }
 
     static int qualityFlags(RendererSettings.Quality shadows, RendererSettings.LocalLightQuality localLights,
@@ -63,7 +64,7 @@ public final class LumiaPipelines extends RenderPipeline {
     private static final Map<Key, RenderPipeline> VARIANTS = new ConcurrentHashMap<>();
     private static final ShaderDefines TRANSLUCENT = ShaderDefines.builder().define("LUMIA_TRANSLUCENT").build();
 
-    private static boolean nativeTerrain(RenderPipeline source) {
+    static boolean nativeTerrain(RenderPipeline source) {
         return TERRAIN.equals(source.getShaders().get(ShaderType.VERTEX))
                 && TERRAIN.equals(source.getShaders().get(ShaderType.FRAGMENT));
     }
@@ -97,12 +98,22 @@ public final class LumiaPipelines extends RenderPipeline {
         return List.copyOf(variants);
     }
 
+    // 26.4 creates terrain pipelines dynamically for fog, OIT, multidraw and wireframe.
+    // Their location is generated from the terrain variant name by RenderPipelines.
+    private static boolean matchesLayer(RenderPipeline source, ChunkSectionLayer layer) {
+        String path = source.getLocation().getPath();
+        String marker = "terrain_" + layer.label();
+        int at = path.indexOf(marker);
+        return at >= 0 && (at + marker.length() == path.length()
+                || path.charAt(at + marker.length()) == '_');
+    }
+
     // 依原生 draw 的地形層與透明階段挑選 Lumia shader。尤其是 OIT 的覆寫管線，仍須保留它在透明合成中的用途。
     static RenderPipeline drawVariant(RenderPipeline source, int quality) {
         if (nativeTerrain(source)) {
             if (source.getPolygonMode() == PolygonMode.WIREFRAME) return nativeGlassFallback(source);
             for (var layer : ChunkSectionLayer.values()) {
-                if (source == layer.pipeline(false) || source == layer.pipeline(true))
+                if (matchesLayer(source, layer))
                     return terrainVariant(source, layer.translucent(), quality);
             }
             // OIT overrides the regular translucent terrain draw's pipeline.
@@ -115,7 +126,7 @@ public final class LumiaPipelines extends RenderPipeline {
     }
 
     public static boolean supportsDepthPrepass(RenderPipeline source) {
-        if (source != ChunkSectionLayer.SOLID.pipeline(false) && source != ChunkSectionLayer.SOLID.pipeline(true)) return false;
+        if (!nativeTerrain(source) || !solidTerrain(source)) return false;
         var depth = source.getDepthStencilState();
         return depth != null && depth.writeDepth()
                 && (depth.depthTest() == CompareOp.LESS_THAN_OR_EQUAL
@@ -132,11 +143,15 @@ public final class LumiaPipelines extends RenderPipeline {
     }
 
     public static RenderPipeline terrainVariant(RenderPipeline source, boolean translucent) {
+        return terrainVariant(source, translucent, null);
+    }
+
+    public static RenderPipeline terrainVariant(RenderPipeline source, boolean translucent, RenderPassLayout.Subpass subpass) {
         int quality = currentQualityFlags();
         int mode = LumiaScene.actorVariant();
         if (mode != 0 && !translucent && solidTerrain(source)) {
             var specialized = terrainVariant(source, false, quality | mode);
-            if (LumiaPreparation.installed(specialized)) return specialized;
+            if (subpass != null && LumiaPreparation.installed(specialized, subpass)) return specialized;
         }
         return terrainVariant(source, translucent, quality);
     }
@@ -181,12 +196,11 @@ public final class LumiaPipelines extends RenderPipeline {
                         : Map.of(ShaderType.VERTEX, shaders.equals(DEPTH) ? LUMIA_TERRAIN : shaders, ShaderType.FRAGMENT, shaders),
                 defines(source, shaders, translucent, quality),
                 layouts(source, shaders, translucent, quality), shaders.equals(DEPTH)
-                        ? source.getColorTargetStates().stream().map(target -> new ColorTargetState(Optional.empty(),
-                                target.format(), ColorTargetState.WRITE_NONE)).toArray(ColorTargetState[]::new)
+                        ? source.getColorTargetStates().stream().map(target -> new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE)).toArray(ColorTargetState[]::new)
                         : source.getColorTargetStates().toArray(ColorTargetState[]::new),
                 source.getDepthStencilState(), source.getPolygonMode(), source.isCull(),
                 source.getVertexFormatBindings().toArray(VertexFormat[]::new),
-                source.getPrimitiveTopology(), source.pushConstantSize(), source.getSortKey());
+                source.getPrimitiveTopology(), source.pushConstantSize());
     }
 
     private static boolean readsProbes(RenderPipeline source, Identifier shaders, int quality) {

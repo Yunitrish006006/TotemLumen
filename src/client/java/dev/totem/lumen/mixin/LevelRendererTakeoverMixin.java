@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Replaces Minecraft's level drawing phase after Totem Lumen has a complete frame.
  *
- * <p>Minecraft 26.3 separates level extraction from level drawing. Cancelling this method therefore
+ * <p>Minecraft 26.4 separates level extraction from level drawing. Cancelling this method therefore
  * removes terrain/entities/sky/weather/particles from the vanilla GPU path without stopping the
  * extraction callbacks Totem Lumen uses to build its own immutable scene.</p>
  */
@@ -32,9 +31,7 @@ public abstract class LevelRendererTakeoverMixin {
             boolean renderOutline,
             CameraRenderState cameraState,
             GpuBufferSlice terrainFog,
-            Vector4f fogColor,
-            boolean shouldRenderSky,
-            boolean shouldRenderWeather,
+            boolean consistentDepthRequired,
             CallbackInfo ci
     ) {
         if (HybridTerrainPolicy.ENABLED || !P5StableLookupRenderer.readyForWorldTakeover()) {
@@ -58,7 +55,7 @@ public abstract class LevelRendererTakeoverMixin {
                     + "Lnet/minecraft/client/renderer/SubmitNodeStorage;)"
                     + "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;"))
     private void totemLumen$prepareLumiaScene(GraphicsResourceAllocator allocator, boolean outline,
-            CameraRenderState camera, GpuBufferSlice fog, Vector4f fogColor, boolean sky, boolean weather,
+            CameraRenderState camera, GpuBufferSlice fog, boolean consistentDepthRequired,
             CallbackInfo ci) {
         LumiaScene.beginFrame(camera);
     }
@@ -66,8 +63,7 @@ public abstract class LevelRendererTakeoverMixin {
     @Inject(method = "render", at = @At("RETURN"))
     private void totemLumen$compositeNearLighting(
             GraphicsResourceAllocator resourceAllocator, boolean renderOutline,
-            CameraRenderState cameraState, GpuBufferSlice terrainFog, Vector4f fogColor,
-            boolean shouldRenderSky, boolean shouldRenderWeather, CallbackInfo ci
+            CameraRenderState cameraState, GpuBufferSlice terrainFog, boolean consistentDepthRequired, CallbackInfo ci
     ) {
         if (HybridTerrainPolicy.ENABLED) P5StableLookupRenderer.presentHybridTerrain(cameraState);
     }

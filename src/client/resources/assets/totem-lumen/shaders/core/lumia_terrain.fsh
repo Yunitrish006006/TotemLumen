@@ -18,6 +18,16 @@
 #endif
 layout(location = 7) flat in int terrainMaterial;
 uniform sampler2D Sampler0;
+#ifdef IMPROVED_FOG
+uniform sampler2D SkySampler;
+#ifdef CLOUDS_IN_FOG
+uniform sampler2D CloudsSampler;
+uniform sampler2D CloudsDepthSampler;
+#endif
+#endif
+#ifdef CHECK_WATER_MASK
+uniform sampler2D WaterMaskSampler;
+#endif
 layout(location = 5) in vec3 surfacePosition;
 layout(location = 6) in vec2 surfaceLight;
 
@@ -31,16 +41,52 @@ layout(location = 4) in float chunkVisibility;
 layout(location = 0) out vec4 fragColor;
 #endif
 
+const float ENVIRONMENTAL_BACKGROUND_BLEND_START = 0.9;
+
+#ifdef IMPROVED_FOG
+vec3 sampleBackgroundColor(ivec2 pixelCoords) {
+    vec3 skyColor = texelFetch(SkySampler, pixelCoords, 0).rgb;
+    #ifdef CLOUDS_IN_FOG
+    vec4 cloudColor = texelFetch(CloudsSampler, pixelCoords, 0);
+    float cloudDepth = texelFetch(CloudsDepthSampler, pixelCoords, 0).r;
+    float cloudsBehind = step(cloudDepth, gl_FragCoord.z);
+    return mix(skyColor, cloudColor.rgb / (cloudColor.a > 0.0 ? cloudColor.a : 1.0), cloudColor.a * cloudsBehind);
+    #else
+    return skyColor;
+    #endif
+}
+#endif
+
+#ifndef OIT_ALPHA_ONLY
 vec4 calculateFinalColor(vec4 color, bool applyAtmosphere) {
+    if (applyAtmosphere) {
+        float environmentalValue = linear_fog_value(sphericalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd);
+        float renderDistanceValue = linear_fog_value(cylindricalVertexDistance, FogRenderDistanceStart, FogRenderDistanceEnd);
+        float backgroundFogValue = max(smoothstep(ENVIRONMENTAL_BACKGROUND_BLEND_START, 1.0, environmentalValue), renderDistanceValue);
+        float fogValue = max(environmentalValue, renderDistanceValue);
+        if (backgroundFogValue > 0.0 || chunkVisibility < 1.0) {
+            #ifdef IMPROVED_FOG
+            vec3 backgroundColor = sampleBackgroundColor(ivec2(gl_FragCoord.xy));
+            vec3 targetColor = mix(FogColor.rgb, backgroundColor, backgroundFogValue);
+            #else
+            vec3 backgroundColor = FogColor.rgb;
+            vec3 targetColor = backgroundColor;
+            #endif
+            vec3 foggedColor = mix(color.rgb, targetColor, fogValue);
+            color.rgb = mix(backgroundColor, foggedColor, chunkVisibility);
+        } else {
+            color.rgb = mix(color.rgb, FogColor.rgb, fogValue);
+        }
+    } else {
+        // Optical glass performs its own fog; preserve native section fade.
+        color.rgb = mix(FogColor.rgb, color.rgb, chunkVisibility);
+    }
     #ifdef OIT_ACCUMULATE
     color = sampleColorForAccumulation(color);
-    vec4 fogColor = vec4(FogColor.rgb * color.a, FogColor.a);
-    #else
-    vec4 fogColor = FogColor;
     #endif
-    if (!applyAtmosphere) return color;
-    return apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
+    return color;
 }
+#endif
 
 // Minecraft 已決定本像素屬於哪個地形面。從原生貼圖與頂點資料解出表面材質，再把光照送到目前的透明或不透明階段。
 void main() {
@@ -73,6 +119,10 @@ void main() {
     #ifdef ALPHA_CUTOUT
     if (color.a < ALPHA_CUTOUT) discard;
     #endif
+    #ifdef CHECK_WATER_MASK
+    float waterMaskDepth = texelFetch(WaterMaskSampler, ivec2(gl_FragCoord.xy), 0).r;
+    if (gl_FragCoord.z <= waterMaskDepth) discard;
+    #endif
     #ifdef OIT_ALPHA_ONLY
     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
     #else
@@ -102,7 +152,6 @@ void main() {
     #else
     const bool opticalGlass = false;
     #endif
-    color = mix(FogColor * vec4(1, 1, 1, color.a), color, chunkVisibility);
     fragColor = calculateFinalColor(color, !opticalGlass);
     #endif
 }

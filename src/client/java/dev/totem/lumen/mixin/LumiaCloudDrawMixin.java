@@ -1,7 +1,8 @@
 package dev.totem.lumen.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import dev.totem.lumen.profile.lumia.LumiaActors;
 import dev.totem.lumen.profile.lumia.LumiaPipelines;
 import dev.totem.lumen.profile.lumia.LumiaScene;
@@ -15,11 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CloudRenderer.class)
 public abstract class LumiaCloudDrawMixin {
     private static final String DRAW = "render("
-            + "Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V";
+            + "Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V";
 
     @ModifyVariable(method = DRAW, at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private RenderPipeline totemLumen$selectCloudMaterial(RenderPipeline original) {
-        return LumiaActors.active() ? LumiaActors.variant(original) : original;
+    private RenderPipeline totemLumen$selectCloudMaterial(RenderPipeline original, @Local(argsOnly = true) RenderPass pass) {
+        return LumiaActors.active() ? LumiaActors.variant(original, pass.activeSubpass()) : original;
     }
 
     @Inject(method = DRAW, at = @At(value = "INVOKE", shift = At.Shift.AFTER,

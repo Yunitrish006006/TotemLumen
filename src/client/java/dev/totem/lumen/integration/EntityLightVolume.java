@@ -54,13 +54,13 @@ public final class EntityLightVolume {
 
     // At most 125 probes even for a dragon. Finer spacing on ordinary mobs preserves local gradients.
     private static int samples(double extent) {
-        return Mth.clamp(Mth.ceil(extent) + 1, 2, 5);
+        return Math.clamp(Mth.ceil(extent) + 1, 2, 5);
     }
 
     int tintAt(double x, double y, double z) {
-        double fx = Mth.clamp((x - bounds.minX) / bounds.getXsize(), 0, 1) * (nx - 1);
-        double fy = Mth.clamp((y - bounds.minY) / bounds.getYsize(), 0, 1) * (ny - 1);
-        double fz = Mth.clamp((z - bounds.minZ) / bounds.getZsize(), 0, 1) * (nz - 1);
+        double fx = Math.clamp((x - bounds.minX) / bounds.getXsize(), 0, 1) * (nx - 1);
+        double fy = Math.clamp((y - bounds.minY) / bounds.getYsize(), 0, 1) * (ny - 1);
+        double fz = Math.clamp((z - bounds.minZ) / bounds.getZsize(), 0, 1) * (nz - 1);
         int i = Math.min((int) fx, nx - 2), j = Math.min((int) fy, ny - 2), k = Math.min((int) fz, nz - 2);
         int base = (k * ny + j) * nx + i;
         return ARGB.srgbLerp((float) (fz - k),

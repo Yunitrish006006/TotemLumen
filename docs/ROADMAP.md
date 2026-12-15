@@ -1,6 +1,10 @@
 <a id="totem-lumen-roadmap"></a>
 # Totem Lumen 路線圖
 
+## Minecraft 26.4 移植狀態
+
+開發目標已更新至 Minecraft 26.4。Linux／NVIDIA Vulkan 的 Minecraft RGB 與 Lumia 模式已進入測試世界，內建資料包已載入；Lumia 的低與標準陰影品質已驗證雪層受光。玻璃、水、金屬畫面、Totem 模式、Apple Silicon／MoltenVK 與專用伺服器的執行時驗收仍待完成。以下 Alpha 階段為歷史紀錄。
+
 <a id="current-project-state--alpha-61"></a>
 ## 專案目前狀態 — Alpha 61
 

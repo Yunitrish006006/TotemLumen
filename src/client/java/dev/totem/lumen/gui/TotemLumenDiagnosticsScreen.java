@@ -82,13 +82,8 @@ public final class TotemLumenDiagnosticsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float delta
-    ) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         int contentWidth = Math.min(CONTENT_WIDTH, Math.max(220, this.width - 32));
         int left = (this.width - contentWidth) / 2;

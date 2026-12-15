@@ -156,4 +156,89 @@ final class WrenchLightingPacksTest {
         assertThrows(IOException.class, () -> WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, BLUE), Map.of()));
         assertEquals("{}", Files.readString(pack.resolve("pack.mcmeta")));
     }
+
+    @Test
+    void legacyPackMigratesOnSaveAndRollbackRestoresOriginalMetadata() throws Exception {
+        UUID id = UUID.randomUUID();
+        Path datapacks = world.resolve("datapacks");
+        Path pack = Files.createDirectories(datapacks.resolve("totem-lumen-wrench-" + id));
+        Path manifest = pack.resolve("pack.mcmeta");
+        String oldMetadata = "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"Totem Lumen lighting wrench "
+                + id + "\"}}\n";
+        String newMetadata = "{\"pack\":{\"min_format\":129,\"max_format\":129,\"description\":\"Totem Lumen lighting wrench "
+                + id + "\"}}\n";
+        Files.writeString(manifest, oldMetadata);
+        Path extra = Files.writeString(pack.resolve("author.txt"), "owner notes");
+        Path ambient = pack.resolve("data/minecraft/totem_lumen/rgb_ambient/the_nether.json");
+        Files.createDirectories(ambient.getParent());
+        Files.writeString(ambient, AMBER.toJson() + "\n");
+
+        var first = WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, RED), Map.of());
+        assertEquals(newMetadata, Files.readString(manifest));
+        assertEquals("owner notes", Files.readString(extra));
+        assertEquals(AMBER, RgbAmbient.fromJson(com.google.gson.JsonParser.parseString(Files.readString(ambient))));
+        assertTrue(Files.exists(pack.resolve("data/minecraft/totem_lumen/lighting/torch.json")));
+        first.restore();
+        assertEquals(oldMetadata, Files.readString(manifest));
+        assertEquals("owner notes", Files.readString(extra));
+        assertFalse(Files.exists(pack.resolve("data/minecraft/totem_lumen/lighting/torch.json")));
+
+        var retry = WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, BLUE), Map.of());
+        retry.cleanup();
+        assertEquals(newMetadata, Files.readString(manifest));
+        assertEquals("owner notes", Files.readString(extra));
+    }
+
+    @Test
+    void legacyMigrationRejectsUnrecognizedGameDataAndPreservesOriginal() throws Exception {
+        UUID id = UUID.randomUUID();
+        Path datapacks = world.resolve("datapacks");
+        Path pack = Files.createDirectories(datapacks.resolve("totem-lumen-wrench-" + id));
+        String metadata = "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"Totem Lumen lighting wrench "
+                + id + "\"}}\n";
+        Files.writeString(pack.resolve("pack.mcmeta"), metadata);
+        Path foreign = pack.resolve("data/minecraft/function/hello.mcfunction");
+        Files.createDirectories(foreign.getParent());
+        Files.writeString(foreign, "say hello");
+        IOException failure = assertThrows(IOException.class,
+                () -> WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, RED), Map.of()));
+        assertTrue(failure.getMessage().contains("data/minecraft/function/hello.mcfunction"));
+        assertEquals(metadata, Files.readString(pack.resolve("pack.mcmeta")));
+        assertEquals("say hello", Files.readString(foreign));
+        assertFalse(Files.exists(pack.resolve("data/minecraft/totem_lumen/lighting/torch.json")));
+    }
+
+    @Test
+    void legacyMigrationRejectsOverlaysAndPreservesOriginal() throws Exception {
+        UUID id = UUID.randomUUID();
+        Path datapacks = world.resolve("datapacks");
+        Path pack = Files.createDirectories(datapacks.resolve("totem-lumen-wrench-" + id));
+        String metadata = "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"Totem Lumen lighting wrench "
+                + id + "\"},\"overlays\":{\"entries\":[{\"directory\":\"old\",\"formats\":121}]}}\n";
+        Files.writeString(pack.resolve("pack.mcmeta"), metadata);
+        IOException failure = assertThrows(IOException.class,
+                () -> WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, RED), Map.of()));
+        assertTrue(failure.getMessage().contains("overlays"));
+        assertEquals(metadata, Files.readString(pack.resolve("pack.mcmeta")));
+    }
+
+    @Test
+    void legacyMigrationRejectsSimilarOrForeignMetadataWithoutTouchingPack() throws Exception {
+        UUID id = UUID.randomUUID();
+        Path datapacks = world.resolve("datapacks");
+        Path pack = Files.createDirectories(datapacks.resolve("totem-lumen-wrench-" + id));
+        Path manifest = pack.resolve("pack.mcmeta");
+        Path extra = Files.writeString(pack.resolve("author.txt"), "owner notes");
+        String description = "Totem Lumen lighting wrench " + id;
+        for (String metadata : java.util.List.of(
+                "{\"pack\":{\"min_format\":128,\"max_format\":128,\"description\":\"" + description + "\"}}\n",
+                "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"Totem Lumen lighting wrench " + UUID.randomUUID() + "\"}}\n",
+                "{\"pack\":{\"min_format\":121,\"max_format\":121,\"description\":\"" + description + "\",\"extra\":true}}\n")) {
+            Files.writeString(manifest, metadata);
+            assertThrows(IOException.class, () -> WrenchLightingPacks.install(datapacks, id, Map.of(TORCH, RED), Map.of()));
+            assertEquals(metadata, Files.readString(manifest));
+            assertEquals("owner notes", Files.readString(extra));
+            assertFalse(Files.exists(pack.resolve("data/minecraft/totem_lumen/lighting/torch.json")));
+        }
+    }
 }
