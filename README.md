@@ -1,5 +1,15 @@
 # Totem Lumen
 
+**0.1.1-beta.14 · Minecraft 26.4 · 測試版** · [GitHub Releases](https://github.com/Yunitrish006006/TotemLumen/releases) · [更新紀錄](CHANGELOG.md)
+
+## 安裝與操作
+
+1. 使用 Java 25 以上、Fabric Loader 0.20.1 以上與 Minecraft 26.4 版 Fabric API。將 Fabric API 和 `totem-lumen-0.1.1-beta.14.jar` 放進 `mods`。舊的 26.3 測試版也使用相同檔名，請依下載頁的遊戲版本選擇。
+2. 用戶端渲染需要 Vulkan。專用伺服器只處理遊戲光照規則，不需要 Vulkan。
+3. 世界擁有者與管理員可使用 `/totemlumen wrench` 取得照明扳手。對光源按右鍵可調整顏色與強度，對空氣按右鍵可調整維度的環境光。
+
+## Overview
+
 Totem Lumen is a Minecraft 26.4 Fabric lighting mod with two deliberately separate systems:
 
 - a Vulkan-first, Vulkan-only client renderer for real-time voxel ray tracing, shadows, GI, temporal accumulation, denoising, transmission and composition;
